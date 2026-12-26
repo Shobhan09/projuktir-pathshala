@@ -15,6 +15,7 @@ export default function OrderCard({ order }) {
     const { t, formatNumber } = useLanguage();
     const { number, items, coupon, discount, total, payment, status, createdAt } = order;
     const method = checkoutPage.paymentMethods.find(({ id }) => id === payment?.method);
+    const isCashDue = status === 'pending' && payment?.method === 'cash';
 
     return (
         <article className="order-card">
@@ -26,7 +27,7 @@ export default function OrderCard({ order }) {
                     <small>{t(getDateText(createdAt))}</small>
                 </div>
                 <span className={`order-status ${status}`}>
-                    <i className={statusIcons[status]}></i> {t(ordersPage[status])}
+                    <i className={statusIcons[status]}></i> {t(isCashDue ? ordersPage.waitsForCash : ordersPage[status])}
                 </span>
             </header>
 
@@ -51,7 +52,7 @@ export default function OrderCard({ order }) {
                         {method?.logo && <img src={method.logo} alt="" />}
                         <div>
                             <b>{method ? t(method.name) : payment.method}</b>
-                            <small>TrxID: {payment.transactionId}</small>
+                            {payment.transactionId && <small>TrxID: {payment.transactionId}</small>}
                         </div>
                     </div>
                 )}

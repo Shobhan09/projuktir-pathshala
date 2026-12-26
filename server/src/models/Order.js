@@ -11,20 +11,22 @@ const itemSchema = new Schema(
     { _id: false }
 );
 
-/* The student sends the money first and writes the Transaction ID here */
+/* cash: paid at the campus. eps: paid online, with the number of the payment at EPS.
+   Older orders have bkash, nagad or rocket, with the number of the sender */
 const paymentSchema = new Schema(
     {
         method: required(String), // id in checkoutPage.paymentMethods
-        sender: required(String), // always 01XXXXXXXXX
-        transactionId: required(String),
+        sender: String,
+        transactionId: String,
+        paidAt: Date, // EPS said that the money is there
     },
     { _id: false }
 );
 
 /* A student buys one or more courses.
-   pending    our team has to look for the payment
+   pending    waits for the cash, or for the answer of EPS
    confirmed  the payment is there, the student is in the course
-   cancelled  the payment was not found */
+   cancelled  not paid */
 const orderSchema = new Schema(
     {
         number: { type: String, required: true, unique: true }, // the student sees it: PP-482913

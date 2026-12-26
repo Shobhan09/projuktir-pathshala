@@ -86,10 +86,12 @@ address opened from Google or a shared link shows the whole page.
 Course page (online, offline or recorded) > cart > checkout > `/orders`.
 
 - The cart is in the visitor's browser (`CartContext.jsx`). The checkout and `/orders` need an account.
-- The student sends the money by bKash, Nagad or Rocket and writes the Transaction ID. The order is
-  "pending" until our team finds the payment and confirms it with the dashboard API.
+- **Cash payment:** the order is "pending" until the student pays at the campus and our team confirms it.
+- **EPS** (cards, bKash, Nagad ...): the student pays on the page of EPS and the order is confirmed at once.
+  Only the answer of the EPS server counts: `server/src/utils/eps.js`. It needs the `EPS_...` settings in
+  `server/.env`, and `SITE_URL`: EPS sends the student back there.
 - Only the prices of the server count: `server/src/utils/prices.js`.
-- The numbers for the money are in the section `checkoutPage` (`server/src/content/orderPages.js`).
+- The texts of the payment are in the section `checkoutPage` (`server/src/content/orderPages.js`).
 
 ## Google
 
@@ -259,14 +261,13 @@ In a component, `t(title)` gives the text in the language the visitor has chosen
 
 ## Not ready yet
 
-- Automatic payment (SSLCommerz or bKash). Now our team checks every payment.
 - The video classes of a recorded course on the website, for the students who bought it.
 - The wishlist and the offer reminders are saved only in the visitor's own browser.
 
 ## Next steps
 
 1. The rest of the dashboard: [docs/eduex-dashboard.md](docs/eduex-dashboard.md) has what comes from EduEx now.
-2. The video classes for the students, and automatic payment.
+2. The video classes for the students.
 
 **Online** everything runs on cPanel: the steps are in [docs/deploy-cpanel.md](docs/deploy-cpanel.md).
 

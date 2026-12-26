@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useNavigate } from '../router/router';
+import { useLocation, useNavigate } from '../router/router';
 import { useLanguage } from '../context/LanguageContext';
 import { useAccount } from '../context/AccountContext';
 import { useCart } from '../context/CartContext';
@@ -21,22 +21,16 @@ import Section from '../components/Section/Section';
 import SmartLink from '../components/SmartLink/SmartLink';
 import CouponField from '../sections/orders/CouponField/CouponField';
 import OrderSummary from '../sections/orders/OrderSummary/OrderSummary';
-import PaymentSteps from '../sections/orders/PaymentSteps/PaymentSteps';
+import PaymentChoice from '../sections/orders/PaymentChoice/PaymentChoice';
 import { EmptyCart } from './CartPage';
 import './CheckoutPage.css';
 
 let errors; // the texts of the mistakes
 whenFilled(() => (errors = checkoutPage.errors));
 
-const checkPhone = (value) => (isPhoneNumber(value) ? null : errors.phone);
-
-const studentRules = {
+const rules = {
     name: (value) => (value.trim().length >= 2 ? null : errors.name),
-    phone: checkPhone,
-};
-const paymentRules = {
-    sender: checkPhone,
-    transactionId: (value) => (/^[a-z0-9]{6,20}$/i.test(value.trim()) ? null : errors.transactionId),
+    phone: (value) => (isPhoneNumber(value) ? null : errors.phone),
 };
 
 /* Only for signed in students, see app/checkout/page.jsx */
@@ -60,26 +54,28 @@ function Checkout({ items }) {
     const { user } = useAccount();
     const { cart, emptyCart } = useCart();
     const navigate = useNavigate();
+    const isBackFromEps = new URLSearchParams(useLocation().search).get('payment') === 'failed';
     const [method, setMethod] = useState(checkoutPage.paymentMethods[0]);
     const [coupon, setCoupon] = useState(null); // { code, discount }
-    const [message, setMessage] = useState(null); // why the server said no
+    const [message, setMessage] = useState(isBackFromEps ? checkoutPage.paymentFailed : null); // why it did not work
 
     const total = items.reduce((sum, { price }) => sum + price, 0) - (coupon?.discount || 0);
     const isFree = total === 0;
-    const form = useForm(
-        { name: user.name, phone: user.phone, sender: '', transactionId: '' },
-        isFree ? studentRules : { ...studentRules, ...paymentRules }
-    );
+    const form = useForm({ name: user.name, phone: user.phone }, rules);
 
     async function sendOrder(values) {
         setMessage(null);
-        const { order } = await callApi('POST', '/orders', {
+        const { order, payUrl } = await callApi('POST', '/orders', {
             ...values,
             method: method.id,
             items: cart,
             coupon: coupon?.code,
             total,
         });
+        if (payUrl) {
+            window.location.assign(payUrl); // EPS. The cart stays until the payment is there: OrdersPage.jsx
+            return;
+        }
         navigate('/orders', { state: { newOrder: order.number }, replace: true });
         emptyCart();
     }
@@ -115,24 +111,7 @@ function Checkout({ items }) {
                 {!isFree && (
                     <div className="order-box">
                         <h2>{t(checkoutPage.paymentTitle)}</h2>
-                        <PaymentSteps method={method} onChange={setMethod} total={total} />
-                        <FormRow>
-                            <FormField
-                                label={t(checkoutPage.sender)}
-                                icon="fa-solid fa-mobile-screen"
-                                type="tel"
-                                placeholder="01XXXXXXXXX"
-                                required
-                                {...form.field('sender')}
-                            />
-                            <FormField
-                                label={t(checkoutPage.transactionId)}
-                                icon="fa-solid fa-receipt"
-                                autoComplete="off"
-                                required
-                                {...form.field('transactionId')}
-                            />
-                        </FormRow>
+                        <PaymentChoice method={method} onChange={setMethod} />
                     </div>
                 )}
             </div>
@@ -156,7 +135,7 @@ function Checkout({ items }) {
                     </p>
                 )}
                 <Button type="submit" color="red" iconFirst="fa-solid fa-lock">
-                    {t(checkoutPage.orderButton)}
+                    {t(isFree ? checkoutPage.orderButton : method.button)}
                 </Button>
 
                 <p className="checkout-terms">

@@ -1,0 +1,117 @@
+/* =========================================================
+   Checkout > cash or EPS. --method is the colour of the payment
+   ========================================================= */
+
+.payment-question {
+    font-weight: 600;
+    font-size: 15px;
+    color: var(--ink);
+    margin-bottom: 10px;
+}
+
+.payment-choice {
+    display: grid;
+    gap: 12px;
+}
+
+.payment-method {
+    border: 2px solid var(--line);
+    border-radius: 14px;
+    transition: 0.2s;
+}
+
+.payment-method.active {
+    border-color: var(--method);
+    background: color-mix(in srgb, var(--method) 4%, #fff);
+}
+
+.payment-method button {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 16px 18px;
+    text-align: left;
+}
+
+.payment-method button > i {
+    font-size: 20px;
+    color: var(--method);
+}
+
+.payment-method button > span {
+    flex: 1;
+    min-width: 0;
+}
+
+.payment-method b {
+    display: block;
+    font-size: 17px;
+    color: var(--ink);
+}
+
+.payment-method small {
+    display: block;
+    margin-top: 3px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+.payment-method button > img {
+    width: 84px;
+    height: 40px;
+    object-fit: contain;
+}
+
+/* The cards and wallets of EPS */
+.payment-services {
+    margin: 0 18px;
+    padding: 14px 0 18px;
+    border-top: 1px dashed var(--line);
+}
+
+.payment-services p {
+    margin-bottom: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.payment-services ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 8px;
+}
+
+.payment-services li {
+    height: 46px;
+    padding: 7px 9px;
+    box-sizing: border-box;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+}
+
+.payment-services img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* Phones (480px and below) */
+@media (max-width: 480px) {
+    .payment-method button {
+        padding: 14px;
+        gap: 10px;
+    }
+
+    .payment-method button > img {
+        width: 60px;
+    }
+
+    .payment-services {
+        margin: 0 14px;
+    }
+}

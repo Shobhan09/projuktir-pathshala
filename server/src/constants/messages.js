@@ -38,10 +38,17 @@ export const messages = {
         bn: 'এই কুপনে কার্টের কোর্সের দাম আর কমবে না',
         en: 'This coupon does not lower the price of these courses',
     },
-    transactionId: { bn: 'সঠিক TrxID লিখুন', en: 'Enter the correct TrxID' },
     paymentUsed: {
         bn: 'এই TrxID দিয়ে আগে একটি অর্ডার হয়েছে',
         en: 'There is already an order with this TrxID',
+    },
+    epsOff: {
+        bn: 'অনলাইন পেমেন্ট এখনো চালু হয়নি। আপাতত ক্যাশ পেমেন্ট বেছে নিন',
+        en: 'Online payment is not ready yet. Please choose cash payment for now',
+    },
+    epsFailed: {
+        bn: 'EPS এর সাথে সংযোগ করা যাচ্ছে না। কিছুক্ষণ পর আবার চেষ্টা করুন, অথবা ক্যাশ পেমেন্ট বেছে নিন',
+        en: 'We can not reach EPS. Please try again later, or choose cash payment',
     },
     priceChanged: {
         bn: 'দাম বদলে গেছে। পেজটি রিফ্রেশ করে নতুন দাম দেখে নিন',
