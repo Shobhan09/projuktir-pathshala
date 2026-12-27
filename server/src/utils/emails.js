@@ -11,7 +11,11 @@ export function readLanguage(request) {
 
 export function sendWelcome(request, user) {
     const kind = user.role === 'teacher' ? 'welcome-teacher' : 'welcome';
-    sendLater(kind, user, { language: readLanguage(request), link: `${config.siteUrl}/dashboard` });
+    sendLater(kind, user, {
+        language: readLanguage(request),
+        link: `${config.siteUrl}/dashboard`,
+        visit: readVisit(request), // for the notice to the office
+    });
 }
 
 /* After every sign in: congratulations, with the time, place and device. A teacher also sees the course */
