@@ -1,14 +1,14 @@
 import { useLanguage } from '../../context/LanguageContext';
 import { storyText } from '../../content/sections';
-import { courseLink, findCategory, findCourse } from '../../utils/courses';
+import { categoryLink, courseLink, findCategory, findCourse } from '../../utils/courses';
 import Button from '../Button/Button';
 import VideoModal from '../VideoModal/VideoModal';
 
 /* Popup that plays the video of one story */
 export default function StoryVideo({ story, onClose }) {
     const { t } = useLanguage();
-    const course = findCourse(story.courseId);
-    const category = findCategory(course.category);
+    const course = findCourse(story.courseId); // not every story has one
+    const category = findCategory(story.category);
 
     return (
         <VideoModal
@@ -23,9 +23,9 @@ export default function StoryVideo({ story, onClose }) {
                     {t(category.name)}
                 </span>
                 <h3>{t(story.title)}</h3>
-                <p>{course.title}</p>
+                {course && <p>{course.title}</p>}
             </div>
-            <Button link={courseLink(course)} icon="fa-solid fa-arrow-right">
+            <Button link={course ? courseLink(course) : categoryLink(category)} icon="fa-solid fa-arrow-right">
                 {t(storyText.viewCourse)}
             </Button>
         </VideoModal>

@@ -24,6 +24,11 @@ export function courseLink(course) {
     return `/courses/${course.id}`;
 }
 
+/* All courses of a category */
+export function categoryLink(category) {
+    return `/courses?cat=${category.id}`;
+}
+
 /* countCourses('category', 'web') or countCourses('type', 'live') */
 export function countCourses(field, id) {
     return courses.filter((course) => course[field] === id).length;

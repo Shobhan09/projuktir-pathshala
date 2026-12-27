@@ -117,4 +117,8 @@ test('EduEx changes the website with the secret key', async () => {
     const { stories } = (await openBrowser()('GET', '/content')).data;
     assert.ok(stories.some(({ courseId }) => courseId === 3));
     assert.ok(!stories.some(({ courseId }) => courseId === 999));
+
+    // With a category of EduEx it is there without a course
+    assert.equal((await send('POST', '/stories', key, { ...story, category: 'robotics' })).status, 201);
+    assert.ok((await openBrowser()('GET', '/content')).data.stories.some(({ category }) => category === 'robotics'));
 });

@@ -171,7 +171,8 @@ The fields of every list, with comments: [`server/src/models/`](../server/src/mo
   has its own percent.
 - **seminars:** `date` is the day and time with the time zone: `2026-12-21T20:30:00+06:00`.
   Registration closes by itself when the seminar starts.
-- **stories:** `video` is optional. Without it the sample video is shown.
+- **stories:** `video` is optional. Without it the sample video is shown. A story needs a `category` or a
+  `courseId`; without a `category` it is in the one of its course. `image` can be left out for a YouTube video.
 
 ## 3. Pictures and videos
 

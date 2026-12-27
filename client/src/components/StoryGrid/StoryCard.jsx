@@ -1,10 +1,9 @@
 import { useLanguage } from '../../context/LanguageContext';
-import { findCategory, findCourse } from '../../utils/courses';
+import { findCategory } from '../../utils/courses';
 
 export default function StoryCard({ story, onClick }) {
     const { t } = useLanguage();
-    const course = findCourse(story.courseId);
-    const category = findCategory(course.category);
+    const category = findCategory(story.category);
 
     return (
         <button type="button" className="story-card" onClick={onClick}>

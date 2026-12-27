@@ -42,6 +42,13 @@ with this file first**, an older one answers "not found" and this page says that
 The time of "Schedule Publishing" and of a blog post counts as Bangladesh time on the website
 (`config/website.php`). The dashboard itself runs in UTC.
 
+## The videos of the students
+
+**Edit website > Success stories > Add new:** choose the category, write the title and paste a YouTube link. The picture
+comes from YouTube when none is given, and a course is only needed for the button under the video. "New category" in the
+form makes a course category (the same as in **Categories**) without leaving it; a name that is there already is taken.
+The list shows the category of every video, and "No video yet" where the website still plays the sample video.
+
 ## The public pages
 
 The dashboard has no public website of its own any more: `/`, `/courses`, `/blog` … go to the same page of

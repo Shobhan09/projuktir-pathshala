@@ -296,6 +296,39 @@ test('every list can be read, and every item can be saved as it is', async () =>
     }
 });
 
+test('a video of a student: a category or a course, and the picture of YouTube', async () => {
+    const title = { bn: 'গল্প', en: 'Story' };
+    const video = 'https://youtube.com/shorts/M7lc1UVf-VE?feature=share';
+    const add = (story) => admin('POST', '/admin/stories', { title, ...story });
+    const getShown = async (id) => (await getSiteContent()).stories.find((story) => story.id === id);
+
+    // Without a course and without a picture
+    const { status, data } = await add({ category: 'cyber', video, image: '' });
+    assert.equal(status, 201);
+    const shown = await getShown(data.item.id);
+    assert.deepEqual([shown.category, shown.courseId], ['cyber', undefined]);
+    assert.equal(shown.image, 'https://i.ytimg.com/vi/M7lc1UVf-VE/hqdefault.jpg');
+
+    // With a course only it is in the category of the course, a chosen category counts more
+    const old = (await add({ courseId: 1, image: '/images/logo.png' })).data.item;
+    const { courses } = await getSiteContent();
+    assert.equal((await getShown(old.id)).category, courses.find(({ id }) => id === 1).category);
+    await admin('PUT', `/admin/stories/${old.id}`, { category: 'english', courseId: 1 });
+    assert.deepEqual([(await getShown(old.id)).category, (await getShown(old.id)).courseId], ['english', 1]);
+
+    const wrong = {
+        category: await add({ video }),
+        image: await add({ category: 'web' }),
+        video: await add({ category: 'web', image: '/images/logo.png', video: 'https://www.youtube.com/@channel' }),
+    };
+    for (const [field, answer] of Object.entries(wrong)) {
+        assert.equal(answer.status, 400, field);
+        assert.ok(answer.data.fields[field], field);
+    }
+    assert.ok((await add({ category: 'nothing', video })).data.fields.category);
+    for (const { id } of [data.item, old]) assert.equal((await admin('DELETE', `/admin/stories/${id}`)).status, 200);
+});
+
 test('pictures: upload, show and delete', async () => {
     const makeForm = (type, size = 10) => {
         const form = new FormData();

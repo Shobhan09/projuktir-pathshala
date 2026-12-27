@@ -4,7 +4,6 @@ import { useLanguage } from '../context/LanguageContext';
 import { storiesPage } from '../content/sections';
 import { studentStories } from '../content/siteData';
 import { getDescription } from '../utils/places';
-import { findCategory, findCourse } from '../utils/courses';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useSearchParams } from '../router/router';
 import Section from '../components/Section/Section';
@@ -14,7 +13,7 @@ import PageTitle from '../components/PageTitle/PageTitle';
 import StoryGrid from '../components/StoryGrid/StoryGrid';
 import './StoriesPage.css';
 
-const getStories = (id) => studentStories.filter(({ courseId }) => findCategory(findCourse(courseId).category).id === id);
+const getStories = (id) => studentStories.filter(({ category }) => category === id);
 
 /* /success-stories?category=web shows the videos of one category */
 export default function StoriesPage() {

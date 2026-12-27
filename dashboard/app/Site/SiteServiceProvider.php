@@ -125,6 +125,7 @@ class SiteServiceProvider extends ServiceProvider
 
         Route::controller(WebsiteController::class)->group(function () use ($lists) {
             Route::get('/', 'index')->name('index');
+            Route::post('/categories', 'addCategory')->middleware('permission:course_categories.manage')->name('categories.store');
             Route::get('/sections/{id}', 'section')->name('section')->where('id', '[A-Za-z]+');
             Route::get('/lists/{list}', 'items')->name('items')->where('list', $lists);
             Route::get('/lists/{list}/new', 'item')->name('items.new')->where('list', $lists);

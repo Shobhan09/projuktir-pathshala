@@ -23,6 +23,12 @@
                             <img src="{{ str_starts_with($image, '/') ? config('website.url').$image : $image }}" alt="">
                         @endif
                         <a href="{{ route('admin.website.items.edit', [$list, $item['id']]) }}">{{ $item[$settings['title']][AdminLanguage::current()] ?: $item[$settings['title']]['bn'] }}</a>
+                        @isset($item['tag'])
+                            <span class="site-tag">{{ $item['tag'] }}</span>
+                        @endisset
+                        @if ($item['isMissing'] ?? false)
+                            <span class="site-tag missing">{{ AdminLanguage::pick('ভিডিও দেওয়া হয়নি', 'No video yet') }}</span>
+                        @endif
                         <span class="site-tools">
                             <button type="button" data-move="-1" title="{{ AdminLanguage::pick('উপরে নিন', 'Move up') }}" aria-label="{{ AdminLanguage::pick('উপরে নিন', 'Move up') }}"><i class="fas fa-arrow-up"></i></button>
                             <button type="button" data-move="1" title="{{ AdminLanguage::pick('নিচে নিন', 'Move down') }}" aria-label="{{ AdminLanguage::pick('নিচে নিন', 'Move down') }}"><i class="fas fa-arrow-down"></i></button>
