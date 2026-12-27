@@ -1,12 +1,6 @@
 /* =========================================================
-   Row of category buttons, half over the dark top part
+   Row of category buttons under the search
    ========================================================= */
-
-.category-strip {
-    position: relative;
-    z-index: 5;
-    margin-top: -34px;
-}
 
 .category-strip-box {
     display: flex;
@@ -16,7 +10,7 @@
     background: #fff;
     border: 1px solid var(--line);
     border-radius: 18px;
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow);
 }
 
 .category-strip-arrow {

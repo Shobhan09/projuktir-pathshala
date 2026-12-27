@@ -6,38 +6,13 @@ export const coursesPage = {
         en: 'All Courses | Projuktir Pathshala Institute',
     },
 
-    hero: {
-        pageName: { bn: 'সকল কোর্স', en: 'All Courses' },
-        title: { bn: 'আপনার স্বপ্নের ক্যারিয়ার শুরু হোক', en: 'Start Your Dream Career with' },
-        titleHighlight: { bn: 'সঠিক কোর্সে', en: 'the Right Course' },
-        text: {
-            bn: 'লাইভ, অফলাইন, ভিডিও আর ফ্রি — সব ধরনের কোর্স এক জায়গায়। ফিল্টার করে মুহূর্তেই খুঁজে নিন আপনার জন্য পারফেক্ট কোর্সটি।',
-            en: 'Live, offline, video and free — every kind of course in one place. Filter and find your perfect course in seconds.',
-        },
-        searchPlaceholder: {
-            bn: 'কোর্সের নাম লিখুন... যেমন: SEO, Python',
-            en: 'Type a course name... e.g. SEO, Python',
-        },
-        searchButton: { bn: 'খুঁজুন', en: 'Search' },
-        badges: [
-            {
-                icon: 'fa-solid fa-tower-broadcast',
-                text: { bn: 'লাইভ ক্লাস', en: 'Live Classes' },
-            },
-            {
-                icon: 'fa-solid fa-certificate',
-                text: { bn: 'ভেরিফাইড সার্টিফিকেট', en: 'Verified Certificate' },
-            },
-            {
-                icon: 'fa-solid fa-headset',
-                text: { bn: 'লাইফটাইম সাপোর্ট', en: 'Lifetime Support' },
-            },
-            {
-                icon: 'fa-solid fa-wallet',
-                text: { bn: 'কিস্তিতে পেমেন্ট', en: 'Pay in Instalments' },
-            },
-        ],
+    title: { bn: 'সকল', en: 'All' },
+    titleHighlight: { bn: 'কোর্স', en: 'Courses' },
+    searchPlaceholder: {
+        bn: 'কোর্সের নাম লিখুন... যেমন: SEO, Python',
+        en: 'Type a course name... e.g. SEO, Python',
     },
+    searchButton: { bn: 'খুঁজুন', en: 'Search' },
 
     allCourses: { bn: 'সব কোর্স', en: 'All Courses' },
 

@@ -2,13 +2,15 @@
 
 import { useState } from 'react';
 import { useLocation } from '../router/router';
+import { useLanguage } from '../context/LanguageContext';
 import { coursesPage } from '../content/sections';
 import { useCourseFilters } from '../hooks/useCourseFilters';
 import { getDescription, isShown } from '../utils/places';
 import { usePageTitle } from '../hooks/usePageTitle';
 import Section from '../components/Section/Section';
 import Container from '../components/Container/Container';
-import CoursesHero from '../sections/courses/CoursesHero/CoursesHero';
+import PageTitle from '../components/PageTitle/PageTitle';
+import SearchBox from '../components/SearchBox/SearchBox';
 import CategoryStrip from '../sections/courses/CategoryStrip/CategoryStrip';
 import CourseFilters from '../sections/courses/CourseFilters/CourseFilters';
 import CourseToolbar from '../sections/courses/CourseToolbar/CourseToolbar';
@@ -29,9 +31,9 @@ export default function CoursesPage() {
                 when a link such as /courses?type=live is opened */}
             <CourseBrowser key={location.key} />
 
-            {isShown('courses.partners') && <Partners background="light" />}
-            {isShown('courses.sisterConcerns') && <SisterConcerns background="white" />}
-            {isShown('courses.paymentMethods') && <PaymentMethods background="light" />}
+            {isShown('courses.partners') && <Partners background="white" />}
+            {isShown('courses.sisterConcerns') && <SisterConcerns background="light" />}
+            {isShown('courses.paymentMethods') && <PaymentMethods background="white" />}
         </>
     );
 }
@@ -39,15 +41,34 @@ export default function CoursesPage() {
 /* The search, the filters and the list work together,
    so they share the same "browser" (see hooks/useCourseFilters.js). */
 function CourseBrowser() {
+    const { t } = useLanguage();
     const browser = useCourseFilters();
     const [isPanelOpen, setIsPanelOpen] = useState(false); // filters on tablets and phones
 
+    function scrollToCourses() {
+        document.getElementById('course-browser').scrollIntoView({ behavior: 'smooth' });
+    }
+
     return (
-        <>
-            <CoursesHero browser={browser} />
+        <Section background="light" className="courses-page">
+            <Container>
+                <PageTitle title={t(coursesPage.title)} highlight={t(coursesPage.titleHighlight)} />
+
+                {/* The courses below change while typing */}
+                <div className="courses-search">
+                    <SearchBox
+                        placeholder={t(coursesPage.searchPlaceholder)}
+                        buttonText={t(coursesPage.searchButton)}
+                        query={browser.filters.query}
+                        onQueryChange={(query) => browser.changeFilters({ query })}
+                        onSearch={scrollToCourses}
+                    />
+                </div>
+            </Container>
+
             <CategoryStrip browser={browser} />
 
-            <Section className="course-browser" id="course-browser">
+            <div className="course-browser" id="course-browser">
                 <Container className="course-browser-container">
                     {/* Left: filters */}
                     <CourseFilters
@@ -63,7 +84,7 @@ function CourseBrowser() {
                         <CourseResults browser={browser} />
                     </div>
                 </Container>
-            </Section>
-        </>
+            </div>
+        </Section>
     );
 }

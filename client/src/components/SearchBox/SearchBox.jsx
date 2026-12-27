@@ -93,7 +93,7 @@ export default function SearchBox({ placeholder, buttonText, query, onQueryChang
                 </button>
             </form>
 
-            {/* Placed directly in the page body, because the hero cuts off everything outside it */}
+            {/* Placed directly in the page body, because the hero of the home page cuts off everything outside it */}
             {isOpen &&
                 createPortal(
                     <SearchDropdown
