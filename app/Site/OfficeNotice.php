@@ -2,10 +2,13 @@
 
 namespace App\Site;
 
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
-/* The office (WEBSITE_OFFICE_EMAIL) hears about everybody who signs up or in, on the website and in the dashboard */
+/* The office (WEBSITE_OFFICE_EMAIL) hears about everybody who signs up or in, on the website and in the dashboard,
+   and about every order of the website */
 class OfficeNotice
 {
     private const KINDS = [
@@ -19,19 +22,56 @@ class OfficeNotice
     /* $kind and $details are the ones of the email to the person: SiteMail.php */
     public static function send(string $kind, array $details): void
     {
-        $office = config('website.office_email');
-        if ($office === '' || ! isset(self::KINDS[$kind])) {
+        if (! isset(self::KINDS[$kind])) {
             return;
         }
         [$notice, $role] = self::KINDS[$kind];
-        $details = [
-            'language' => 'en',
+        self::toOffice($notice, [
             'link' => config('website.url').'/ppi-admin',
             'visit' => ['name' => $details['name'], 'role' => ucfirst($role)] + ($details['visit'] ?? []),
-        ] + $details;
+        ] + $details);
+    }
 
+    /* POST /api/site/orders: the website has a new order */
+    public function order(Request $request): JsonResponse
+    {
+        $form = $request->validate([
+            'number' => 'required|string|max:20',
+            'name' => 'required|string|max:255',
+            'phone' => 'required|string|max:20',
+            'email' => 'required|email|max:255',
+            'courses' => 'required|array|max:100',
+            'courses.*' => 'string|max:300',
+            'total' => 'required|numeric|min:0',
+            'method' => 'required|in:cash,eps,free',
+            'status' => 'required|in:pending,confirmed',
+        ]);
+        self::toOffice('office-order', [
+            'name' => $form['name'],
+            'email' => $form['email'],
+            'link' => config('website.url')."/admin/website/orders/{$form['status']}",
+            'order' => [
+                count($form['courses']) === 1 ? 'Course' : 'Courses' => implode(', ', $form['courses']),
+                'Order' => $form['number'],
+                'Total' => '৳'.number_format($form['total']),
+                'Payment' => ['cash' => 'Cash at the campus', 'eps' => 'Online (EPS)', 'free' => 'Free course'][$form['method']],
+                'Status' => $form['status'] === 'pending' ? 'Waiting for the money' : 'Confirmed',
+                'Name' => $form['name'],
+                'Mobile' => $form['phone'],
+            ],
+        ]);
+
+        return response()->json([]);
+    }
+
+    private static function toOffice(string $notice, array $details): void
+    {
+        $office = config('website.office_email');
+        if ($office === '') {
+            return;
+        }
         try {
-            Mail::to($office)->send(new SiteMail($notice, $details));
+            Mail::to($office)->send(new SiteMail($notice, ['language' => 'en'] + $details));
         } catch (Throwable $error) {
             report($error);
         }
