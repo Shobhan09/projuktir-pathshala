@@ -7,7 +7,7 @@ import { startServer } from './helpers/startServer.js';
 /* Students and teachers sign in here and go on to their dashboard in EduEx. This small server answers in its place */
 const KEY = 'only-for-the-tests-0123456789abcdef';
 const both = (text) => ({ bn: text, en: text });
-const eduex = { isWorking: true, accounts: {}, asked: [], emails: [], orders: [] };
+const eduex = { isWorking: true, accounts: {}, asked: [], emails: [], orders: [], messages: [] };
 const content = {
     courseCategories: [{ id: 'design', icon: 'fa-solid fa-pen', name: both('Graphic Design') }],
     blogCategories: [],
@@ -27,6 +27,7 @@ const eduexServer = createServer(async (request, response) => {
     const kind = request.url.match(/^\/api\/site\/mail\/([\w-]+)$/)?.[1];
     if (kind) return answer(200, eduex.emails.push({ kind, ...body }) && {});
     if (request.url === '/api/site/orders') return answer(200, eduex.orders.push(body) && {});
+    if (request.url === '/api/site/messages') return answer(200, eduex.messages.push(body) && {});
     const id = request.url.split('/').at(-1);
     eduex.asked.push(body);
 
@@ -246,4 +247,19 @@ test('the office hears about a new order', async () => {
             status: 'pending',
         },
     ]);
+});
+
+test('the office gets the message of the contact page', async () => {
+    const visitor = openBrowser();
+    const message = { name: 'Rahim', phone: '01733662435', email: '', subject: 'Admission', message: 'When does it\nstart?' };
+    assert.equal((await visitor('POST', '/messages', { ...message, phone: '123' })).status, 400);
+    assert.equal((await visitor('POST', '/messages', message)).status, 201);
+    for (let i = 0; i < 40 && eduex.messages.length === 0; i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.deepEqual(eduex.messages, [{ ...message, email: null }]);
+
+    // It is saved also when the email can not be sent
+    eduex.isWorking = false;
+    assert.equal((await visitor('POST', '/messages', { ...message, subject: 'Again' })).status, 201);
+    eduex.isWorking = true;
+    assert.equal(await mongoose.models.Message.countDocuments({ subject: 'Again' }), 1);
 });

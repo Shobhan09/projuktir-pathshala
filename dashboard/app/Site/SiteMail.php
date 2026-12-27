@@ -10,7 +10,7 @@ use Illuminate\Mail\Mailable;
    signed-in-…               after every sign in, for a student, teacher or admin: congratulations, with the time, place
                              and device. A teacher also sees the course
    reset-password            the link of "Forgot password"
-   office-…                  to the office: somebody signed up or in, or ordered a course. OfficeNotice.php */
+   office-…                  to the office: somebody signed up or in, ordered a course, or wrote a message. OfficeNotice.php */
 class SiteMail extends Mailable
 {
     public const TEXTS = [
@@ -63,6 +63,9 @@ class SiteMail extends Mailable
         'office-order' => [
             'en' => ['subject' => 'New order from :name', 'text' => 'Somebody ordered a course on the website.', 'button' => 'Open the orders'],
         ],
+        'office-message' => [
+            'en' => ['subject' => 'New message from :name', 'text' => 'Somebody wrote to you on the contact page and waits for a call.', 'button' => 'Call :name'],
+        ],
         'reset-password' => [
             'en' => [
                 'subject' => 'Reset your password',
@@ -94,7 +97,7 @@ class SiteMail extends Mailable
     /* The picture at the top: client/public/images/email of the website */
     private const PICTURES = [
         'welcome' => 'welcome', 'welcome-teacher' => 'application', 'reset-password' => 'password',
-        'office-signed-up' => 'new-account', 'office-signed-in' => 'new-login', 'office-order' => 'new-order',
+        'office-signed-up' => 'new-account', 'office-signed-in' => 'new-login', 'office-order' => 'new-order', 'office-message' => 'new-message',
     ];
 
     /* The same in every email */
@@ -135,7 +138,7 @@ class SiteMail extends Mailable
         'bn' => ['course' => 'কোর্স', 'account' => 'অ্যাকাউন্ট', 'time' => 'সময়', 'place' => 'জায়গা', 'device' => 'ডিভাইস'],
     ];
 
-    /** @param array{name: string, email: string, language: string, link: string, minutes?: int, visit?: array<string, ?string>, order?: array<string, string>} $details */
+    /** @param array{name: string, email: ?string, language: string, link: string, minutes?: int, visit?: array<string, ?string>, rows?: array<string, string>} $details */
     public function __construct(public string $kind, private array $details)
     {
     }
@@ -174,10 +177,10 @@ class SiteMail extends Mailable
             ->text('site.mail.text', $data);
     }
 
-    /* Two in a row. With an odd number the first is alone */
+    /* Two in a row. With an odd number the first is alone, and a message always */
     private function pairUp(array $rows): array
     {
-        $alone = count($rows) % 2;
+        $alone = $this->kind === 'office-message' ? 1 : count($rows) % 2;
 
         return array_filter([array_slice($rows, 0, $alone, true), ...array_chunk(array_slice($rows, $alone, null, true), 2, true)]);
     }
@@ -222,8 +225,8 @@ class SiteMail extends Mailable
             return [];
         }
         $time = now(config('website.timezone'))->format('j M Y, g:i A');
-        if ($this->kind === 'office-order') {
-            return array_filter(($this->details['order'] ?? []) + ['Email' => $this->details['email'], 'Time' => $time]);
+        if (isset($this->details['rows'])) {
+            return array_filter($this->details['rows'] + ['Email' => $this->details['email'], 'Time' => $time]);
         }
         $visit = ['account' => $this->details['email'], 'time' => $time] + ($this->details['visit'] ?? []);
         if (! $isOffice && $this->kind !== 'signed-in-teacher') {

@@ -109,7 +109,7 @@
                                     @foreach ($pair as $label => $value)
                                         <td class="cell small" width="{{ count($pair) === 1 ? '100%' : '49%' }}" bgcolor="#ffffff" style="padding:20px 26px 22px;{{ $card }}vertical-align:top;">
                                             <span style="display:block;margin:0 0 3px;font-size:13px;line-height:1.5;color:#64708a;">{{ $label }}</span>
-                                            <span style="display:block;font-size:17px;line-height:1.4;font-weight:600;color:#0b1424;word-break:break-word;">{{ $value }}</span>
+                                            <span style="display:block;font-size:17px;line-height:1.4;font-weight:600;color:#0b1424;word-break:break-word;white-space:pre-line;">{{ $value }}</span>
                                         </td>
                                         @if (! $loop->last)
                                             {!! $gap !!}

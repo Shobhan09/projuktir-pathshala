@@ -238,6 +238,31 @@ class MailTest extends TestCase
         $this->assertStringEndsWith('/admin/website/orders/pending', route('admin.website.orders', 'pending'));
     }
 
+    public function test_the_office_gets_the_messages(): void
+    {
+        config(['website.office_email' => 'info@company.com']);
+        $message = ['name' => 'Rahim', 'phone' => '01733662435', 'email' => null, 'subject' => 'Admission', 'message' => "First line\n<b>second</b>"];
+        $send = fn (array $more = [], ?string $key = null) => $this
+            ->withHeader('X-Dashboard-Key', $key ?? config('website.key'))->postJson('/api/site/messages', $more + $message);
+
+        Mail::fake();
+        $send([], 'wrong')->assertUnauthorized();
+        $send(['phone' => '123'])->assertUnprocessable();
+        Mail::assertNothingSent();
+
+        $send()->assertOk();
+        $send(['email' => 'rahim@company.com'])->assertOk();
+        Mail::assertSent(SiteMail::class, 2);
+        Mail::assertSent(SiteMail::class, function ($mail) {
+            foreach (['Rahim', '01733662435', 'Admission', "First line\n<b>second</b>", 'tel:+8801733662435'] as $text) {
+                $mail->assertSeeInHtml($text); // as a text, not as HTML
+                $mail->assertSeeInText($text);
+            }
+
+            return $mail->kind === 'office-message' && $mail->hasTo('info@company.com');
+        });
+    }
+
     public function test_the_apps_and_a_mail_server_that_does_not_answer(): void
     {
         Mail::fake();
