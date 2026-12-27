@@ -116,8 +116,7 @@ Rules the server checks, so a mistake can not break the website:
   of a list have, such as `submenu` in `menuItems`, is optional.
 - A list needs at least one item.
 - The `id` and `code` values belong to the design. Show them, but do not let people change them.
-  New ids can only be added in `courseCategories`, `categoryDetails`, `blogCategories`, `legalPages` and
-  `checkoutPage.paymentMethods`.
+  New ids can only be added in `courseCategories`, `categoryDetails`, `blogCategories`, and `legalPages`.
 - These lists always have the same number of items: `seminars.tableHeadings`, `learningApp.phones`,
   `aboutUs.photos`, `aboutUs.badges` and `signUpForm.passwordStrength`.
 
@@ -198,18 +197,17 @@ content.image = item.url; // "/uploads/1a2b3c.webp": save the url as it is
 
 ## 4. Orders
 
-A student chooses online, offline or recorded, sends the money by bKash, Nagad or Rocket and writes the
-Transaction ID in the checkout. Our team looks for the payment and confirms the order.
+A student chooses online, offline or recorded, and pays in cash at the campus or online with EPS. Our team
+confirms the cash orders. An EPS order is confirmed by itself.
 
 | Request                            | What it does                                          |
 | ---------------------------------- | ----------------------------------------------------- |
 | `GET /admin/orders?status=pending` | orders with the student, courses, total and `payment` |
 | `PUT /admin/orders/:id`            | `{ status }`: `confirmed`, `cancelled` or `pending`   |
 
-- Compare `payment.method`, `payment.sender`, `payment.transactionId` and `total` with the real payment
-  before `confirmed`. The website can not check it.
+- `cash`: `confirmed` when the money is there. `eps`: `payment.paidAt` is there when EPS has the money. An `eps`
+  order that stays `pending` was not paid, or EPS did not answer: look for `payment.transactionId` at EPS.
 - Orders can not be deleted. After `cancelled` the student can order the course again.
-- The numbers for the money are in the section `checkoutPage`, in `paymentMethods`.
 - The prices come from the course: online and offline add `extraPrice` of the section `batches`,
   recorded is `batches.recorded.discount` percent cheaper.
 

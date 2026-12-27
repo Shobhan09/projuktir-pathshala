@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from '../router/router';
 import { useLanguage } from '../context/LanguageContext';
+import { useCart } from '../context/CartContext';
 import { cartPage, ordersPage } from '../content/sections';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { callApi } from '../services/api';
@@ -18,10 +19,12 @@ import './OrdersPage.css';
    Only for signed in students, see app/orders/page.jsx */
 export default function OrdersPage() {
     const { t } = useLanguage();
-    const { state } = useLocation();
+    const { state, search } = useLocation();
+    const { cart, emptyCart } = useCart();
+    const paidNumber = new URLSearchParams(search).get('new'); // back from the page of EPS
     const [orders, setOrders] = useState(null); // null: still loading
     const [error, setError] = useState(null);
-    const newOrder = orders?.find(({ number }) => number === state?.newOrder);
+    const newOrder = orders?.find(({ number }) => number === (state?.newOrder ?? paidNumber));
     usePageTitle(ordersPage.pageTitle);
 
     useEffect(() => {
@@ -29,6 +32,14 @@ export default function OrdersPage() {
             .then((answer) => setOrders(answer.orders))
             .catch((error) => setError(error.text));
     }, []);
+
+    // The cart was kept while the student was on the page of EPS
+    const isPaid = Boolean(paidNumber && newOrder);
+    useEffect(() => {
+        if (isPaid && cart.some(({ courseId }) => newOrder.items.some((item) => item.courseId === courseId))) {
+            emptyCart();
+        }
+    }, [isPaid]); // eslint-disable-line react-hooks/exhaustive-deps
 
     return (
         <Section background="light" height="60vh">
@@ -41,11 +52,7 @@ export default function OrdersPage() {
                         <div>
                             <h2>{t(ordersPage.thanks)}</h2>
                             <p>
-                                {t(
-                                    newOrder.status === 'confirmed'
-                                        ? ordersPage.thanksConfirmed
-                                        : ordersPage.thanksPending
-                                )}
+                                {t(getThanks(newOrder))}
                             </p>
                         </div>
                     </div>
@@ -70,4 +77,9 @@ export default function OrdersPage() {
             </Container>
         </Section>
     );
+}
+
+function getThanks({ status, payment }) {
+    if (status === 'confirmed') return ordersPage.thanksConfirmed;
+    return payment?.method === 'cash' ? ordersPage.thanksCash : ordersPage.thanksPending;
 }

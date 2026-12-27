@@ -24,8 +24,13 @@
             <div>
                 <b>৳{{ number_format($order['total']) }}</b>
                 @if (isset($order['payment']))
-                    <small>{{ ucfirst($order['payment']['method']) }} {{ $order['payment']['sender'] }}</small>
-                    <small>TrxID: {{ $order['payment']['transactionId'] }}</small>
+                    <small>{{ ['cash' => AdminLanguage::pick('ক্যাশ পেমেন্ট', 'Cash payment'), 'eps' => 'EPS'][$order['payment']['method']] ?? ucfirst($order['payment']['method']) }} {{ $order['payment']['sender'] ?? '' }}</small>
+                    @isset($order['payment']['transactionId'])
+                        <small>TrxID: {{ $order['payment']['transactionId'] }}</small>
+                    @endisset
+                    @isset($order['payment']['paidAt'])
+                        <small>{{ AdminLanguage::pick('EPS টাকা পেয়েছে', 'Paid, checked with EPS') }}: {{ $time($order['payment']['paidAt']) }}</small>
+                    @endisset
                 @else
                     <small>{{ AdminLanguage::pick('ফ্রি', 'Free') }}</small>
                 @endif

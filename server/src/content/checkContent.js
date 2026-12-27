@@ -7,7 +7,6 @@ const OPEN_LISTS = [
     'categoryDetails',
     'blogCategories',
     'legalPages',
-    'checkoutPage.paymentMethods',
 ];
 
 /* The design has a fixed number of places for these lists */

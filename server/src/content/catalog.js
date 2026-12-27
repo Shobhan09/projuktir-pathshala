@@ -122,7 +122,7 @@ export const catalog = [
     }),
     page('orders', 'কার্ট ও চেকআউট', 'Cart and checkout', {
         cartPage: ['কার্ট', 'Cart'],
-        checkoutPage: ['চেকআউট ও পেমেন্ট নম্বর', 'Checkout and payment numbers'],
+        checkoutPage: ['চেকআউট ও পেমেন্ট', 'Checkout and payment'],
         ordersPage: ['আমার কোর্স ও অর্ডার', 'My courses and orders'],
     }),
     page('signIn', 'সাইন ইন', 'Sign in', {

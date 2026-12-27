@@ -27,9 +27,7 @@ async function openStudent() {
 function makeOrder(changes) {
     return {
         ...buyer,
-        method: 'bkash',
-        sender: '01711111111',
-        transactionId: `TRX${Math.random().toString().slice(2, 10)}`,
+        method: 'cash',
         items: [{ courseId: 1, mode: 'online' }],
         total: 4990,
         ...changes,
@@ -48,7 +46,6 @@ test('every way to learn has its own price', async () => {
         'POST',
         '/orders',
         makeOrder({
-            transactionId: ' abc1234567 ',
             items: [
                 { courseId: 1, mode: 'recorded' }, // 40% less than 4990
                 { courseId: 10, mode: 'offline' }, // 1000 more than 2990
@@ -61,7 +58,7 @@ test('every way to learn has its own price', async () => {
 
     assert.equal(status, 201);
     assert.equal(data.order.status, 'pending');
-    assert.equal(data.order.payment.transactionId, 'ABC1234567');
+    assert.deepEqual(data.order.payment, { method: 'cash' });
     assert.match(data.order.number, /^PP-\d{6}$/);
     assert.equal((await student('GET', '/orders')).data.orders.length, 1);
     assert.equal((await (await openStudent())('GET', '/orders')).data.orders.length, 0);
@@ -86,21 +83,19 @@ test('wrong orders are not saved', async () => {
         assert.equal((await student('POST', '/orders', makeOrder({ items }))).status, 400);
     }
 
-    const wrongPayment = makeOrder({ method: 'cash', sender: '1', transactionId: 'a b' });
-    const { data } = await student('POST', '/orders', wrongPayment);
-    assert.deepEqual(Object.keys(data.fields), ['method', 'sender', 'transactionId']);
+    for (const method of ['bkash', '', undefined]) {
+        const { data } = await student('POST', '/orders', makeOrder({ method }));
+        assert.deepEqual(Object.keys(data.fields), ['method']);
+    }
 
     assert.equal((await student('POST', '/orders', makeOrder({ total: 1 }))).status, 409);
     assert.equal((await student('GET', '/orders')).data.orders.length, 0);
 });
 
-test('a course and a payment can be used once', async () => {
-    const [first, second] = [await openStudent(), await openStudent()];
-    const order = makeOrder();
-
-    assert.equal((await first('POST', '/orders', order)).status, 201);
-    assert.equal((await first('POST', '/orders', makeOrder())).status, 409);
-    assert.ok((await second('POST', '/orders', order)).data.fields.transactionId);
+test('a course can be bought once', async () => {
+    const student = await openStudent();
+    assert.equal((await student('POST', '/orders', makeOrder())).status, 201);
+    assert.equal((await student('POST', '/orders', makeOrder())).status, 409);
 });
 
 test('a coupon counts from the regular price, only while its offer runs', async () => {
@@ -150,8 +145,7 @@ test('an admin confirms or cancels an order', async () => {
     assert.equal((await admin('PUT', path, { status: 'confirmed' })).data.item.status, 'confirmed');
     assert.equal((await student('GET', '/orders')).data.orders[0].status, 'confirmed');
 
-    // After "cancelled" the student can use the payment again, but it never counts for two orders
+    // After "cancelled" the student can order the course again
     await admin('PUT', path, { status: 'cancelled' });
     assert.equal((await student('POST', '/orders', order)).status, 201);
-    assert.equal((await admin('PUT', path, { status: 'confirmed' })).status, 409);
 });

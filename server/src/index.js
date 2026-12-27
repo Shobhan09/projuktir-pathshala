@@ -3,6 +3,7 @@ import net from 'node:net';
 import { app, setWebsite } from './app.js';
 import { config } from './config/env.js';
 import { connectDatabase } from './config/database.js';
+import { watchPayments } from './utils/epsOrders.js';
 import { startWebsite } from './website.js';
 
 /* Starts the server: first the database, then the website. On cPanel app.cjs starts this file */
@@ -26,6 +27,7 @@ if (config.isOnline) {
 
 const server = app.listen(config.port, () => {
     console.log(`Server: http://localhost:${config.port}`);
+    watchPayments();
 });
 
 server.on('error', (error) => {
