@@ -9,8 +9,11 @@ import StoryGrid from '../../../components/StoryGrid/StoryGrid';
 import Button from '../../../components/Button/Button';
 import ButtonRow from '../../../components/Button/ButtonRow';
 
+/* The videos the admin has switched on for the home page */
 export default function SuccessStories() {
     const { t } = useLanguage();
+    const stories = studentStories.filter(({ showOnHome }) => showOnHome);
+    if (stories.length === 0) return null;
 
     return (
         <Section background="light" id="stories">
@@ -18,7 +21,7 @@ export default function SuccessStories() {
                 <SectionTitle title={t(successStories.title)} text={t(successStories.text)} />
 
                 <Reveal>
-                    <StoryGrid stories={studentStories.slice(0, successStories.storyCount)} />
+                    <StoryGrid stories={stories} />
                 </Reveal>
 
                 <ButtonRow>

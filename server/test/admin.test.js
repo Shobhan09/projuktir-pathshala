@@ -329,6 +329,30 @@ test('a video of a student: a category or a course, and the picture of YouTube',
     for (const { id } of [data.item, old]) assert.equal((await admin('DELETE', `/admin/stories/${id}`)).status, 200);
 });
 
+test('the admin chooses the videos of the home page', async () => {
+    const getHome = async () => (await getSiteContent()).stories.filter((story) => story.showOnHome).map(({ id }) => id);
+    const all = (await admin('GET', '/admin/stories')).data.items.map(({ id }) => id);
+    assert.deepEqual(await getHome(), all.slice(0, 8));
+
+    // One off, another one on: the others stay as they are
+    await admin('PUT', `/admin/stories/${all[1]}`, { showOnHome: false });
+    await admin('PUT', `/admin/stories/${all[10]}`, { showOnHome: true });
+    const chosen = [...all.slice(0, 1), ...all.slice(2, 8), all[10]];
+    assert.deepEqual(await getHome(), chosen);
+
+    // A new start of the server changes nothing, only a database from before the switch gets the first 8
+    const { chooseStoriesForHome } = await import('../src/utils/storiesOnHome.js');
+    await chooseStoriesForHome();
+    assert.deepEqual(await getHome(), chosen);
+    const { createConnection } = await import('mysql2/promise');
+    const line = await createConnection(process.env.MYSQL_URL);
+    await line.query('UPDATE stories SET showOnHome = NULL');
+    await line.end();
+    assert.deepEqual(await getHome(), []);
+    await chooseStoriesForHome();
+    assert.deepEqual(await getHome(), all.slice(0, 8));
+});
+
 test('pictures: upload, show and delete', async () => {
     const makeForm = (type, size = 10) => {
         const form = new FormData();

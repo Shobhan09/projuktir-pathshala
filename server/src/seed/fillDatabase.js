@@ -14,6 +14,7 @@ import { blogPosts } from './data/posts.js';
 import { studentReviews } from './data/reviews.js';
 import { seminars } from './data/seminars.js';
 import { studentStories } from './data/stories.js';
+import { FIRST_ON_HOME } from '../utils/storiesOnHome.js';
 
 const ONE_HOUR = 60 * 60 * 1000;
 const ONE_DAY = 24 * ONE_HOUR;
@@ -35,7 +36,7 @@ export async function fillDatabase() {
         [Mentor, () => toDocuments(mentors)],
         [Post, () => toDocuments(blogPosts)],
         [Review, () => toDocuments(studentReviews)],
-        [Story, () => toDocuments(studentStories)],
+        [Story, () => toDocuments(studentStories.map((story, index) => ({ ...story, showOnHome: index < FIRST_ON_HOME })))],
         [Offer, () => toDocuments(seasonalOffers)],
         [Seminar, () => toDocuments(seminars)],
         [Comment, makeSampleComments],

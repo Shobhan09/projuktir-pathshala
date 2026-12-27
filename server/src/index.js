@@ -4,11 +4,13 @@ import { app, setWebsite } from './app.js';
 import { config } from './config/env.js';
 import { connectDatabase } from './config/database.js';
 import { watchPayments } from './utils/epsOrders.js';
+import { chooseStoriesForHome } from './utils/storiesOnHome.js';
 import { startWebsite } from './website.js';
 
 /* Starts the server: first the database, then the website. On cPanel app.cjs starts this file */
 try {
     await connectDatabase();
+    await chooseStoriesForHome();
 } catch (error) {
     console.error('MySQL is not available. Is it running, and is MYSQL_URL in .env correct?');
     console.error(error.message);
