@@ -76,19 +76,54 @@ class SiteMail extends Mailable
         ],
     ];
 
-    /* What comes next, one after the other */
+    /* What comes next, one after the other, each with its icon */
     private const STEPS = [
         'welcome' => [
-            'en' => ['Choose a course you like', 'Learn in your dashboard, any time', 'Finish the course and get your certificate'],
-            'bn' => ['পছন্দের কোর্স বেছে নিন', 'নিজের ড্যাশবোর্ডে যেকোনো সময় শিখুন', 'কোর্স শেষ করে সার্টিফিকেট নিন'],
+            'en' => ['courses' => 'Choose a course you like', 'learn' => 'Learn in your dashboard, any time', 'certificate' => 'Finish it and get your certificate'],
+            'bn' => ['courses' => 'পছন্দের কোর্স বেছে নিন', 'learn' => 'নিজের ড্যাশবোর্ডে যেকোনো সময় শিখুন', 'certificate' => 'কোর্স শেষ করে সার্টিফিকেট নিন'],
         ],
         'welcome-teacher' => [
-            'en' => ['Our team reads your application', 'After the approval your dashboard opens', 'You add your first course'],
-            'bn' => ['আমাদের টিম আপনার আবেদন দেখবে', 'অনুমোদন হলে আপনার ড্যাশবোর্ড চালু হবে', 'তারপর আপনি প্রথম কোর্স যোগ করবেন'],
+            'en' => ['application' => 'Our team reads your application', 'approved' => 'After the approval your dashboard opens', 'teach' => 'You add your first course'],
+            'bn' => ['application' => 'আমাদের টিম আপনার আবেদন দেখবে', 'approved' => 'অনুমোদন হলে আপনার ড্যাশবোর্ড চালু হবে', 'teach' => 'তারপর আপনি প্রথম কোর্স যোগ করবেন'],
         ],
     ];
 
-    private const HELP = ['en' => 'Need help? Call us:', 'bn' => 'সাহায্য লাগবে? কল করুন:'];
+    /* The picture at the top: client/public/images/email of the website */
+    private const PICTURES = [
+        'welcome' => 'welcome', 'welcome-teacher' => 'application', 'reset-password' => 'password',
+        'office-signed-up' => 'new-account', 'office-signed-in' => 'new-login',
+    ];
+
+    /* The same in every email */
+    private const FRAME = [
+        'en' => [
+            'step' => 'Step',
+            'help' => 'We are here for you',
+            'help-text' => 'A question? Talk to our team, we are happy to help.',
+            'about' => 'Freelancing and IT training, online and offline',
+            'sent-to' => 'This email was sent to',
+        ],
+        'bn' => [
+            'step' => 'ধাপ',
+            'help' => 'আমরা আপনার পাশে আছি',
+            'help-text' => 'কোনো প্রশ্ন আছে? আমাদের টিমের সাথে কথা বলুন।',
+            'about' => 'অনলাইন ও অফলাইনে ফ্রিল্যান্সিং ও আইটি প্রশিক্ষণ',
+            'sent-to' => 'ইমেইলটি পাঠানো হয়েছে',
+        ],
+    ];
+
+    private const WAYS = [
+        'en' => ['phone' => 'Call us', 'chat' => 'WhatsApp', 'place' => 'Visit us'],
+        'bn' => ['phone' => 'কল করুন', 'chat' => 'হোয়াটসঅ্যাপ', 'place' => 'ক্যাম্পাসে আসুন'],
+    ];
+
+    private const PAGES = [
+        'en' => ['/courses' => 'All courses', '/blog' => 'Blog', '/contact' => 'Contact'],
+        'bn' => ['/courses' => 'সব কোর্স', '/blog' => 'ব্লগ', '/contact' => 'যোগাযোগ'],
+    ];
+
+    /* The icons there are. A network without a link on the website is left out */
+    private const NETWORKS = ['facebook', 'youtube', 'linkedin', 'behance', 'whatsapp', 'instagram', 'telegram', 'pinterest'];
 
     private const HELLO = ['en' => 'Hello :name,', 'bn' => 'প্রিয় :name,'];
 
@@ -110,9 +145,19 @@ class SiteMail extends Mailable
         $isOffice = str_starts_with($this->kind, 'office-');
         $texts = array_map(
             fn (string $text) => strtr($text, [':name' => $name, ':minutes' => $number($this->details['minutes'] ?? 0)]),
-            ['hello' => $isOffice ? 'Hello,' : self::HELLO[$language], 'help' => self::HELP[$language]] + self::TEXTS[$this->kind][$language]
+            self::TEXTS[$this->kind][$language] + self::FRAME[$language]
         );
+        // The name stands out, so it is apart from the words around it
+        [$before, $after] = explode(':name', self::HELLO[$language]);
+        $site = app(WebsiteTexts::class);
         $data = [
+            'hello' => $isOffice ? ['Hello,', '', ''] : [$before, $name, $after],
+            'picture' => self::PICTURES[$this->kind] ?? 'signed-in',
+            'pictures' => config('website.url').'/images/email',
+            'ways' => $isOffice ? [] : $this->describeWays($language, $number),
+            'pages' => array_diff_key(self::PAGES[$language], array_flip($site->get('hiddenLinks') ?? [])),
+            'social' => $this->findSocial($site->get('socialLinks') ?? []),
+            'sentTo' => $isOffice ? config('website.office_email') : $this->details['email'],
             'texts' => $texts, 'number' => $number, 'link' => $link, 'language' => $language,
             'steps' => self::STEPS[$this->kind][$language] ?? [],
             'rows' => $this->describeVisit($language),
@@ -122,6 +167,38 @@ class SiteMail extends Mailable
         return $this->subject($texts['subject'].' | '.config('mail.from.name'))
             ->view('site.mail.html', $data)
             ->text('site.mail.text', $data);
+    }
+
+    private function describeWays(string $language, callable $number): array
+    {
+        $digits = '88'.str_replace('-', '', config('website.phone'));
+        $phone = implode('', array_map(fn ($sign) => is_numeric($sign) ? $number((int) $sign) : $sign, str_split(config('website.phone'))));
+        $address = config('website.address')[$language];
+        $ways = [
+            'phone' => ['text' => $phone, 'link' => "tel:+$digits"],
+            'chat' => ['text' => $phone, 'link' => "https://wa.me/$digits"],
+            'place' => ['text' => $address, 'link' => 'https://www.google.com/maps/search/?api=1&query='.rawurlencode(config('website.address')['en'])],
+        ];
+
+        foreach (self::WAYS[$language] as $icon => $title) {
+            $ways[$icon]['title'] = $title;
+        }
+
+        return $ways;
+    }
+
+    /* ['Facebook' => ['icon' => 'facebook', 'link' => 'https://…']]: the links of the website, changed in "Edit website" */
+    private function findSocial(array $links): array
+    {
+        $found = [];
+        foreach ($links as $item) {
+            $icon = strtolower($item['name'] ?? '');
+            if (in_array($icon, self::NETWORKS, true) && str_starts_with($item['link'] ?? '', 'https://')) {
+                $found[$item['name']] = ['icon' => $icon, 'link' => $item['link']];
+            }
+        }
+
+        return $found;
     }
 
     /* ['Time' => '26 Dec 2026, 8:30 PM', 'Place' => 'Dhaka, Bangladesh' …], without what is not known */

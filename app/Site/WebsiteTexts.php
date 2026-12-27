@@ -8,12 +8,12 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
-/* The texts, logo and menu of the website, for the pages to sign in here. What is changed in "Edit website"
+/* The texts, logo and menu of the website, for the pages to sign in here and the emails. What is changed in "Edit website"
    changes here too. Signing in never waits for the website: when it does not answer, the last texts stay. */
 class WebsiteTexts
 {
     private const SECTIONS = [
-        'logo', 'menuItems', 'welcomePanel', 'signInPage', 'loginForm', 'signUpForm', 'forgotPasswordForm', 'footer',
+        'logo', 'menuItems', 'welcomePanel', 'signInPage', 'loginForm', 'signUpForm', 'forgotPasswordForm', 'footer', 'socialLinks',
     ];
 
     private const NOW = 'website.texts';
@@ -85,7 +85,7 @@ class WebsiteTexts
         foreach (self::SECTIONS as $id) {
             $content = $this->read($answers["sections/$id"] ?? null, 'content');
             $isComplete = $isComplete && $content !== null;
-            $texts[$id] = $content ?? $texts[$id];
+            $texts[$id] = $content ?? $texts[$id] ?? [];
         }
         $groups = $this->read($answers['layout'] ?? null, 'groups');
         if ($groups !== null) {

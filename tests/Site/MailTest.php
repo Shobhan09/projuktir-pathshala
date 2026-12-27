@@ -5,6 +5,7 @@ namespace Tests\Site;
 use App\Models\User;
 use App\Site\SiteMail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Mhquickdev\LicenseClient\Http\Middleware\LicenseCheckMiddleware;
 use Tests\TestCase;
@@ -23,6 +24,38 @@ class MailTest extends TestCase
         parent::setUp();
         $this->assertSame('dashboard_test', config('database.connections.mysql.database'));
         $this->withoutMiddleware(LicenseCheckMiddleware::class);
+        Http::preventStrayRequests();
+        Http::fake([
+            'website.test/api/admin/sections/socialLinks' => Http::response(['content' => [
+                ['name' => 'Facebook', 'link' => 'https://facebook.com/our-page'], ['name' => 'YouTube', 'link' => '#'],
+            ]]),
+            'website.test/api/admin/layout' => Http::response(['groups' => [['path' => '/blog', 'status' => 'hidden']]]),
+            '*' => Http::response('', 503),
+        ]);
+    }
+
+    public function test_the_look_of_every_email(): void
+    {
+        config(['website.office_email' => 'info@company.com']);
+        foreach (SiteMail::TEXTS as $kind => $languages) {
+            foreach (array_keys($languages) as $language) {
+                $email = new SiteMail($kind, ['language' => $language] + $this->form());
+                $html = $email->render();
+                preg_match_all('#http://website\.test(/images/[\w/-]+\.png)#', $html, $pictures);
+                $this->assertGreaterThan(2, count($pictures[1]), $kind);
+                foreach (is_dir(base_path('../client/public')) ? $pictures[1] : [] as $picture) {
+                    $this->assertFileExists(base_path('../client/public'.$picture));
+                }
+                $email->assertSeeInHtml('https://facebook.com/our-page');
+                $email->assertDontSeeInHtml('youtube.png'); // has no link yet
+                $email->assertDontSeeInHtml('http://website.test/blog'); // a hidden page
+                $email->assertSeeInHtml('http://website.test/courses');
+
+                $isOffice = str_starts_with($kind, 'office-');
+                $email->assertSeeInHtml($isOffice ? 'info@company.com' : 'new@example.com');
+                $this->assertSame(! $isOffice, str_contains($html, 'https://wa.me/8801733662435'));
+            }
+        }
     }
 
     public function test_only_the_website_may_send(): void
