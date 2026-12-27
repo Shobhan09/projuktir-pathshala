@@ -5,6 +5,7 @@ import { Offer } from '../models/Offer.js';
 import { Review } from '../models/Review.js';
 import { Seminar } from '../models/Seminar.js';
 import { Story } from '../models/Story.js';
+import { hasEps } from './eps.js';
 import { getEduexContent } from './eduex.js';
 import { getCourses, getList, getMentors, getPosts } from './lists.js';
 
@@ -18,9 +19,15 @@ export async function getSiteContent() {
         getMentors(),
         ...[Review, Story, Offer, Seminar].map(getList),
     ]);
+    if (!hasEps) sections.checkoutPage = withoutEps(sections.checkoutPage);
     const content = { sections, places, courses, posts, mentors, reviews, stories, offers, seminars };
 
     return config.eduexUrl ? addEduex(content) : content;
+}
+
+/* Nobody can choose EPS while its keys are not in .env */
+function withoutEps(page) {
+    return { ...page, paymentMethods: page.paymentMethods.filter(({ id }) => id !== 'eps') };
 }
 
 /* The categories of EduEx, and nothing that points to a course that is not there any more */

@@ -1,0 +1,1 @@
+.glow{filter:blur(70px);opacity:.5;border-radius:50%;animation:9s ease-in-out infinite glow-float;position:absolute}.glow-red{background:var(--red);width:260px;height:260px;top:15%;left:8%}.glow-blue{background:var(--sky);width:300px;height:300px;animation-delay:-4s;bottom:5%;right:8%}@keyframes glow-float{50%{transform:translate(30px,-30px)}}

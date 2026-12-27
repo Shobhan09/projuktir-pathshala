@@ -28,5 +28,11 @@ export async function getSection(id) {
 function addMissingFields(id, content) {
     if (Array.isArray(content)) return content;
     const names = Object.keys(defaults[id]);
-    return Object.fromEntries(names.map((name) => [name, content[name] ?? defaults[id][name]]));
+    const full = Object.fromEntries(names.map((name) => [name, content[name] ?? defaults[id][name]]));
+
+    // Saved before EPS: the numbers of bKash, Nagad and Rocket, which the checkout does not have any more
+    if (id === 'checkoutPage' && !full.paymentMethods.some((method) => method.id === 'eps')) {
+        full.paymentMethods = defaults[id].paymentMethods;
+    }
+    return full;
 }
