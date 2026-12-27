@@ -2,38 +2,39 @@
 
 namespace App\Site;
 
-use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
-/* Students and teachers need a real Gmail address and mobile number. The website checks it
+/* Students and teachers need an email address, of any domain, and a mobile number that can be real. The website checks it
    (server/src/utils/checkForm.js has the same rules), but the dashboard and the API of its apps have doors of
-   their own to sign up and to sign in: here they get the same rules. The staff keeps its own addresses. */
+   their own to sign up: here they get the same rules. */
 class RealAccounts
 {
     private const SIGN_UP = ['register', 'become-instructor', 'api/auth/register', 'api/instructor/auth/register'];
 
-    private const SIGN_IN = ['login', 'api/auth/login', 'api/instructor/auth/login'];
-
-    private const GMAIL = 'Only a real Gmail address (name@gmail.com) can be used.';
-
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->isMethod('post') && config('website.url') !== '') {
-            $email = $request->input('email');
-
-            if ($request->is(self::SIGN_UP)) {
-                self::check(self::isGmail($email), 'email', self::GMAIL);
-                self::check(! $request->filled('phone') || self::isRealPhone($request->input('phone')), 'phone', 'Enter a real mobile number.');
-            }
-            if ($request->is(self::SIGN_IN) && ! self::isGmail($email) && is_string($email)) {
-                self::check(! User::where('email', $email)->where('role', '!=', 'admin')->exists(), 'email', self::GMAIL);
-            }
+        if ($request->isMethod('post') && config('website.url') !== '' && $request->is(self::SIGN_UP)) {
+            self::check(self::isRealEmail($request->input('email')), 'email', 'Enter a real email address.');
+            self::check(! $request->filled('phone') || self::isRealPhone($request->input('phone')), 'phone', 'Enter a real mobile number.');
         }
 
         return $next($request);
+    }
+
+    /* name@gmail.com, info@company.com ... At gmail.com only an address that Gmail can have */
+    public static function isRealEmail(mixed $email): bool
+    {
+        if (! is_string($email) || strlen(trim($email)) > 100) {
+            return false;
+        }
+        if (preg_match('/@gmail\.com$/iD', trim($email))) {
+            return self::isGmail($email);
+        }
+
+        return preg_match("/^[a-z0-9_%+'-]+(\.[a-z0-9_%+'-]+)*@([a-z0-9]+(-+[a-z0-9]+)*\.)+[a-z][a-z0-9-]*[a-z0-9]$/iD", trim($email)) === 1;
     }
 
     /* 6 to 30 letters and digits, with single dots between them */

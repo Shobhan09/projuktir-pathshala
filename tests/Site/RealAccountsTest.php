@@ -28,11 +28,11 @@ class RealAccountsTest extends TestCase
 
     public function test_the_rules(): void
     {
-        foreach (['rahim.uddin@gmail.com', 'Rahim2026@Gmail.com'] as $good) {
-            $this->assertTrue(RealAccounts::isGmail($good), $good);
+        foreach (['rahim.uddin@gmail.com', 'Rahim2026@Gmail.com', 'info@projuktirpathshalabd.com', 'rahim@yahoo.com', 'a.b+c@mail.my-company.com.bd'] as $good) {
+            $this->assertTrue(RealAccounts::isRealEmail($good), $good);
         }
-        foreach (['a@mailinator.com', 'rahimuddin@gmail.co', 'short@gmail.com', 'rahim..uddin@gmail.com', 'rahimuddin+1@gmail.com', "rahimuddin@gmail.com\nx", null, ['a']] as $wrong) {
-            $this->assertFalse(RealAccounts::isGmail($wrong));
+        foreach (['info@company', '@company.com', 'info@company..com', 'in fo@company.com', 'info@-company.com', "info@company.com\nx", 'short@gmail.com', 'rahim..uddin@gmail.com', 'rahimuddin+1@gmail.com', "rahimuddin@gmail.com\nx", null, ['a']] as $wrong) {
+            $this->assertFalse(RealAccounts::isRealEmail($wrong));
         }
         $this->assertTrue(RealAccounts::isRealPhone('+880 1733-662435'));
         foreach (['01711111111', '01712345678', '01987654321', '01233662435', '123', null] as $wrong) {
@@ -43,7 +43,7 @@ class RealAccountsTest extends TestCase
     public function test_every_door_to_sign_up(): void
     {
         $form = [
-            'name' => 'Rahim', 'first_name' => 'Rahim', 'last_name' => 'Uddin', 'email' => 'rahim@mailinator.com',
+            'name' => 'Rahim', 'first_name' => 'Rahim', 'last_name' => 'Uddin', 'email' => 'rahim@company',
             'password' => 'local-password', 'password_confirmation' => 'local-password', 'terms' => '1', 'phone' => '01733662435',
         ];
         foreach (['/register', '/become-instructor', '/api/auth/register', '/api/instructor/auth/register'] as $door) {
@@ -51,8 +51,8 @@ class RealAccountsTest extends TestCase
             $this->postJson($door, ['email' => 'rahim.uddin@gmail.com', 'phone' => '01711111111'] + $form)
                 ->assertUnprocessable()->assertJsonValidationErrors('phone');
         }
-        $this->assertFalse(User::where('email', 'rahim@mailinator.com')->exists());
-        $this->postJson('/api/auth/register', ['email' => 'rahim.uddin@gmail.com'] + $form)->assertSuccessful();
+        $this->assertFalse(User::where('email', 'rahim@company')->exists());
+        $this->postJson('/api/auth/register', ['email' => 'info@company.com'] + $form)->assertSuccessful();
     }
 
     public function test_every_door_to_sign_in(): void
@@ -60,14 +60,10 @@ class RealAccountsTest extends TestCase
         foreach (['student' => '/api/auth/login', 'instructor' => '/api/instructor/auth/login'] as $role => $door) {
             $user = User::where('role', $role)->first();
             $user->forceFill(['password' => bcrypt('local-password'), 'is_approved' => true, 'email_verified_at' => now()])->save();
-            foreach ([$door, '/login'] as $address) {
-                $this->postJson($address, ['email' => $user->email, 'password' => 'local-password'])
-                    ->assertUnprocessable()->assertJsonValidationErrors('email');
+            foreach (["$role.rahim@gmail.com", "$role@company.com"] as $email) {
+                $user->forceFill(['email' => $email])->save();
+                $this->postJson($door, ['email' => $email, 'password' => 'local-password'])->assertOk()->assertJsonStructure(['token']);
             }
-            $this->assertGuest();
-
-            $user->forceFill(['email' => "$role.rahim@gmail.com"])->save();
-            $this->postJson($door, ['email' => $user->email, 'password' => 'local-password'])->assertOk()->assertJsonStructure(['token']);
         }
     }
 

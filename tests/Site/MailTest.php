@@ -135,12 +135,12 @@ class MailTest extends TestCase
     {
         Mail::fake();
         $student = User::where('role', 'student')->first();
-        $student->forceFill(['email' => 'rahim.uddin@gmail.com', 'password' => bcrypt('local-password'), 'email_verified_at' => now()])->save();
+        $student->forceFill(['email' => 'rahim@company.com', 'password' => bcrypt('local-password'), 'email_verified_at' => now()])->save();
         $form = ['email' => $student->email, 'password' => 'local-password'];
         $this->postJson('/api/auth/login', ['password' => 'wrong'] + $form)->assertUnauthorized();
         Mail::assertNothingSent();
         $this->postJson('/api/auth/login', $form)->assertOk();
-        Mail::assertSent(SiteMail::class, fn ($mail) => $mail->hasTo('rahim.uddin@gmail.com'));
+        Mail::assertSent(SiteMail::class, fn ($mail) => $mail->hasTo('rahim@company.com'));
 
         Mail::shouldReceive('to')->andThrow(new \RuntimeException('no mail'));
         $this->postJson('/api/auth/login', $form)->assertOk();

@@ -48,7 +48,8 @@ class SignInEmail
     private function send(User $user, string $language, array $visit): void
     {
         // The first admin has an address that is not ours: then the office gets the email
-        $address = RealAccounts::isGmail($user->email) ? $user->email : config('website.office_email');
+        $isOffice = $user->role === 'admin' && ! RealAccounts::isGmail($user->email);
+        $address = $isOffice ? config('website.office_email') : $user->email;
         if ($address === '') {
             return;
         }
