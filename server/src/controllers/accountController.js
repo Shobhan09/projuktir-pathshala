@@ -2,7 +2,7 @@ import { config } from '../config/env.js';
 import { messages } from '../constants/messages.js';
 import { User } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
-import { checkForm, email, gmail, isGmail, oneOf, phone, realPhone, text } from '../utils/checkForm.js';
+import { checkForm, email, oneOf, phone, realEmail, realPhone, text } from '../utils/checkForm.js';
 import { hasDashboard, openDashboard } from '../utils/dashboard.js';
 import { readLanguage, sendSignedIn, sendWelcome } from '../utils/emails.js';
 import { checkPassword, hashPassword, isPasswordCorrect } from '../utils/password.js';
@@ -22,7 +22,7 @@ export async function signUp(request, response) {
 
     const form = checkForm(request.body, {
         name: text(3, 60),
-        email: gmail,
+        email: realEmail,
         phone: realPhone,
         ...(isTeacher && { subject: text(1, 40), experience: text(1, 40) }),
     });
@@ -58,14 +58,7 @@ export async function signIn(request, response) {
     const isCorrect = await isPasswordCorrect(request.body?.password, user?.passwordHash);
 
     if (!isCorrect) {
-        if (field === 'email' && !isGmail(login)) {
-            throw new ApiError(400, messages.wrongFields, { login: messages.gmail });
-        }
         throw new ApiError(401, messages.wrongLogin, { password: messages.wrongLogin });
-    }
-    // An old account. The team keeps its own addresses
-    if (user.role !== 'admin' && !isGmail(user.email)) {
-        throw new ApiError(403, messages.gmailOnly, { login: messages.gmailOnly });
     }
 
     startSession(response, user, request.body.isRemembered === true);
@@ -76,7 +69,7 @@ export async function signIn(request, response) {
 /* POST /api/account/forgot-password  { email }: sends a link to choose a new password.
    The answer is the same without such an account */
 export async function forgotPassword(request, response) {
-    const form = checkForm(request.body, { email: gmail });
+    const form = checkForm(request.body, { email: realEmail });
     await sendResetLink(form.email, readLanguage(request));
     response.json({});
 }
