@@ -38,7 +38,7 @@ class SiteServiceProvider extends ServiceProvider
             ->where('account', '[a-f0-9]{24}');
         Route::middleware(WebsiteOnly::class)
             ->post('/api/site/mail/{kind}', [MailController::class, 'send'])
-            ->whereIn('kind', array_keys(SiteMail::TEXTS));
+            ->whereIn('kind', array_filter(array_keys(SiteMail::TEXTS), fn ($kind) => ! str_starts_with($kind, 'office-')));
         Route::middleware('web')->get('/site-door/{token}', [AccountController::class, 'enter'])
             ->whereAlphaNumeric('token')->name('site.door');
 

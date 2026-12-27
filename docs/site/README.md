@@ -119,7 +119,10 @@ The API of the website asks this dashboard to send its emails (`app/Site/MailCon
 `app/Site/SiteMail.php`): a welcome after signing up, congratulations with the time, place and device after
 every sign in (a teacher also sees the course), and the link of
 "Forgot password". Who signs in at a door of the dashboard, such as `/ppi-admin`, gets the same email
-(`app/Site/SignInEmail.php`). When the address of an admin is not Gmail, it goes to `WEBSITE_OFFICE_EMAIL` of the `.env`.
+(`app/Site/SignInEmail.php`). 
+`WEBSITE_OFFICE_EMAIL` of the `.env` is the main address of the office. It gets a notice of its own whenever a student,
+teacher or admin signs up or in (`app/Site/OfficeNotice.php`): name, role, email address, time, place and device.
+After a change in the `.env`: `php artisan config:cache`.
 
 The email account of Settings > SMTP is used. With no host there it is `MAIL_MAILER` of the `.env`: on our cPanel `sendmail`,
 so the server sends the emails itself, as `MAIL_FROM_ADDRESS`. Leave the host empty there: that hosting blocks the ports

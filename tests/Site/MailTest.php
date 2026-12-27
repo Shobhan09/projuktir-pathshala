@@ -104,7 +104,7 @@ class MailTest extends TestCase
     public function test_who_signs_in_at_the_dashboard_gets_an_email(): void
     {
         Mail::fake();
-        config(['website.office_email' => 'office.person@gmail.com']);
+        config(['website.office_email' => 'info@company.com']);
         $admin = User::where('role', 'admin')->first();
         $admin->forceFill(['password' => bcrypt('local-password')])->save();
         $signIn = fn (string $password) => $this
@@ -114,20 +114,66 @@ class MailTest extends TestCase
         $signIn('wrong-password');
         Mail::assertNothingSent();
 
-        // An address that is not Gmail: the office gets it
+        // One for the admin, one for the office
         $signIn('local-password');
         $this->assertAuthenticatedAs($admin);
-        Mail::assertSent(SiteMail::class, 1);
-        Mail::assertSent(SiteMail::class, function ($mail) {
+        Mail::assertSent(SiteMail::class, 2);
+        Mail::assertSent(SiteMail::class, fn ($mail) => $mail->kind === 'office-signed-in' && $mail->hasTo('info@company.com'));
+        Mail::assertSent(SiteMail::class, function ($mail) use ($admin) {
+            if ($mail->kind !== 'signed-in-admin') {
+                return false;
+            }
             $mail->assertSeeInHtml('Dhaka, Bangladesh');
             $mail->assertSeeInHtml('Chrome, Windows');
             $mail->assertSeeInHtml('as an admin');
             $mail->assertSeeInHtml('http://website.test/ppi-admin');
 
-            return $mail->kind === 'signed-in-admin' && $mail->hasTo('office.person@gmail.com');
+            return $mail->hasTo($admin->email);
         });
 
         $this->get('/admin/dashboard'); // only for signing in, not for every page
+        Mail::assertSent(SiteMail::class, 2);
+    }
+
+    public function test_the_office_hears_about_everybody(): void
+    {
+        $form = ['name' => 'Rahim', 'email' => 'rahim@company.com', 'language' => 'bn', 'link' => 'http://website.test/dashboard',
+            'visit' => ['course' => 'Web Development', 'place' => 'Dhaka, Bangladesh', 'device' => 'Chrome, Windows']];
+        $send = fn (string $kind, array $more = []) => $this->withHeader('X-Dashboard-Key', config('website.key'))
+            ->postJson("/api/site/mail/$kind", $more + $form);
+        $kinds = [
+            'welcome' => ['office-signed-up', 'Student'], 'welcome-teacher' => ['office-signed-up', 'Teacher'],
+            'signed-in-student' => ['office-signed-in', 'Student'], 'signed-in-teacher' => ['office-signed-in', 'Teacher'],
+        ];
+        config(['website.office_email' => 'info@company.com']);
+        foreach ($kinds as $kind => [$notice, $role]) {
+            Mail::fake();
+            $send($kind)->assertOk();
+            Mail::assertSent(SiteMail::class, 2);
+            Mail::assertSent(SiteMail::class, fn ($mail) => $mail->kind === $kind && $mail->hasTo('rahim@company.com'));
+            Mail::assertSent(SiteMail::class, function ($mail) use ($notice, $role) {
+                if ($mail->kind !== $notice) {
+                    return false;
+                }
+                foreach (['Rahim', $role, 'rahim@company.com', 'Dhaka, Bangladesh', 'Chrome, Windows', 'http://website.test/ppi-admin'] as $text) {
+                    $mail->assertSeeInHtml($text);
+                    $mail->assertSeeInText($text);
+                }
+
+                return $mail->hasTo('info@company.com');
+            });
+        }
+
+        // Never the link for a new password, and nobody can ask for a notice from outside
+        Mail::fake();
+        $send('reset-password', ['minutes' => 60])->assertOk();
+        Mail::assertSent(SiteMail::class, 1);
+        $send('office-signed-up')->assertNotFound();
+
+        // Without an office only the person gets an email
+        config(['website.office_email' => '']);
+        Mail::fake();
+        $send('welcome')->assertOk();
         Mail::assertSent(SiteMail::class, 1);
     }
 

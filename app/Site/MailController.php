@@ -29,6 +29,7 @@ class MailController
             return response()->json(['message' => 'There is no way to send emails: MAIL_MAILER, or Settings > SMTP'], 503);
         }
 
+        OfficeNotice::send($kind, $form);
         try {
             Mail::to($form['email'])->send(new SiteMail($kind, $form));
         } catch (Throwable $error) {

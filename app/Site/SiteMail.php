@@ -9,7 +9,8 @@ use Illuminate\Mail\Mailable;
    welcome, welcome-teacher  after signing up
    signed-in-…               after every sign in, for a student, teacher or admin: congratulations, with the time, place
                              and device. A teacher also sees the course
-   reset-password            the link of "Forgot password" */
+   reset-password            the link of "Forgot password"
+   office-…                  to the office: somebody signed up or in. OfficeNotice.php */
 class SiteMail extends Mailable
 {
     public const TEXTS = [
@@ -53,6 +54,12 @@ class SiteMail extends Mailable
             'en' => ['subject' => 'Congratulations, you are in!', 'text' => 'You logged in as an admin. Have a good day at work!', 'button' => 'Go to my dashboard'],
             'bn' => ['subject' => 'অভিনন্দন, লগইন সফল হয়েছে', 'text' => 'আপনি অ্যাডমিন হিসেবে লগইন করেছেন। আপনার কাজের দিনটি ভালো কাটুক!', 'button' => 'আমার ড্যাশবোর্ড'],
         ],
+        'office-signed-up' => [
+            'en' => ['subject' => 'New sign-up: :name', 'text' => 'Somebody opened a new account.', 'button' => 'Open the dashboard'],
+        ],
+        'office-signed-in' => [
+            'en' => ['subject' => 'New login: :name', 'text' => 'Somebody logged in.', 'button' => 'Open the dashboard'],
+        ],
         'reset-password' => [
             'en' => [
                 'subject' => 'Reset your password',
@@ -86,7 +93,7 @@ class SiteMail extends Mailable
     private const HELLO = ['en' => 'Hello :name,', 'bn' => 'প্রিয় :name,'];
 
     private const VISIT = [
-        'en' => ['course' => 'Course', 'account' => 'Account', 'time' => 'Time', 'place' => 'Place', 'device' => 'Device'],
+        'en' => ['name' => 'Name', 'role' => 'Role', 'course' => 'Course', 'account' => 'Account', 'time' => 'Time', 'place' => 'Place', 'device' => 'Device'],
         'bn' => ['course' => 'কোর্স', 'account' => 'অ্যাকাউন্ট', 'time' => 'সময়', 'place' => 'জায়গা', 'device' => 'ডিভাইস'],
     ];
 
@@ -100,9 +107,10 @@ class SiteMail extends Mailable
         ['name' => $name, 'language' => $language, 'link' => $link] = $this->details;
         $bangla = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
         $number = fn (int $value) => $language === 'bn' ? strtr((string) $value, $bangla) : (string) $value;
+        $isOffice = str_starts_with($this->kind, 'office-');
         $texts = array_map(
             fn (string $text) => strtr($text, [':name' => $name, ':minutes' => $number($this->details['minutes'] ?? 0)]),
-            ['hello' => self::HELLO[$language], 'help' => self::HELP[$language]] + self::TEXTS[$this->kind][$language]
+            ['hello' => $isOffice ? 'Hello,' : self::HELLO[$language], 'help' => self::HELP[$language]] + self::TEXTS[$this->kind][$language]
         );
         $data = [
             'texts' => $texts, 'number' => $number, 'link' => $link, 'language' => $language,
@@ -119,12 +127,13 @@ class SiteMail extends Mailable
     /* ['Time' => '26 Dec 2026, 8:30 PM', 'Place' => 'Dhaka, Bangladesh' …], without what is not known */
     private function describeVisit(string $language): array
     {
-        if (! str_starts_with($this->kind, 'signed-in-')) {
+        $isOffice = str_starts_with($this->kind, 'office-');
+        if (! $isOffice && ! str_starts_with($this->kind, 'signed-in-')) {
             return [];
         }
         $time = now(config('website.timezone'))->format('j M Y, g:i A');
         $visit = ['account' => $this->details['email'], 'time' => $time] + ($this->details['visit'] ?? []);
-        if ($this->kind !== 'signed-in-teacher') {
+        if (! $isOffice && $this->kind !== 'signed-in-teacher') {
             unset($visit['course']);
         }
         $rows = [];

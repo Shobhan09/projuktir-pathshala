@@ -47,19 +47,15 @@ class SignInEmail
 
     private function send(User $user, string $language, array $visit): void
     {
-        // The first admin has an address that is not ours: then the office gets the email
-        $isOffice = $user->role === 'admin' && ! RealAccounts::isGmail($user->email);
-        $address = $isOffice ? config('website.office_email') : $user->email;
-        if ($address === '') {
-            return;
-        }
+        $role = $user->role === 'instructor' ? 'teacher' : $user->role;
+        $details = [
+            'name' => $user->name, 'email' => $user->email, 'language' => $language,
+            'visit' => ['course' => $user->specialization] + $visit,
+            'link' => config('website.url').($role === 'admin' ? '/ppi-admin' : '/dashboard'),
+        ];
+        OfficeNotice::send("signed-in-$role", $details);
         try {
-            $role = $user->role === 'instructor' ? 'teacher' : $user->role;
-            Mail::to($address)->send(new SiteMail("signed-in-$role", [
-                'name' => $user->name, 'email' => $user->email, 'language' => $language,
-                'visit' => ['course' => $user->specialization] + $visit,
-                'link' => config('website.url').($role === 'admin' ? '/ppi-admin' : '/dashboard'),
-            ]));
+            Mail::to($user->email)->send(new SiteMail("signed-in-$role", $details));
         } catch (Throwable $error) {
             report($error);
         }
