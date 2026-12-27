@@ -40,6 +40,14 @@ export function sendOrderNotice({ number, name, phone, email, items, total, paym
     );
 }
 
+/* To the office: somebody wrote in the form of the contact page */
+export function sendMessageNotice({ name, phone, email, subject, message }) {
+    if (!hasDashboard) return;
+    askDashboard('/api/site/messages', { name, phone, email: email || null, subject, message }).catch((error) =>
+        console.error('The office did not get an email about a message:', error.message)
+    );
+}
+
 /* The visitor does not wait for these, and gets in also when the email can not be sent */
 function sendLater(kind, { name, email }, details) {
     if (!hasDashboard) return;

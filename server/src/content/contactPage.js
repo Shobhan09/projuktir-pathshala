@@ -135,13 +135,9 @@ export const campusMap = {
         en: 'Our modern classrooms and computer lab are in Uttara Sector 06. Call before you come and a counsellor will be waiting for you.',
     },
     map: 'https://maps.google.com/maps?q=Sector%206%2C%20Uttara%2C%20Dhaka%201230&z=15&output=embed',
-    name: { bn: 'প্রযুক্তির পাঠশালা ইনস্টিটিউট', en: 'Projuktir Pathshala Institute' },
+    // Only for Google, with the seminars
     address: {
         bn: 'ফ্ল্যাট ৬/এ, লেভেল ৭, বাড়ি ১০, রোড ০২, সেক্টর ০৬, উত্তরা, ঢাকা ১২৩০',
         en: 'Flat 6/A, Level 7, House 10, Road 02, Sector 06, Uttara, Dhaka 1230',
-    },
-    button: {
-        text: { bn: 'দিকনির্দেশনা নিন', en: 'Get directions' },
-        link: 'https://www.google.com/maps/dir/?api=1&destination=Sector%206%2C%20Uttara%2C%20Dhaka%201230',
     },
 };
