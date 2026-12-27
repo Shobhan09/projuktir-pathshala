@@ -1,23 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLanguage } from '../../../context/LanguageContext';
-import { courseCategories, coursesPage } from '../../../content/sections';
-import { courses } from '../../../content/siteData';
-import { countCourses } from '../../../utils/courses';
-import Container from '../../../components/Container/Container';
+import { useLanguage } from '../../context/LanguageContext';
+import { courseCategories } from '../../content/sections';
+import Container from '../Container/Container';
 import './CategoryStrip.css';
 
 const SMALLEST_BUTTON = 210;
 const GAP = 10;
 const WHEEL_PAUSE = 450; // one mouse wheel move = one button
 
-/* Row of category buttons. Arrows and the mouse wheel slide it left and right. */
-export default function CategoryStrip({ browser }) {
+/* Row of category buttons. Arrows and the mouse wheel slide it left and right.
+
+   allText    text of the first button, for everything
+   total      its number
+   count      count('web') gives the number of a category
+   hideEmpty  leaves out the categories with nothing in them
+   chosen     id of the category, '' for everything, null when no button fits
+   onChoose   gets the new id */
+export default function CategoryStrip({ allText, total, count, hideEmpty = false, chosen, onChoose }) {
     const { t, formatNumber } = useLanguage();
     const listRef = useRef(null);
     const [visibleButtons, setVisibleButtons] = useState(6);
     const [canSlide, setCanSlide] = useState({ left: false, right: false });
 
-    const chosen = browser.filters.categories;
+    const categories = courseCategories.filter(({ id }) => !hideEmpty || count(id) > 0);
 
     function checkArrows() {
         const list = listRef.current;
@@ -38,7 +43,14 @@ export default function CategoryStrip({ browser }) {
         return () => observer.disconnect();
     }, []);
 
-    useEffect(checkArrows, [visibleButtons]);
+    // The chosen button is on the screen, also when a link such as ?category=design opened the page
+    useEffect(() => {
+        const list = listRef.current;
+        const active = list.querySelector('.active');
+        const left = active ? active.offsetLeft - list.firstElementChild.offsetLeft : 0;
+        if (left + (active?.offsetWidth ?? 0) > list.scrollLeft + list.clientWidth + 2) list.scrollLeft = left;
+        checkArrows();
+    }, [visibleButtons]);
 
     /* Slides by a number of buttons, a minus number goes left */
     function slide(buttonCount) {
@@ -92,20 +104,20 @@ export default function CategoryStrip({ browser }) {
                     >
                         <CategoryButton
                             icon="fa-solid fa-layer-group"
-                            name={t(coursesPage.allCourses)}
-                            count={formatNumber(courses.length)}
-                            isActive={chosen.length === 0}
-                            onClick={() => browser.changeFilters({ categories: [] })}
+                            name={allText}
+                            count={formatNumber(total)}
+                            isActive={chosen === ''}
+                            onClick={() => onChoose('')}
                         />
 
-                        {courseCategories.map((category) => (
+                        {categories.map((category) => (
                             <CategoryButton
                                 key={category.id}
                                 icon={category.icon}
                                 name={t(category.name)}
-                                count={formatNumber(countCourses('category', category.id))}
-                                isActive={chosen.length === 1 && chosen[0] === category.id}
-                                onClick={() => browser.changeFilters({ categories: [category.id] })}
+                                count={formatNumber(count(category.id))}
+                                isActive={chosen === category.id}
+                                onClick={() => onChoose(category.id)}
                             />
                         ))}
                     </div>

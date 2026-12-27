@@ -1,5 +1,4 @@
 import { useLanguage } from '../../context/LanguageContext';
-import { storyText } from '../../content/sections';
 import { findCategory, findCourse } from '../../utils/courses';
 
 export default function StoryCard({ story, onClick }) {
@@ -12,8 +11,8 @@ export default function StoryCard({ story, onClick }) {
             <img className="story-photo" src={story.image} alt="" loading="lazy" />
 
             <span className="story-badge">
-                <i className="fa-solid fa-clapperboard"></i>
-                {storyText.badge}
+                <i className={category.icon}></i>
+                <span>{t(category.name)}</span>
             </span>
 
             <span className="story-play">
@@ -22,7 +21,6 @@ export default function StoryCard({ story, onClick }) {
 
             <span className="story-text">
                 <b>{t(story.title)}</b>
-                <small>{t(category.name)}</small>
             </span>
         </button>
     );
