@@ -8,6 +8,7 @@ import { Story } from '../models/Story.js';
 import { hasEps } from './eps.js';
 import { getEduexContent } from './eduex.js';
 import { getCourses, getList, getMentors, getPosts } from './lists.js';
+import { getYouTubePhoto } from './youTube.js';
 
 /* Everything the pages show: the sections and the lists */
 export async function getSiteContent() {
@@ -22,7 +23,24 @@ export async function getSiteContent() {
     if (!hasEps) sections.checkoutPage = withoutEps(sections.checkoutPage);
     const content = { sections, places, courses, posts, mentors, reviews, stories, offers, seminars };
 
-    return config.eduexUrl ? addEduex(content) : content;
+    return completeStories(config.eduexUrl ? await addEduex(content) : content);
+}
+
+/* Every story with its category and picture. One without a category that is there is not shown */
+function completeStories(content) {
+    const { stories, courses, sections } = content;
+    const isThere = (category) => sections.courseCategories.some(({ id }) => id === category);
+
+    const complete = stories.map(({ courseId, ...story }) => {
+        const course = courses.find(({ id }) => id === courseId);
+        return {
+            ...story,
+            ...(course && { courseId }),
+            category: isThere(story.category) ? story.category : course?.category,
+            image: story.image || getYouTubePhoto(story.video),
+        };
+    });
+    return { ...content, stories: complete.filter(({ category, image }) => category && image) };
 }
 
 /* Nobody can choose EPS while its keys are not in .env */
@@ -33,7 +51,7 @@ function withoutEps(page) {
 /* The categories of EduEx, and nothing that points to a course that is not there any more */
 async function addEduex(content) {
     const { courseCategories, blogCategories } = await getEduexContent();
-    const { sections, courses, reviews, stories, seminars } = content;
+    const { sections, courses, reviews, seminars } = content;
     const courseIds = new Set(courses.map(({ id }) => id));
     const hasCourse = ({ courseId }) => courseId === undefined || courseIds.has(courseId);
 
@@ -59,7 +77,6 @@ async function addEduex(content) {
             categoryDetails: [...sections.categoryDetails, ...emptyDetails],
         },
         reviews: reviews.filter(hasCourse),
-        stories: stories.filter(hasCourse),
         seminars: seminars.filter(hasCourse),
     };
 }

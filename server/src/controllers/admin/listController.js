@@ -28,7 +28,7 @@ const LISTS = {
     posts: { model: Post, categories: 'blogCategories', keepOne: true },
     mentors: { model: Mentor, usedBy: [Post, Comment], keepOne: true },
     reviews: { model: Review, keepOne: true },
-    stories: { model: Story, keepOne: true },
+    stories: { model: Story, categories: 'courseCategories', keepOne: true },
     offers: { model: Offer, keepOne: true },
     seminars: { model: Seminar },
 };
@@ -186,7 +186,9 @@ async function findWrongChoices({ model, categories }, item) {
         if (config.eduexUrl) continue; // EduEx has the courses. An item without one is not shown
         if (!(await model.db.model(ref).exists({ _id: id }))) errors[field] = messages.unknownChoice;
     }
-    if (categories) {
+    // A story can take the category of its course, and with EduEx the categories are there
+    const isLeftOut = model === Story && (!item.category || config.eduexUrl);
+    if (categories && !isLeftOut) {
         const allowed = await getSection(categories);
         const isAllowed = allowed.some((category) => category.id === item.category);
         if (!isAllowed) errors.category = messages.unknownChoice;
