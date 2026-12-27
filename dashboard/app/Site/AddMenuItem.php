@@ -17,7 +17,7 @@ class AddMenuItem
     {
         $response = $next($request);
 
-        if (! $request->is('admin', 'admin/*') || ! $this->isPage($response)) {
+        if (! $request->is('admin', 'admin/*') || ! self::isPage($response)) {
             return $response;
         }
         $user = $request->user();
@@ -39,7 +39,7 @@ class AddMenuItem
         return $response;
     }
 
-    private function isPage(Response $response): bool
+    public static function isPage(Response $response): bool
     {
         return $response instanceof \Illuminate\Http\Response
             && $response->isOk()

@@ -43,6 +43,19 @@ class WebsiteTest extends TestCase
         $this->assertStringContainsString('<html lang="en">', $page);
     }
 
+    public function test_every_page_of_the_admin_area_has_a_way_back(): void
+    {
+        $this->actingAs($this->admin);
+        Http::fake(['website.test/api/admin/layout' => Http::response(['groups' => []])]);
+        foreach (['/admin/courses', '/admin/students', '/admin/course-categories/create', '/admin/website'] as $address) {
+            $page = $this->get($address)->assertOk()->getContent();
+            $this->assertSame(1, substr_count($page, 'data-site-back'), $address);
+            $this->assertMatchesRegularExpression('~<div class="section-header">\s*<a href="[^"]*/admin/dashboard" class="site-back"~', $page);
+        }
+        $this->get('/admin/dashboard')->assertOk()->assertDontSee('data-site-back');
+        $this->actingAs($this->mentor)->get('/instructor/dashboard')->assertDontSee('data-site-back');
+    }
+
     public function test_only_an_admin_can_open_it(): void
     {
         $this->get('/admin/website')->assertRedirect('/ppi-admin');

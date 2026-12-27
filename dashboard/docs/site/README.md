@@ -15,7 +15,7 @@ Everything else is in new files. After an update of EduEx only this line has to 
 
 | New files                                         | What they do                                              |
 | ------------------------------------------------- | --------------------------------------------------------- |
-| `app/Site/`                                       | the whole addition. `AddMenuItem.php` makes the menu item |
+| `app/Site/`                                       | the whole addition. `AddMenuItem.php` makes the menu item, `AddBackButton.php` the button "Back" of every admin page |
 | `config/site.php`, `config/website.php`           | the extra fields, the address and key of the website      |
 | `resources/views/site/`, `public/assets/site/`    | the pages                                                 |
 | `database/migrations/2026_12_23_000001_…`         | the table `site_details`                                  |
