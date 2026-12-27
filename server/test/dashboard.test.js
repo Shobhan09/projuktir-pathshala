@@ -190,6 +190,7 @@ test('an email after signing up and after every sign in', async () => {
     assert.equal((await post('sign-up', student)).status, 201);
     const [welcome] = await waitFor(student.email, 1);
     assert.deepEqual([welcome.kind, welcome.name, welcome.language], ['welcome', 'Test student', 'bn']);
+    assert.equal(welcome.visit.place, 'Dhaka, Bangladesh');
 
     assert.equal((await post('sign-in', { login: student.phone, password: 'wrong-password' })).status, 401);
     assert.equal((await post('sign-in', { login: student.phone, password: student.password })).status, 200);
