@@ -41,7 +41,7 @@ export async function signUp(request, response) {
         passwordHash: await hashPassword(request.body.password),
     });
 
-    if (isTeacher && hasDashboard) await applyAsTeacher(user);
+    if (hasDashboard) await addToDashboard(user);
 
     startSession(response, user, true);
     sendWelcome(request, user);
@@ -108,9 +108,9 @@ export async function getDashboard(request, response) {
     response.json(await openDashboard(user));
 }
 
-/* The admin sees the application in EduEx. When EduEx does not answer, the account is there and the
-   application goes out when the teacher opens /dashboard */
-async function applyAsTeacher(user) {
+/* The admin sees the new student, or the application of the teacher, in EduEx. When EduEx does not answer, the
+   account is there and EduEx gets it when the visitor opens /dashboard */
+async function addToDashboard(user) {
     try {
         await openDashboard(user);
     } catch (error) {

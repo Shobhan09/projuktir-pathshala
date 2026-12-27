@@ -59,6 +59,8 @@ test('a student goes on to the dashboard, with the courses that are paid', async
 
     const student = openBrowser();
     const { data } = await student('POST', '/account/sign-up', account('student', 'student.one@gmail.com'));
+    assert.equal(eduex.asked.at(-1).isNew, true); // the admin sees the student at once
+    assert.ok(eduex.accounts[data.user.id]);
     assert.equal(data.user.status, 'active');
     const order = (number, status, courseId) => ({
         number, status, user: data.user.id, name: 'x', phone: 'x', email: 'x', total: 0,
@@ -70,7 +72,7 @@ test('a student goes on to the dashboard, with the courses that are paid', async
     assert.equal(answer.data.address, `https://dashboard.test/${data.user.id}`);
     const { password, passwordHash, ...sent } = eduex.asked.at(-1);
     assert.equal(password ?? passwordHash, undefined);
-    assert.deepEqual([sent.role, sent.isNew, sent.courses], ['student', true, [26]]);
+    assert.deepEqual([sent.role, sent.isNew, sent.courses], ['student', false, [26]]);
     await student('POST', '/account/dashboard');
     assert.equal(eduex.asked.at(-1).isNew, false);
 });
@@ -91,14 +93,12 @@ test('a teacher waits until the admin approves', async () => {
 });
 
 test('an email of the dashboard can not be taken over', async () => {
-    const teacher = await openBrowser()('POST', '/account/sign-up', account('teacher', 'used.email@gmail.com'));
-    assert.equal(teacher.status, 409);
-    assert.ok(teacher.data.fields.email);
-    assert.equal(await mongoose.models.User.countDocuments({ email: 'used.email@gmail.com' }), 0);
-
-    const student = openBrowser();
-    assert.equal((await student('POST', '/account/sign-up', account('student', 'used.email@gmail.com'))).status, 201);
-    assert.equal((await student('POST', '/account/dashboard')).status, 409); // still has the website
+    for (const role of ['teacher', 'student']) {
+        const { status, data } = await openBrowser()('POST', '/account/sign-up', account(role, 'used.email@gmail.com'));
+        assert.equal(status, 409);
+        assert.ok(data.fields.email); // the form shows it at the email
+        assert.equal(await mongoose.models.User.countDocuments({ email: 'used.email@gmail.com' }), 0);
+    }
 });
 
 test('an application is sent later when the dashboard was off', async () => {
