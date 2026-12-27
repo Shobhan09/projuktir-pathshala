@@ -14,6 +14,7 @@ const storySchema = new Schema({
     },
     courseId: { type: Number, ref: 'Course' },
     title: required(twoLanguages),
+    showOnHome: { type: Boolean, default: false }, // the admin chooses it for every video
     image: {
         ...file,
         required() {
