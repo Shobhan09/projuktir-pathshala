@@ -113,7 +113,7 @@ test('an application is sent later when the dashboard was off', async () => {
 test('a forgotten password: a link by email, once and only for an hour', async () => {
     const send = openBrowser();
     const old = openBrowser();
-    const email = 'forgot@gmail.com';
+    const email = 'forgot@company.com';
     await old('POST', '/account/sign-up', account('student', email));
     const resetEmails = () => eduex.emails.filter(({ kind }) => kind === 'reset-password');
     const askLink = async (address = email) => {
@@ -126,7 +126,7 @@ test('a forgotten password: a link by email, once and only for an hour', async (
 
     // The same answer without an account, and no email
     const unknown = await askLink('nobody@gmail.com');
-    const first = await askLink(' FORGOT@gmail.com ');
+    const first = await askLink(' FORGOT@company.com ');
     assert.deepEqual([unknown.status, unknown.data], [first.status, first.data]);
     assert.equal(resetEmails().length, 1);
     assert.equal(resetEmails()[0].email, email);
@@ -160,7 +160,7 @@ test('a forgotten password: a link by email, once and only for an hour', async (
 
 test('a visitor hears it when the email can not be sent', async () => {
     eduex.isWorking = false;
-    const { status } = await openBrowser()('POST', '/account/forgot-password', { email: 'forgot@gmail.com' });
+    const { status } = await openBrowser()('POST', '/account/forgot-password', { email: 'forgot@company.com' });
     eduex.isWorking = true;
     assert.equal(status, 503);
 });

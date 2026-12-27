@@ -110,7 +110,7 @@ the API of the website needs `EDUEX_URL`: the address of this dashboard.
 
 ## Real accounts only
 
-Students and teachers need a Gmail address and a mobile number that is not made up. `app/Site/RealAccounts.php` checks
+Students and teachers need an email address, of any domain, and a mobile number that is not made up. `app/Site/RealAccounts.php` checks
 it at every door of the dashboard and of the API of its apps, as `server/src/utils/checkForm.js` does on the website.
 
 ## Emails

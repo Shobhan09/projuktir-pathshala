@@ -17,10 +17,14 @@ export function isPhoneNumber(text) {
 
 /* The rules for accounts: server/src/utils/checkForm.js has the same */
 
-/* An address that Gmail can have: 6 to 30 letters and digits, with single dots between them.
+/* An address of any domain: name@gmail.com, info@company.com ... At gmail.com only one that Gmail can have:
+   6 to 30 letters and digits, with single dots between them.
    If somebody reads it can only be seen by sending an email */
-export function isGmail(text) {
-    return /^[a-z0-9](\.?[a-z0-9]){5,29}@gmail\.com$/i.test(text.trim());
+export function isRealEmail(text) {
+    const address = text.trim();
+    if (address.length > 100) return false;
+    if (/@gmail\.com$/i.test(address)) return /^[a-z0-9](\.?[a-z0-9]){5,29}@/i.test(address);
+    return /^[a-z0-9_%+'-]+(\.[a-z0-9_%+'-]+)*@([a-z0-9]+(-+[a-z0-9]+)*\.)+[a-z][a-z0-9-]*[a-z0-9]$/i.test(address);
 }
 
 /* 01711111111 or 01712345678: nobody has such a number, people type it to get past a form */

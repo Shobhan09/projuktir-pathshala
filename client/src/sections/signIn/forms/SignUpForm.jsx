@@ -3,7 +3,7 @@ import { useLanguage } from '../../../context/LanguageContext';
 import { courseCategories, signInPage, signUpForm as text } from '../../../content/sections';
 import { whenFilled } from '../../../content/siteData';
 import { useForm } from '../../../hooks/useForm';
-import { isGmail, isRealPhone } from '../../../utils/validation';
+import { isRealEmail, isRealPhone } from '../../../utils/validation';
 import Button from '../../../components/Button/Button';
 import FormField from '../../../components/FormField/FormField';
 import FormRow from '../../../components/FormField/FormRow';
@@ -34,7 +34,7 @@ const rules = {
     },
     email: (value) => {
         if (!value.trim()) return errors.empty;
-        return isGmail(value) ? null : errors.gmail;
+        return isRealEmail(value) ? null : errors.email;
     },
     password: (value) => {
         if (!value) return errors.empty;
@@ -110,7 +110,7 @@ export default function SignUpForm({ startRole, onSignUp, onModeChange, onWrong 
                 label={t(text.email)}
                 icon="fa-regular fa-envelope"
                 type="email"
-                placeholder="you@gmail.com"
+                placeholder="you@example.com"
                 autoComplete="email"
                 required
                 {...form.field('email')}

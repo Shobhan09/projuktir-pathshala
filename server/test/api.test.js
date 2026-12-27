@@ -241,8 +241,8 @@ test('without the database the API answers 503', async () => {
     assert.equal((await fetch(`${address}/api/content`)).status, 200);
 });
 
-test('an account needs a real Gmail address and mobile number', async () => {
-    const { checkForm, gmail, realPhone } = await import('../src/utils/checkForm.js');
+test('an account needs a real email address, of any domain, and mobile number', async () => {
+    const { checkForm, realEmail, realPhone } = await import('../src/utils/checkForm.js');
     const isGood = (rule, value) => {
         try {
             return Boolean(checkForm({ value }, { value: rule }).value);
@@ -250,30 +250,29 @@ test('an account needs a real Gmail address and mobile number', async () => {
             return false;
         }
     };
-    for (const good of ['rahim.uddin@gmail.com', ' Rahim2026@Gmail.com ', 'r.a.h.i.m.u@gmail.com']) {
-        assert.ok(isGood(gmail, good), good);
-    }
-    const fake = ['a@mailinator.com', 'rahim@yahoo.com', 'rahimuddin@gmail.co', 'rahimuddin@gmail.com.bd', 'short@gmail.com'];
+    const real = ['rahim.uddin@gmail.com', ' Rahim2026@Gmail.com ', 'r.a.h.i.m.u@gmail.com', 'rahim@yahoo.com'];
+    real.push('info@projuktirpathshalabd.com', 'a.b+c@mail.my-company.com.bd', 'info@xn--company-9ya.xn--54b7fta0cc');
+    for (const good of real) assert.ok(isGood(realEmail, good), good);
+
+    const fake = ['info@company', '@company.com', 'info@company..com', 'in fo@company.com', 'info@-company.com', 'short@gmail.com'];
+    fake.push('<b>@company.com', '.info@company.com', `info@${'a'.repeat(100)}.com`);
     fake.push('rahim..uddin@gmail.com', '.rahimuddin@gmail.com', 'rahimuddin.@gmail.com', 'rahimuddin+1@gmail.com', `${'a'.repeat(31)}@gmail.com`);
-    for (const wrong of fake) assert.ok(!isGood(gmail, wrong), wrong);
+    for (const wrong of fake) assert.ok(!isGood(realEmail, wrong), wrong);
 
     for (const good of ['01733662435', '+8801733662435', '০১৭৩৩-৬৬২৪৩৫']) assert.ok(isGood(realPhone, good), good);
     for (const wrong of ['01711111111', '01700000000', '01712345678', '01987654321', '01233662435', '0173366243']) {
         assert.ok(!isGood(realPhone, wrong), wrong);
     }
 
-    // An old account with another address does not get in, also not by its phone number
-    const { User } = mongoose.models;
-    const old = { ...student, email: 'old.student@gmail.com', phone: '01755667788' };
-    assert.equal((await openBrowser()('POST', '/account/sign-up', old)).status, 201);
-    await User.updateOne({ email: old.email }, { email: 'old@mailinator.com' });
-    for (const login of ['old@mailinator.com', old.phone]) {
-        const signIn = await openBrowser()('POST', '/account/sign-in', { login, password: old.password });
-        assert.equal(signIn.status, 403, login);
+    // The whole way with the address of a company: sign up, sign in, forgot password
+    const person = { ...student, email: 'Info@ProjuktirPathshalaBD.com', phone: '01755667788' };
+    const signUp = await openBrowser()('POST', '/account/sign-up', person);
+    assert.equal(signUp.status, 201);
+    assert.equal(signUp.data.user.email, 'info@projuktirpathshalabd.com');
+    for (const login of [person.email, person.phone]) {
+        const signIn = await openBrowser()('POST', '/account/sign-in', { login, password: person.password });
+        assert.equal(signIn.status, 200, login);
     }
     const unknown = await openBrowser()('POST', '/account/sign-in', { login: 'x@yahoo.com', password: 'whatever' });
-    assert.equal(unknown.status, 400);
-    await User.updateOne({ email: 'old@mailinator.com' }, { role: 'admin' }); // the team
-    const team = await openBrowser()('POST', '/account/sign-in', { login: 'old@mailinator.com', password: old.password });
-    assert.equal(team.status, 200);
+    assert.equal(unknown.status, 401);
 });
