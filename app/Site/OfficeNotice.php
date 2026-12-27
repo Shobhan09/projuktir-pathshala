@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /* The office (WEBSITE_OFFICE_EMAIL) hears about everybody who signs up or in, on the website and in the dashboard,
-   and about every order of the website */
+   and about every order and message of the website */
 class OfficeNotice
 {
     private const KINDS = [
@@ -50,7 +50,7 @@ class OfficeNotice
             'name' => $form['name'],
             'email' => $form['email'],
             'link' => config('website.url')."/admin/website/orders/{$form['status']}",
-            'order' => [
+            'rows' => [
                 count($form['courses']) === 1 ? 'Course' : 'Courses' => implode(', ', $form['courses']),
                 'Order' => $form['number'],
                 'Total' => '৳'.number_format($form['total']),
@@ -59,6 +59,26 @@ class OfficeNotice
                 'Name' => $form['name'],
                 'Mobile' => $form['phone'],
             ],
+        ]);
+
+        return response()->json([]);
+    }
+
+    /* POST /api/site/messages: somebody wrote in the form of the contact page */
+    public function message(Request $request): JsonResponse
+    {
+        $form = $request->validate([
+            'name' => 'required|string|max:255',
+            'phone' => ['required', 'regex:/^01[3-9]\d{8}$/D'],
+            'email' => 'nullable|email|max:255',
+            'subject' => 'required|string|max:255',
+            'message' => 'required|string|max:3000',
+        ]);
+        self::toOffice('office-message', [
+            'name' => $form['name'],
+            'email' => $form['email'] ?? null,
+            'link' => "tel:+88{$form['phone']}",
+            'rows' => ['Message' => $form['message'], 'Subject' => $form['subject'], 'Name' => $form['name'], 'Mobile' => $form['phone']],
         ]);
 
         return response()->json([]);
