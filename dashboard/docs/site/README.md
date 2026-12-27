@@ -124,6 +124,9 @@ every sign in (a teacher also sees the course), and the link of
 teacher or admin signs up or in (`app/Site/OfficeNotice.php`): name, role, email address, time, place and device.
 After a change in the `.env`: `php artisan config:cache`.
 
+The pictures of the emails are on the website (`client/public/images/email`), so the website needs its new version first.
+The social icons are the links of "Edit website": one without an address (`#`) is left out.
+
 The email account of Settings > SMTP is used. With no host there it is `MAIL_MAILER` of the `.env`: on our cPanel `sendmail`,
 so the server sends the emails itself, as `MAIL_FROM_ADDRESS`. Leave the host empty there: that hosting blocks the ports
 of Gmail and Zoho. In the DNS of the domain SPF, DKIM (cPanel > Email Deliverability) and DMARC allow the server to send.

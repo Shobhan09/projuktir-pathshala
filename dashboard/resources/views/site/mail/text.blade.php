@@ -1,6 +1,6 @@
 {!! $texts['subject'] !!}
 
-{!! $texts['hello'] !!}
+{!! implode('', $hello) !!}
 
 {!! $texts['text'] !!}
 
@@ -8,7 +8,7 @@
 {!! $label !!}: {!! $value !!}
 @endforeach
 @foreach ($steps as $step)
-{{ $loop->iteration }}. {!! $step !!}
+{{ $number($loop->iteration) }}. {!! $step !!}
 @endforeach
 
 {!! $texts['button'] !!}: {!! $link !!}
@@ -17,5 +17,12 @@
 {!! $texts['note'] !!}
 
 @endisset
-{!! $texts['help'] !!} {{ config('website.phone') }}
+@if ($ways)
+{!! $texts['help'] !!}
+@foreach ($ways as $way)
+{!! $way['title'] !!}: {!! $way['text'] !!}
+@endforeach
+
+@endif
+{!! config('mail.from.name') !!}
 {!! $website !!}
