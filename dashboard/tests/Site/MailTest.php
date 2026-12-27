@@ -210,6 +210,34 @@ class MailTest extends TestCase
         Mail::assertSent(SiteMail::class, 1);
     }
 
+    public function test_the_office_hears_about_an_order(): void
+    {
+        config(['website.office_email' => 'info@company.com']);
+        $order = ['number' => 'PP-123456', 'name' => 'Rahim', 'phone' => '01733662435', 'email' => 'rahim@company.com',
+            'courses' => ['Logo Design (online)', 'SEO (recorded)'], 'total' => 4990, 'method' => 'cash', 'status' => 'pending'];
+        $send = fn (array $more = [], ?string $key = null) => $this
+            ->withHeader('X-Dashboard-Key', $key ?? config('website.key'))->postJson('/api/site/orders', $more + $order);
+
+        Mail::fake();
+        $send([], 'wrong')->assertUnauthorized();
+        $send(['method' => 'other'])->assertUnprocessable();
+        Mail::assertNothingSent();
+
+        $send()->assertOk();
+        Mail::assertSent(SiteMail::class, 1); // only the office
+        Mail::assertSent(SiteMail::class, function ($mail) {
+            foreach (['PP-123456', '৳4,990', 'Cash at the campus', 'Waiting for the money', 'Rahim', '01733662435', 'rahim@company.com',
+                'Logo Design (online), SEO (recorded)', 'http://website.test/admin/website/orders/pending'] as $text) {
+                $mail->assertSeeInHtml($text);
+                $mail->assertSeeInText($text);
+            }
+
+            return $mail->kind === 'office-order' && $mail->hasTo('info@company.com');
+        });
+        $this->assertTrue(\Illuminate\Support\Facades\Route::has('admin.website.orders'));
+        $this->assertStringEndsWith('/admin/website/orders/pending', route('admin.website.orders', 'pending'));
+    }
+
     public function test_the_apps_and_a_mail_server_that_does_not_answer(): void
     {
         Mail::fake();

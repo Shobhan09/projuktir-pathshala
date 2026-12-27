@@ -30,6 +30,16 @@ export async function sendSignedIn(request, user) {
     });
 }
 
+/* To the office: a new cash order or free order, or an EPS order as soon as it is paid. EduEx knows the address */
+export function sendOrderNotice({ number, name, phone, email, items, total, payment, status }) {
+    if (!hasDashboard) return;
+    const courses = items.map(({ title, mode }) => `${title} (${mode})`);
+    const method = payment?.method ?? 'free';
+    askDashboard('/api/site/orders', { number, name, phone, email, courses, total, method, status }).catch((error) =>
+        console.error(`The office did not get an email about the order ${number}:`, error.message)
+    );
+}
+
 /* The visitor does not wait for these, and gets in also when the email can not be sent */
 function sendLater(kind, { name, email }, details) {
     if (!hasDashboard) return;

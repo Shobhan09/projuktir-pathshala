@@ -7,7 +7,7 @@ import { startServer } from './helpers/startServer.js';
 /* Students and teachers sign in here and go on to their dashboard in EduEx. This small server answers in its place */
 const KEY = 'only-for-the-tests-0123456789abcdef';
 const both = (text) => ({ bn: text, en: text });
-const eduex = { isWorking: true, accounts: {}, asked: [], emails: [] };
+const eduex = { isWorking: true, accounts: {}, asked: [], emails: [], orders: [] };
 const content = {
     courseCategories: [{ id: 'design', icon: 'fa-solid fa-pen', name: both('Graphic Design') }],
     blogCategories: [],
@@ -26,6 +26,7 @@ const eduexServer = createServer(async (request, response) => {
     const body = JSON.parse(Buffer.concat(chunks));
     const kind = request.url.match(/^\/api\/site\/mail\/([\w-]+)$/)?.[1];
     if (kind) return answer(200, eduex.emails.push({ kind, ...body }) && {});
+    if (request.url === '/api/site/orders') return answer(200, eduex.orders.push(body) && {});
     const id = request.url.split('/').at(-1);
     eduex.asked.push(body);
 
@@ -213,4 +214,36 @@ test('an email after signing up and after every sign in', async () => {
     const { status } = await post('sign-in', { login: student.email, password: student.password });
     eduex.isWorking = true;
     assert.equal(status, 200);
+});
+
+test('the office hears about a new order', async () => {
+    const student = openBrowser();
+    const buyer = account('student', 'orders.student@company.com');
+    assert.equal((await student('POST', '/account/sign-up', buyer)).status, 201);
+    const course = { courseId: 26, mode: 'recorded' };
+    const { data } = await student('POST', '/orders/coupon', { code: 'NOTHING', items: [course] });
+    assert.ok(data.message); // a coupon is no order
+    assert.equal(eduex.orders.length, 0);
+
+    const order = { name: buyer.name, phone: buyer.phone, method: 'cash', items: [course] };
+    assert.equal((await student('POST', '/orders', { ...order, total: 1 })).status, 409);
+    assert.equal(eduex.orders.length, 0); // not saved, no email
+
+    const { batches } = (await student('GET', '/content')).data.sections;
+    const total = Math.round((700 * (100 - batches.recorded.discount)) / 1000) * 10;
+    const answer = await student('POST', '/orders', { ...order, total });
+    assert.equal(answer.status, 201, JSON.stringify(answer.data));
+    for (let i = 0; i < 40 && eduex.orders.length === 0; i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.deepEqual(eduex.orders, [
+        {
+            number: answer.data.order.number,
+            name: buyer.name,
+            phone: buyer.phone,
+            email: buyer.email,
+            courses: ['Logo Design (recorded)'],
+            total,
+            method: 'cash',
+            status: 'pending',
+        },
+    ]);
 });
