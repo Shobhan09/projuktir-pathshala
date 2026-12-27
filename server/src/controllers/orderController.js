@@ -4,6 +4,7 @@ import { config } from '../config/env.js';
 import { Order } from '../models/Order.js';
 import { ApiError } from '../utils/ApiError.js';
 import { checkForm, oneOf, phone, text } from '../utils/checkForm.js';
+import { sendOrderNotice } from '../utils/emails.js';
 import { hasEps, makeTransactionId, startPayment } from '../utils/eps.js';
 import { askAboutPayment } from '../utils/epsOrders.js';
 import { readCoupon, readItems } from '../utils/prices.js';
@@ -60,6 +61,7 @@ export async function addOrder(request, response) {
         payment: total > 0 ? { method, ...(isEps && { transactionId }) } : undefined,
         status: total > 0 ? 'pending' : 'confirmed', // nothing to check in a free order
     });
+    if (!isEps) sendOrderNotice(order); // for EPS when the money is there: epsOrders.js
     response.status(201).json({ order: toPublic(order), ...(payUrl && { payUrl }) });
 }
 

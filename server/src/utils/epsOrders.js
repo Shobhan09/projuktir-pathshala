@@ -1,5 +1,6 @@
 import mongoose from '../database/index.js';
 import { Order } from '../models/Order.js';
+import { sendOrderNotice } from './emails.js';
 import { hasEps, readPayment } from './eps.js';
 
 /* The orders paid with EPS. Only the answer of EPS changes them, never what stands in an address */
@@ -29,6 +30,7 @@ export async function askAboutPayment(order, isOver = false) {
         return answer;
     }
     await order.save();
+    if (answer === 'paid') sendOrderNotice(order);
     return answer;
 }
 
