@@ -51,7 +51,7 @@
         paymentMethods: 'পেমেন্ট মাধ্যম', parts: 'অংশ', description: 'বিবরণ', learn: 'যা শিখবে', tools: 'টুল', jobs: 'চাকরি',
         modules: 'মডিউল', lessons: 'লেসন', paths: 'পাথ', freeLabel: 'ফ্রি লেবেল', freeLinkText: 'ফ্রি লিংকের লেখা',
         freeCourses: 'ফ্রি কোর্স', tableHeadings: 'টেবিলের শিরোনাম', venueNames: 'স্থানের নাম', registerText: 'রেজিস্ট্রেশনের লেখা',
-        detailsText: 'বিস্তারিত লেখা', storyCount: 'কয়টি গল্প দেখাবে', signIn: 'সাইন ইন', signInLink: 'সাইন ইনের লিংক',
+        detailsText: 'বিস্তারিত লেখা', showOnHome: 'হোম পেজে দেখান', signIn: 'সাইন ইন', signInLink: 'সাইন ইনের লিংক',
         cart: 'কার্ট', account: 'অ্যাকাউন্ট', menu: 'মেনু', linksTitle: 'লিংকের শিরোনাম', socialLinks: 'সোশ্যাল লিংক',
         rating: 'রেটিং', ratingText: 'রেটিংয়ের লেখা', line1: 'প্রথম লাইন', line2: 'দ্বিতীয় লাইন', line3: 'তৃতীয় লাইন',
         id: 'আইডি', code: 'কোড', type: 'ধরন',
@@ -188,8 +188,8 @@
         },
         stories: {
             optional: ['courseId'],
-            sample: { category: 'web', title: text(), video: '/a.mp4', image: '/a.png', courseId: 1 },
-            start: { category: '', title: text(), video: '', image: '' }, // an older item gets what it has not
+            sample: { category: 'web', title: text(), video: '/a.mp4', image: '/a.png', showOnHome: true, courseId: 1 },
+            start: { category: '', title: text(), video: '', image: '', showOnHome: false }, // an older item gets what it has not
             hints: {
                 video: pick(
                     'সবচেয়ে সহজ: ভিডিওটি ইউটিউবে দিয়ে লিংকটি এখানে পেস্ট করুন (Shorts-ও চলবে)। খালি রাখলে নমুনা ভিডিও দেখাবে।',
@@ -528,13 +528,23 @@
     function startItems() {
         const list = document.querySelector('[data-site-items]');
         const url = list?.dataset.siteItems;
+        const total = document.querySelector('[data-on-home]');
+        const countOnHome = () => total && (total.textContent = list.querySelectorAll('[data-home][aria-pressed="true"]').length);
 
         list?.addEventListener('click', async (event) => {
             const button = event.target.closest('button');
             const item = button?.closest('li');
             if (!item) return;
 
-            if (button.dataset.move) {
+            if ('home' in button.dataset) {
+                const showOnHome = button.getAttribute('aria-pressed') !== 'true';
+                button.disabled = true;
+                const { ok, problem } = await send('PUT', `${url}/${item.dataset.id}`, { showOnHome });
+                button.disabled = false;
+                if (!ok) return Swal.fire({ text: problem, icon: 'error' });
+                button.setAttribute('aria-pressed', showOnHome);
+                countOnHome();
+            } else if (button.dataset.move) {
                 const isUp = button.dataset.move === '-1';
                 const other = isUp ? item.previousElementSibling : item.nextElementSibling;
                 if (!other) return;
@@ -548,8 +558,10 @@
                 }
             } else if (await ask(pick('এটি মুছে ফেলবেন? পরে আর ফেরত আনা যাবে না।', 'Delete this? It can not be brought back.'), pick('মুছুন', 'Delete'))) {
                 const { ok, problem } = await send('DELETE', `${url}/${item.dataset.id}`);
-                if (ok) item.remove();
-                else Swal.fire({ text: problem, icon: 'error' });
+                if (ok) {
+                    item.remove();
+                    countOnHome();
+                } else Swal.fire({ text: problem, icon: 'error' });
             }
         });
     }

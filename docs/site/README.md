@@ -47,7 +47,8 @@ The time of "Schedule Publishing" and of a blog post counts as Bangladesh time o
 **Edit website > Success stories > Add new:** choose the category, write the title and paste a YouTube link. The picture
 comes from YouTube when none is given, and a course is only needed for the button under the video. "New category" in the
 form makes a course category (the same as in **Categories**) without leaving it; a name that is there already is taken.
-The list shows the category of every video, and "No video yet" where the website still plays the sample video.
+The list shows the category of every video, and "No video yet" where the website still plays the sample video. The switch **Home page** of a video puts it on the home page or takes it
+off; the arrows change the order. Without any video there the whole part is left out of the home page.
 
 ## The public pages
 

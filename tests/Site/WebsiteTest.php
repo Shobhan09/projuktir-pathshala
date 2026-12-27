@@ -58,7 +58,7 @@ class WebsiteTest extends TestCase
         $video = 'https://youtu.be/M7lc1UVf-VE';
         Http::fake([
             'website.test/api/admin/stories' => Http::response(['items' => [
-                ['id' => 'a', 'title' => $title, 'category' => $category->slug, 'video' => $video],
+                ['id' => 'a', 'title' => $title, 'category' => $category->slug, 'video' => $video, 'showOnHome' => true],
                 ['id' => 'b', 'title' => $title, 'courseId' => 999999, 'image' => '/b.png'],
             ]]),
             'website.test/api/admin/stories/b' => Http::response(['item' => ['id' => 'b', 'title' => $title, 'courseId' => 999999, 'image' => '/b.png']]),
@@ -68,6 +68,8 @@ class WebsiteTest extends TestCase
             ->assertSee('https://i.ytimg.com/vi/M7lc1UVf-VE/hqdefault.jpg')->getContent();
         $this->assertSame(1, substr_count($page, 'No video yet'));
         $this->assertSame(2, substr_count($page, 'class="site-tag'));
+        $this->assertSame([1, 1], [substr_count($page, 'aria-pressed="true"'), substr_count($page, 'aria-pressed="false"')]);
+        $this->assertStringContainsString('<b data-on-home>1</b>', $page);
         $this->get('/admin/website/lists/stories/edit/b')->assertOk()->assertSee('newCategory');
     }
 
