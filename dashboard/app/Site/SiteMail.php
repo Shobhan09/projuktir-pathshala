@@ -17,13 +17,13 @@ class SiteMail extends Mailable
         'welcome' => [
             'en' => [
                 'subject' => 'Welcome to our family',
-                'text' => 'Your account is ready. This is how you start:',
+                'text' => 'Your account is ready. Here is how to start.',
                 'button' => 'Go to my dashboard',
                 'note' => 'It was not you? Then somebody typed your address by mistake: you can delete this email.',
             ],
             'bn' => [
                 'subject' => 'আমাদের পরিবারে স্বাগতম',
-                'text' => 'আপনার অ্যাকাউন্ট তৈরি হয়েছে। যেভাবে শুরু করবেন:',
+                'text' => 'আপনার অ্যাকাউন্ট তৈরি হয়েছে। শুরু করা খুব সহজ।',
                 'button' => 'আমার ড্যাশবোর্ড',
                 'note' => 'আপনি খোলেননি? তাহলে কেউ ভুলে আপনার ঠিকানা লিখেছেন, ইমেইলটি মুছে ফেলতে পারেন।',
             ],
@@ -31,13 +31,13 @@ class SiteMail extends Mailable
         'welcome-teacher' => [
             'en' => [
                 'subject' => 'We have your application',
-                'text' => 'Thank you for joining us as a teacher. This happens now:',
+                'text' => 'Thank you for joining us as a teacher. Here is what happens next.',
                 'button' => 'See my application',
                 'note' => 'It was not you? Then somebody typed your address by mistake: you can delete this email.',
             ],
             'bn' => [
                 'subject' => 'আপনার আবেদন পেয়েছি',
-                'text' => 'শিক্ষক হিসেবে যোগ দেওয়ার জন্য ধন্যবাদ। এখন যা হবে:',
+                'text' => 'শিক্ষক হিসেবে যোগ দেওয়ার জন্য ধন্যবাদ। এরপর যা হবে, নিচে দেখুন।',
                 'button' => 'আবেদনের অবস্থা দেখুন',
                 'note' => 'আপনি খোলেননি? তাহলে কেউ ভুলে আপনার ঠিকানা লিখেছেন, ইমেইলটি মুছে ফেলতে পারেন।',
             ],
@@ -150,6 +150,7 @@ class SiteMail extends Mailable
         // The name stands out, so it is apart from the words around it
         [$before, $after] = explode(':name', self::HELLO[$language]);
         $site = app(WebsiteTexts::class);
+        $rows = $this->describeVisit($language);
         $data = [
             'hello' => $isOffice ? ['Hello,', '', ''] : [$before, $name, $after],
             'picture' => self::PICTURES[$this->kind] ?? 'signed-in',
@@ -160,13 +161,22 @@ class SiteMail extends Mailable
             'sentTo' => $isOffice ? config('website.office_email') : $this->details['email'],
             'texts' => $texts, 'number' => $number, 'link' => $link, 'language' => $language,
             'steps' => self::STEPS[$this->kind][$language] ?? [],
-            'rows' => $this->describeVisit($language),
+            'rows' => $rows,
+            'tiles' => $this->pairUp($rows),
             'website' => config('website.url'),
         ];
 
         return $this->subject($texts['subject'].' | '.config('mail.from.name'))
             ->view('site.mail.html', $data)
             ->text('site.mail.text', $data);
+    }
+
+    /* Two in a row. With an odd number the first is alone */
+    private function pairUp(array $rows): array
+    {
+        $alone = count($rows) % 2;
+
+        return array_filter([array_slice($rows, 0, $alone, true), ...array_chunk(array_slice($rows, $alone, null, true), 2, true)]);
     }
 
     private function describeWays(string $language, callable $number): array
