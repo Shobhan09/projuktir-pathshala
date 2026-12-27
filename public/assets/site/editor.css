@@ -988,6 +988,27 @@ a.site-part-name:hover {
     margin-top: 8px;
 }
 
+/* The categories, with the button for a new one */
+.site-category {
+    display: flex;
+    gap: 10px;
+}
+
+.site-category .form-control {
+    flex: 1;
+    min-width: 0;
+}
+
+.site-category .btn {
+    flex: none;
+    white-space: nowrap;
+}
+
+.site-new-category {
+    display: grid;
+    gap: 12px;
+}
+
 /* A fieldset starts under its name, a field with its name */
 .site-fieldset > .site-remove {
     top: -36px;
@@ -1043,6 +1064,32 @@ a.site-part-name:hover {
     height: 48px;
     border-radius: 6px;
     object-fit: cover;
+}
+
+/* The category of a video, and which ones have no video yet */
+.site-items .site-tag {
+    flex: none;
+    padding: 3px 11px;
+    border-radius: 50px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #0f5fb4;
+    background: #e6f1fc;
+}
+
+.site-items .site-tag.missing {
+    color: #a15c00;
+    background: #fff3d6;
+}
+
+@media (max-width: 600px) {
+    .site-items li {
+        flex-wrap: wrap;
+    }
+
+    .site-items a {
+        flex-basis: 60%;
+    }
 }
 
 .site-items a {

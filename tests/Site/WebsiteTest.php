@@ -51,6 +51,48 @@ class WebsiteTest extends TestCase
         $this->actingAs($this->mentor)->post('/admin/website/courses')->assertForbidden();
     }
 
+    public function test_the_videos_of_the_students(): void
+    {
+        $category = CourseCategory::where('is_active', true)->orderBy('id')->first();
+        $title = ['bn' => 'গল্প', 'en' => 'Story'];
+        $video = 'https://youtu.be/M7lc1UVf-VE';
+        Http::fake([
+            'website.test/api/admin/stories' => Http::response(['items' => [
+                ['id' => 'a', 'title' => $title, 'category' => $category->slug, 'video' => $video],
+                ['id' => 'b', 'title' => $title, 'courseId' => 999999, 'image' => '/b.png'],
+            ]]),
+            'website.test/api/admin/stories/b' => Http::response(['item' => ['id' => 'b', 'title' => $title, 'courseId' => 999999, 'image' => '/b.png']]),
+        ]);
+
+        $page = $this->actingAs($this->admin)->get('/admin/website/lists/stories')->assertOk()
+            ->assertSee('https://i.ytimg.com/vi/M7lc1UVf-VE/hqdefault.jpg')->getContent();
+        $this->assertSame(1, substr_count($page, 'No video yet'));
+        $this->assertSame(2, substr_count($page, 'class="site-tag'));
+        $this->get('/admin/website/lists/stories/edit/b')->assertOk()->assertSee('newCategory');
+    }
+
+    public function test_a_new_category_from_the_form_of_a_video(): void
+    {
+        $add = fn (array $names) => $this->postJson('/admin/website/categories', $names);
+        $this->actingAs($this->mentor);
+        $add(['en' => 'Data Science'])->assertForbidden();
+
+        $this->actingAs($this->admin);
+        $add(['en' => '', 'bn' => 'শুধু বাংলা'])->assertUnprocessable();
+        $add(['en' => ' Data  Science ', 'bn' => 'ডেটা সায়েন্স'])->assertOk()->assertJson(['value' => 'data-science', 'text' => 'Data Science']);
+        $category = CourseCategory::where('slug', 'data-science')->sole();
+        $this->assertSame(['ডেটা সায়েন্স', true], [$category->name, $category->is_active]);
+        $this->assertSame('Data Science', SiteDetail::of('course-category', $category->id)['name_en']);
+
+        // The same name again, in small letters or in Bangla, is the same category
+        $category->update(['slug' => 'data', 'is_active' => false]);
+        $count = CourseCategory::count();
+        $add(['en' => 'data science'])->assertOk()->assertJson(['value' => 'data']);
+        $add(['en' => 'Data', 'bn' => 'ডেটা সায়েন্স'])->assertJson(['value' => 'data']);
+        $this->assertSame($count, CourseCategory::count());
+        $this->assertTrue($category->fresh()->is_active);
+    }
+
     public function test_a_section_is_saved_on_the_website_with_the_key(): void
     {
         Http::fake(['website.test/api/admin/sections/hero' => Http::response(['id' => 'hero'])]);

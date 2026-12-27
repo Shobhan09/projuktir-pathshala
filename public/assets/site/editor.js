@@ -187,9 +187,17 @@
             start: { courseId: null, name: text(), result: text(), text: text() },
         },
         stories: {
-            optional: ['video'],
-            sample: { courseId: 1, title: text(), image: '/a.png', video: '/a.mp4' },
-            start: { courseId: null, title: text(), image: '' },
+            optional: ['courseId'],
+            sample: { category: 'web', title: text(), video: '/a.mp4', image: '/a.png', courseId: 1 },
+            start: { category: '', title: text(), video: '', image: '' }, // an older item gets what it has not
+            hints: {
+                video: pick(
+                    'সবচেয়ে সহজ: ভিডিওটি ইউটিউবে দিয়ে লিংকটি এখানে পেস্ট করুন (Shorts-ও চলবে)। খালি রাখলে নমুনা ভিডিও দেখাবে।',
+                    'The easiest way: put the video on YouTube and paste the link here, Shorts work too. Without it the sample video is shown.'
+                ),
+                image: pick('ইউটিউব লিংক দিলে ছবি না দিলেও চলবে, ইউটিউবের ছবিটাই দেখাবে।', 'With a YouTube link you can leave it empty: the picture of YouTube is shown.'),
+                courseId: pick('ভিডিওর নিচে এই কোর্সের বাটন থাকবে।', 'The button under the video opens this course.'),
+            },
         },
         offers: {
             needsId: true,
@@ -572,6 +580,7 @@
         if (list) {
             delete content.id;
             delete content.order;
+            if (list.hints) content = { ...structuredClone(list.start), ...content };
             const needed = Object.entries(list.sample).filter(([name]) => !list.optional.includes(name));
             samples = [list.sample, Object.fromEntries(needed)];
         } else {
@@ -658,6 +667,8 @@
                 if (key in object) {
                     // The text of an optional field can be there in another item only
                     const field = drawValue(object, key, values.length ? values : [object[key]], keyPath);
+                    const hint = isRoot && list?.hints?.[key];
+                    if (hint) field.append(make('small', { className: 'site-hint' }, hint));
                     if (isOptional && values.length) {
                         const remove = makeTool('fa-xmark', pick(`${getLabel(key)} বাদ দিন`, `Remove: ${getLabel(key)}`), () => {
                             delete object[key];
@@ -795,6 +806,7 @@
                 input.onchange = () => set(input.checked);
                 return wrap(path, '', make('label', { className: 'site-check' }, input, label));
             }
+            if (choices && name === 'category' && data.newCategory) return wrap(path, label, makeCategoryField(choices, value, set));
             if (choices) return wrap(path, label, makeSelect(choices, value, set));
             if (name === 'id' || name === 'code' || path.endsWith('.type')) {
                 const input = makeInput('text', value, set);
@@ -853,6 +865,40 @@
             );
             select.onchange = () => set(all[select.selectedIndex].value);
             return select;
+        }
+
+        /* The categories, and a button that makes a new one without leaving the form */
+        function makeCategoryField(choices, value, set) {
+            const select = makeSelect(choices, value, set);
+            const button = make('button', { type: 'button', className: 'btn btn-outline-primary' });
+            button.append(makeIcon('fas fa-plus'), ' ', pick('নতুন ক্যাটাগরি', 'New category'));
+
+            button.onclick = async () => {
+                const english = make('input', { className: 'form-control', placeholder: 'English: Data Science', maxLength: 100 });
+                const bangla = make('input', { className: 'form-control', placeholder: 'বাংলা: ডেটা সায়েন্স', maxLength: 100 });
+                const { value: answer } = await Swal.fire({
+                    title: pick('নতুন ক্যাটাগরি', 'New category'),
+                    html: make('div', { className: 'site-new-category' }, english, bangla),
+                    showCancelButton: true,
+                    confirmButtonText: pick('যোগ করুন', 'Add'),
+                    cancelButtonText: pick('না', 'No'),
+                    didOpen: () => english.focus(),
+                    preConfirm: async () => {
+                        const sent = await send('POST', data.newCategory, { en: english.value.trim(), bn: bangla.value.trim() });
+                        if (!sent.ok) Swal.showValidationMessage(sent.problem);
+                        return sent.ok && sent;
+                    },
+                });
+                if (!answer) return;
+
+                if (!choices.some((choice) => choice.value === answer.value)) {
+                    choices.push({ value: answer.value, text: answer.text });
+                }
+                set(answer.value);
+                field.replaceWith((field = makeCategoryField(choices, answer.value, set)));
+            };
+            let field = make('div', { className: 'site-category' }, select, button);
+            return field;
         }
 
         function makeIconField(value, set) {
@@ -916,8 +962,9 @@
                 set(url);
             }
             function showPreview(url) {
-                preview.hidden = isVideo || !url;
-                if (!preview.hidden) preview.src = url.startsWith('/') ? data.website + url : url;
+                const photo = isVideo ? getYouTubePhoto(url) : url;
+                preview.hidden = !photo;
+                if (photo) preview.src = photo.startsWith('/') ? data.website + photo : photo;
             }
             showPreview(value);
             return make('div', { className: 'site-file' }, preview, make('div', {}, input, button, file, problem));
@@ -1060,9 +1107,15 @@
         return texts[0]?.slice(0, 70) ?? '';
     }
 
+    /* The picture of a YouTube video, so it is easy to see that the link is right */
+    function getYouTubePhoto(link) {
+        const id = link.match(/^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/)?.[1];
+        return id && `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+    }
+
     function getLabel(name) {
         if (name === 'en' || name === 'bn') return LABELS[name];
-        const words = String(name).replace(/([A-Z])/g, ' $1').toLowerCase();
+        const words = String(name).replace(/Id$/, '').replace(/([A-Z])/g, ' $1').toLowerCase();
         return pick(LABELS[name]) ?? words.charAt(0).toUpperCase() + words.slice(1);
     }
 

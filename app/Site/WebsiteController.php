@@ -2,14 +2,17 @@
 
 namespace App\Site;
 
+use App\Models\CourseCategory;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response as WebsiteResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /* The "Website" pages of the admin area: every text and picture of the website, from the header to
@@ -30,6 +33,8 @@ class WebsiteController
 
     /* The dashboard has its own pages for these */
     private const IN_DASHBOARD = ['courseCategories', 'blogCategories'];
+
+    private ?array $siteContent = null;
 
     public function index(): View
     {
@@ -62,7 +67,9 @@ class WebsiteController
         return $this->show(fn () => view('site.website.items', [
             'list' => $list,
             'settings' => self::LISTS[$list],
-            'items' => $this->read("/$list")['items'],
+            'items' => $list === 'stories'
+                ? array_map(fn ($item) => $this->storyTags($item), $this->read('/stories')['items'])
+                : $this->read("/$list")['items'],
             'address' => config('website.url').self::LISTS[$list]['address'],
         ]));
     }
@@ -77,12 +84,72 @@ class WebsiteController
             'address' => config('website.url').self::LISTS[$list]['address'],
             'editor' => [
                 'list' => $list,
-                'content' => $id === null ? null : $this->read("/$list/".rawurlencode($id))['item'],
+                'content' => $id === null ? null : $this->storyCategory($list, $this->read("/$list/".rawurlencode($id))['item']),
                 'save' => route('admin.website.api', $id === null ? $list : "$list/$id"),
                 'back' => route('admin.website.items', $list),
                 ...$this->editorSettings(),
             ],
         ]));
+    }
+
+    /* A new course category from the form of a video: { en, bn }. A name that is there already is taken */
+    public function addCategory(Request $request): JsonResponse
+    {
+        $english = Str::squish((string) $request->input('en'));
+        $bangla = Str::squish((string) $request->input('bn')) ?: $english;
+        $slug = Str::limit(Str::slug($english), 60, '');
+        if ($slug === '' || mb_strlen($english) > 100 || mb_strlen($bangla) > 100) {
+            return response()->json(['message' => ['bn' => 'ক্যাটাগরির ইংরেজি নাম লিখুন', 'en' => 'Write the English name of the category']], 422);
+        }
+
+        $isSame = fn (?string $name) => in_array(Str::lower((string) $name), [Str::lower($english), Str::lower($bangla)], true);
+        $details = SiteDetail::allOf('course-category');
+        $category = CourseCategory::orderBy('id')->get()->first(fn ($item) => $item->slug === $slug
+            || $isSame($item->name) || $isSame($details[$item->id]['name_en'] ?? null));
+        if (! $category) {
+            $category = CourseCategory::create([
+                'name' => $bangla, 'slug' => $slug, 'is_active' => true,
+                'display_order' => (int) CourseCategory::max('display_order') + 1,
+            ]);
+            SiteDetail::store('course-category', $category->id, ['name_en' => $english]);
+        } elseif (! $category->is_active) {
+            $category->update(['is_active' => true]); // only an active one is on the website
+        }
+
+        return response()->json(['value' => $category->slug, 'text' => AdminLanguage::pick($category->name, $details[$category->id]['name_en'] ?? $english)]);
+    }
+
+    /* An older video has only a course: it is in the category of that */
+    private function storyCategory(string $list, array $item): array
+    {
+        if ($list !== 'stories' || ($item['category'] ?? '') !== '') {
+            return $item;
+        }
+        $course = collect(app(SiteContent::class)->get()['courses'])->firstWhere('id', $item['courseId'] ?? null);
+
+        return [...$item, 'category' => $course['category'] ?? ''];
+    }
+
+    /* What the list shows of a video: its category, and when there is no video yet */
+    private function storyTags(array $item): array
+    {
+        $this->siteContent ??= app(SiteContent::class)->get();
+        $course = collect($this->siteContent['courses'])->firstWhere('id', $item['courseId'] ?? null);
+        $category = collect($this->siteContent['courseCategories'])->firstWhere('id', ($item['category'] ?? '') ?: ($course['category'] ?? null));
+
+        return [
+            ...$item,
+            'image' => ($item['image'] ?? '') ?: $this->youTubePhoto($item['video'] ?? ''),
+            'tag' => $category ? $this->name($category['name']) : null,
+            'isMissing' => ($item['video'] ?? '') === '',
+        ];
+    }
+
+    private function youTubePhoto(string $link): string
+    {
+        $isFound = preg_match('~^https?://(?:www\.|m\.)?(?:youtu\.be/|youtube(?:-nocookie)?\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/|live/))([\w-]{11})~', $link, $parts);
+
+        return $isFound ? "https://i.ytimg.com/vi/{$parts[1]}/hqdefault.jpg" : '';
     }
 
     /* The editor sends its changes here, and they go on to the website with the secret key.
@@ -265,12 +332,20 @@ class WebsiteController
         return [
             'website' => config('website.url'),
             'upload' => route('admin.website.api', 'media'),
+            'newCategory' => $this->canAddCategories() ? route('admin.website.categories.store') : null,
             'choices' => [
                 'courses' => $choices($content['courses'], 'title'),
                 'posts' => $choices($content['posts'], 'title'),
                 'categories' => $choices($content['courseCategories'], 'name'),
             ],
         ];
+    }
+
+    private function canAddCategories(): bool
+    {
+        $user = auth()->user();
+
+        return $user->hasRole('super-admin') || $user->can('course_categories.manage');
     }
 
     private function name(array|string $text): string
