@@ -53,6 +53,7 @@ class SiteServiceProvider extends ServiceProvider
         Route::pushMiddlewareToGroup('web', ToWebsite::class);
         Route::pushMiddlewareToGroup('web', SignInLanguage::class);
         Route::pushMiddlewareToGroup('web', AddMenuItem::class);
+        Route::pushMiddlewareToGroup('web', AddBackButton::class);
         $this->addPages();
         $this->addAdminAddress();
 
