@@ -58,6 +58,63 @@ class AccountTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_an_address_can_open_another_page_of_the_dashboard(): void
+    {
+        $go = function (string $query) {
+            $isNew = ! User::where('email', 'new@example.com')->exists();
+
+            return $this->get($this->open(['isNew' => $isNew])->json('address').$query);
+        };
+        $go('?page=my-courses')->assertRedirect(route('student.my-courses'));
+        $go('?page=certificates')->assertRedirect(route('student.certificates'));
+        $go('?page=settings')->assertRedirect(route('student.settings'));
+        foreach (['?page=https://other.test', '?page=admin.dashboard', '?page[]=settings', '?page='] as $wrong) {
+            $go($wrong)->assertRedirect(route('student.dashboard'));
+        }
+    }
+
+    public function test_a_class_can_be_completed_without_playing_the_video(): void
+    {
+        $teacher = User::where('role', 'instructor')->value('id');
+        [$mine, $other] = array_map(function (string $title) use ($teacher) {
+            $course = Course::create(['instructor_id' => $teacher, 'title' => $title, 'pricing_model' => 'paid', 'status' => 'published', 'visibility' => 'public']);
+
+            return [$course->id, $course->topics()->create(['title' => 'Start', 'order' => 0])->lessons()->create(['title' => 'Class', 'video_type' => 'url', 'order' => 0])->id];
+        }, ['Logo Design', 'Other course']);
+        $this->get($this->open(['courses' => [$mine[0]]])->json('address'));
+
+        $this->get("/student/courses/{$mine[0]}/access")->assertOk()->assertSee('#video-player-container .video-js', false);
+        $complete = fn ($course, $lesson) => $this->postJson("/student/courses/$course/lesson/complete", ['course_id' => $course, 'lesson_id' => $lesson]);
+        $complete($other[0], $other[1])->assertNotFound(); // not bought
+        $complete($mine[0], $other[1])->assertNotFound();
+        $this->assertDatabaseCount('lesson_progress', 0);
+        $complete($mine[0], $mine[1])->assertOk();
+        $this->assertDatabaseHas('lesson_progress', ['lesson_id' => $mine[1], 'is_completed' => true]);
+    }
+
+    public function test_the_wishlist_of_the_website_is_in_the_dashboard(): void
+    {
+        $list = 'website.test/api/admin/users/abcdefabcdefabcdefabcdef/wishlist';
+        $answers = [['items' => []], ['items' => [['id' => 26, 'title' => 'Logo <Design>', 'image' => '/logo.png', 'mentor' => ['bn' => 'ক', 'en' => 'Karim'], 'price' => 700, 'oldPrice' => 900]]]];
+        Http::fake([
+            "$list/26" => Http::response([]),
+            $list => Http::sequence()->push($answers[0])->push($answers[1])->pushStatus(503),
+        ]);
+        $this->get('/student/wishlist')->assertRedirect(); // not signed in
+        $this->get($this->open()->json('address'));
+
+        $this->get('/student/my-courses')->assertSee('/student/wishlist"', false);
+        $this->get('/student/wishlist')->assertOk()->assertSee('Your wishlist is empty');
+        $this->get('/student/wishlist')->assertOk()->assertSee('Logo <Design>')->assertSee('৳700')
+            ->assertSee('http://website.test/courses/26')->assertSee('Karim');
+        $this->get('/student/wishlist')->assertOk()->assertSee('can not be shown right now');
+        $this->delete('/student/wishlist/26')->assertRedirect(route('student.wishlist'));
+        Http::assertSent(fn ($request) => $request->method() === 'DELETE' && str_ends_with($request->url(), '/wishlist/26')
+            && $request->hasHeader('X-Dashboard-Key'));
+
+        $this->actingAs(User::where('role', 'instructor')->first())->get('/student/wishlist')->assertForbidden();
+    }
+
     public function test_an_address_only_works_for_a_minute(): void
     {
         $address = $this->open()->json('address');

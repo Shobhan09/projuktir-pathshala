@@ -26,6 +26,12 @@ class AccountController
 {
     private const DASHBOARDS = ['student' => 'student.dashboard', 'instructor' => 'instructor.dashboard'];
 
+    /* …/site-door/{token}?page=settings: the menu of the website goes to these pages (server/src/utils/dashboard.js) */
+    private const PAGES = [
+        'student' => ['my-courses' => 'student.my-courses', 'certificates' => 'student.certificates', 'settings' => 'student.settings'],
+        'instructor' => ['my-courses' => 'instructor.courses', 'settings' => 'instructor.settings'],
+    ];
+
     /* POST /api/site/accounts/{account} */
     public function open(Request $request, string $account): JsonResponse
     {
@@ -86,7 +92,10 @@ class AccountController
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route($dashboard)->withHeaders(['Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer']);
+        $page = $request->query('page');
+        $route = is_string($page) ? (self::PAGES[$user->role][$page] ?? $dashboard) : $dashboard;
+
+        return redirect()->route($route)->withHeaders(['Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer']);
     }
 
     private function create(string $account, array $form): User

@@ -54,6 +54,7 @@ class SiteServiceProvider extends ServiceProvider
         Route::pushMiddlewareToGroup('web', SignInLanguage::class);
         Route::pushMiddlewareToGroup('web', AddMenuItem::class);
         Route::pushMiddlewareToGroup('web', AddBackButton::class);
+        Route::pushMiddlewareToGroup('web', AddWishlist::class);
         $this->addPages();
         $this->addAdminAddress();
 
@@ -101,6 +102,11 @@ class SiteServiceProvider extends ServiceProvider
 
     private function addPages(): void
     {
+        Route::middleware(['web', 'auth', 'role:student', 'license'])->group(function () {
+            Route::get('/student/wishlist', [WishlistController::class, 'index'])->name('student.wishlist');
+            Route::delete('/student/wishlist/{course}', [WishlistController::class, 'remove'])->whereNumber('course')->name('student.wishlist.remove');
+        });
+
         Route::middleware(['web', 'auth', 'role:admin', 'license', 'permission:frontend.pages'])
             ->prefix('admin/website')
             ->name('admin.website.')
@@ -110,7 +116,7 @@ class SiteServiceProvider extends ServiceProvider
                     ->name('language');
 
                 Route::get('/orders/{status?}', [OrderController::class, 'index'])
-                    ->whereIn('status', array_keys(OrderController::STATUSES))->name('orders');
+                    ->whereIn('status', ['all', ...array_keys(OrderController::STATUSES)])->name('orders');
                 Route::put('/orders/{id}', [OrderController::class, 'update'])->where('id', '[a-f0-9]{24}')->name('orders.update');
 
                 $this->addEditorPages();
