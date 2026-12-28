@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { useBrowserState } from '../../../context/BrowserContext';
 import { useLanguage } from '../../../context/LanguageContext';
 import { enrollCard, pageText } from '../../../content/sections';
 import { getDiscount, isSelfPaced } from '../../../utils/courses';
-import { isInWishlist, toggleWishlist } from '../../../utils/wishlist';
+import { useWishlist } from '../../../hooks/useWishlist';
 import Button from '../../../components/Button/Button';
 import ModeChoice from '../../../components/ModeChoice/ModeChoice';
 import OfferTimer from './OfferTimer';
@@ -20,7 +19,7 @@ export default function EnrollCard({ course, prices, mode, onModeChange, onEnrol
     const { t, formatNumber } = useLanguage();
     const cardRef = useRef(null);
     const [top, setTop] = useState(SPACE_ON_TOP);
-    const [isSaved, setIsSaved] = useBrowserState((storage) => isInWishlist(course.id, storage));
+    const { isSaved, toggle } = useWishlist(course.id, showWishlistMessage);
 
     const isFree = course.price === 0;
     const discount = getDiscount(prices);
@@ -37,10 +36,8 @@ export default function EnrollCard({ course, prices, mode, onModeChange, onEnrol
         return () => window.removeEventListener('resize', fitCard);
     });
 
-    function handleWishlistClick() {
-        toggleWishlist(course.id);
-        setIsSaved(!isSaved);
-        showToast(t(isSaved ? pageText.wishlistRemoved : pageText.wishlistAdded));
+    function showWishlistMessage(isAdded, error) {
+        showToast(t(error?.text ?? (isAdded ? pageText.wishlistAdded : pageText.wishlistRemoved)));
     }
 
     async function shareCourse() {
@@ -102,7 +99,7 @@ export default function EnrollCard({ course, prices, mode, onModeChange, onEnrol
                             color="outline"
                             className={isSaved ? 'active' : ''}
                             iconFirst={isSaved ? 'fa-solid fa-heart' : 'fa-regular fa-heart'}
-                            onClick={handleWishlistClick}
+                            onClick={toggle}
                         >
                             {t(enrollCard.wishlist)}
                         </Button>
@@ -118,7 +115,7 @@ export default function EnrollCard({ course, prices, mode, onModeChange, onEnrol
                         <li>
                             <i className="fa-solid fa-video"></i>
                             {formatNumber(course.classes) +
-                                t(mode === 'recorded' ? pageText.classes : enrollCard.includedClasses)}
+                                t(mode === 'recorded' ? enrollCard.includedRecordings ?? pageText.classes : enrollCard.includedClasses)}
                         </li>
                         <li>
                             <i className="fa-regular fa-calendar"></i>

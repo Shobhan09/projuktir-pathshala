@@ -272,6 +272,7 @@ export const openApi = {
                 role: { type: 'string', enum: ['student', 'teacher', 'admin'] },
                 status: { type: 'string', enum: ['active', 'pending', 'rejected'] },
                 subject: string,
+                wishlist: { type: 'array', items: { type: 'integer' } },
             }),
         },
     },
@@ -289,6 +290,18 @@ export const openApi = {
             }),
         },
         '/account/sign-out': { post: request('Account', 'Sign out') },
+        '/account/wishlist/{courseId}': {
+            put: request('Account', 'Add a course to the wishlist of the student', {
+                path: { courseId: { type: 'integer' } },
+                answer: object({ user: use('User') }),
+                errors: [401, 403, 404],
+            }),
+            delete: request('Account', 'Take a course out of the wishlist', {
+                path: { courseId: { type: 'integer' } },
+                answer: object({ user: use('User') }),
+                errors: [401, 404],
+            }),
+        },
 
         '/admin/sections': {
             get: request('Sections', 'All pages with their sections: the menu of the dashboard', {
@@ -415,6 +428,15 @@ export const openApi = {
                 body: json(object({ status: { type: 'string', enum: ['active', 'pending'] } })),
                 answer: object({ item: use('User') }),
                 errors: [400, 404],
+            }),
+        },
+        '/admin/users/{id}/wishlist': {
+            get: request('Inbox', 'The courses a student likes', { path: { id: objectId }, errors: [404] }),
+        },
+        '/admin/users/{id}/wishlist/{courseId}': {
+            delete: request('Inbox', 'Take a course out of the wishlist of a student', {
+                path: { id: objectId, courseId: { type: 'integer' } },
+                errors: [404],
             }),
         },
 

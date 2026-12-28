@@ -14,8 +14,8 @@ const NUMBER_OF_COURSES = 8;
 export default function OfferCourses({ showToast }) {
     const { t } = useLanguage();
 
-    function showWishlistMessage(isSaved) {
-        showToast(t(isSaved ? coursesPage.addedToWishlist : coursesPage.removedFromWishlist));
+    function showWishlistMessage(isSaved, error) {
+        showToast(t(error?.text ?? (isSaved ? coursesPage.addedToWishlist : coursesPage.removedFromWishlist)));
     }
 
     return (

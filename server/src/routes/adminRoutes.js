@@ -4,6 +4,7 @@ import * as layout from '../controllers/admin/layoutController.js';
 import * as lists from '../controllers/admin/listController.js';
 import { addMedia, deleteMedia } from '../controllers/admin/mediaController.js';
 import * as sections from '../controllers/admin/sectionController.js';
+import { getWishlist, removeForStudent } from '../controllers/wishlistController.js';
 import { checkId } from '../middleware/checkId.js';
 import { requireAdmin } from '../middleware/requireAdmin.js';
 import { uploadFile } from '../middleware/upload.js';
@@ -52,6 +53,8 @@ adminRoutes.post('/comments/:id/reply', checkId, inbox.replyToComment);
 adminRoutes.delete('/comments/:id', checkId, inbox.deleteComment);
 adminRoutes.get('/users', inbox.getUsers);
 adminRoutes.put('/users/:id', checkId, inbox.changeTeacher);
+adminRoutes.get('/users/:id/wishlist', checkId, getWishlist);
+adminRoutes.delete('/users/:id/wishlist/:courseId', checkId, removeForStudent);
 
 /* Courses, posts, mentors, reviews, stories, offers and seminars */
 adminRoutes.route('/:list').all(lists.findList).get(lists.getItems).post(lists.addItem);

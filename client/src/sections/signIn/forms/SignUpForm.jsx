@@ -9,6 +9,7 @@ import FormField from '../../../components/FormField/FormField';
 import FormRow from '../../../components/FormField/FormRow';
 import Checkbox from '../../../components/FormField/Checkbox';
 import PasswordStrength from '../PasswordStrength/PasswordStrength';
+import SmartLink from '../../../components/SmartLink/SmartLink';
 import RoleChoice from '../RoleChoice/RoleChoice';
 import './forms.css';
 
@@ -172,7 +173,7 @@ export default function SignUpForm({ startRole, onSignUp, onModeChange, onWrong 
                     error={form.errors.terms}
                     onChange={(isChecked) => form.changeValue('terms', isChecked)}
                 >
-                    {t(text.terms)}
+                    <TermsText />
                 </Checkbox>
             </div>
 
@@ -186,5 +187,26 @@ export default function SignUpForm({ startRole, onSignUp, onModeChange, onWrong 
                 </button>
             </p>
         </form>
+    );
+}
+
+/* The text with its links. They open in a new tab, so what is filled in stays */
+function TermsText() {
+    const { t } = useLanguage();
+
+    return (
+        <div>
+            {t(text.terms)
+                .split(/\{(\w+)\}/)
+                .map((part, index) => {
+                    const item = index % 2 === 1 && text.termsLinks?.[part];
+                    if (!item) return part;
+                    return (
+                        <SmartLink key={part} link={item.link} target="_blank">
+                            {t(item.text)}
+                        </SmartLink>
+                    );
+                })}
+        </div>
     );
 }

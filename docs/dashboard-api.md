@@ -232,6 +232,8 @@ Long lists come in pages of 50, the newest first: `{ items, total, page, pages }
 | `DELETE /admin/comments/:id`                     | with its replies                                   |
 | `GET /admin/users?role=teacher&status=pending`   | accounts. Both filters are optional                |
 | `PUT /admin/users/:id`                           | `{ status: 'active' }` accepts a teacher           |
+| `GET /admin/users/:id/wishlist`                  | courses the student likes                          |
+| `DELETE /admin/users/:id/wishlist/:courseId`     |                                                    |
 
 ## Not in the dashboard
 

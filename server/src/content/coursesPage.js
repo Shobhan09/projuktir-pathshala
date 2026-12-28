@@ -74,6 +74,6 @@ export const coursesPage = {
     },
 
     showMore: { bn: 'আরও কোর্স দেখুন', en: 'Load more courses' },
-    addedToWishlist: { bn: 'উইশলিস্টে যোগ হয়েছে ❤', en: 'Added to wishlist ❤' },
-    removedFromWishlist: { bn: 'উইশলিস্ট থেকে সরানো হয়েছে', en: 'Removed from wishlist' },
+    addedToWishlist: { bn: 'উইশলিস্টে যোগ হয়েছে ❤', en: 'Added To Wishlist ❤' },
+    removedFromWishlist: { bn: 'উইশলিস্ট থেকে সরানো হয়েছে', en: 'Removed From Wishlist' },
 };

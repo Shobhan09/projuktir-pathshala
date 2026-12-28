@@ -18,8 +18,8 @@ export const pageText = {
     new: { bn: 'নতুন', en: 'New' },
     enroll: { bn: 'এখনই ভর্তি হোন', en: 'Enroll Now' },
     enrollFree: { bn: 'ফ্রিতে শুরু করুন', en: 'Start for Free' },
-    wishlistAdded: { bn: 'উইশলিস্টে যোগ হয়েছে ❤', en: 'Added to wishlist ❤' },
-    wishlistRemoved: { bn: 'উইশলিস্ট থেকে সরানো হয়েছে', en: 'Removed from wishlist' },
+    wishlistAdded: { bn: 'উইশলিস্টে যোগ হয়েছে ❤', en: 'Added To Wishlist ❤' },
+    wishlistRemoved: { bn: 'উইশলিস্ট থেকে সরানো হয়েছে', en: 'Removed From Wishlist' },
     linkCopied: { bn: 'কোর্সের লিংক কপি হয়েছে!', en: 'Course link copied!' },
     relatedTitle: { bn: 'আরও কিছু কোর্স যা আপনার ভালো লাগবে', en: 'More courses you may like' },
     notFound: { bn: 'কোর্সটি পাওয়া যায়নি', en: 'Course not found' },
@@ -39,7 +39,7 @@ export const sectionTabs = [
 /* The white card with the price */
 export const enrollCard = {
     save: { bn: 'সাশ্রয়', en: 'Save' },
-    offerEndsText: { bn: 'অফার শেষ হতে বাকি', en: 'Offer ends in' },
+    offerEndsText: { bn: 'অফার শেষ হতে বাকি', en: 'Offer Ends In' },
     offerEnd: '2026-12-31T23:59:59+06:00',
     timeNames: {
         days: { bn: 'দিন', en: 'd' },
@@ -47,22 +47,23 @@ export const enrollCard = {
         minutes: { bn: 'মিনিট', en: 'm' },
         seconds: { bn: 'সেকেন্ড', en: 's' },
     },
-    chooseMode: { bn: 'কীভাবে শিখবেন?', en: 'How will you learn?' },
+    chooseMode: { bn: 'কীভাবে শিখবেন?', en: 'How Will You Learn?' },
     wishlist: { bn: 'উইশলিস্ট', en: 'Wishlist' },
     share: { bn: 'শেয়ার', en: 'Share' },
-    includesTitle: { bn: 'এই কোর্সে যা পাচ্ছেন', en: 'This course includes' },
-    includedClasses: { bn: 'টি লাইভ ক্লাস', en: ' live classes' },
-    includedMonths: { bn: ' মাসের কোর্স', en: '-month course' },
+    includesTitle: { bn: 'এই কোর্সে যা পাচ্ছেন', en: 'This Course Includes' },
+    includedClasses: { bn: 'টি লাইভ ক্লাস', en: ' Live Classes' },
+    includedRecordings: { bn: 'টি ক্লাস', en: ' Classes' },
+    includedMonths: { bn: ' মাসের কোর্স', en: '-Month Course' },
     includes: [
         {
             icon: 'fa-solid fa-circle-play',
-            text: { bn: 'সব ক্লাসের রেকর্ডিং', en: 'Recordings of every class' },
+            text: { bn: 'সব ক্লাসের রেকর্ডিং', en: 'Recordings Of Every Class' },
         },
-        { icon: 'fa-solid fa-diagram-project', text: { bn: 'প্র্যাকটিক্যাল প্রজেক্ট', en: 'Practical projects' } },
-        { icon: 'fa-solid fa-headset', text: { bn: 'লাইফটাইম সাপোর্ট', en: 'Lifetime support' } },
-        { icon: 'fa-solid fa-certificate', text: { bn: 'ভেরিফাইড সার্টিফিকেট', en: 'Verified certificate' } },
+        { icon: 'fa-solid fa-diagram-project', text: { bn: 'প্র্যাকটিক্যাল প্রজেক্ট', en: 'Practical Projects' } },
+        { icon: 'fa-solid fa-headset', text: { bn: 'লাইফটাইম সাপোর্ট', en: 'Lifetime Support' } },
+        { icon: 'fa-solid fa-certificate', text: { bn: 'ভেরিফাইড সার্টিফিকেট', en: 'Verified Certificate' } },
     ],
-    callText: { bn: 'ভর্তি নিয়ে প্রশ্ন আছে?', en: 'Questions about enrolling?' },
+    callText: { bn: 'ভর্তি নিয়ে প্রশ্ন আছে?', en: 'Questions About Enrolling?' },
     phone: { number: { bn: '০১৭৩৩-৬৬২৪৩৫', en: '01733-662435' }, link: 'tel:+8801733662435' },
 };
 

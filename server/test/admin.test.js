@@ -451,7 +451,7 @@ test('the API page has every address of the dashboard', async () => {
         .flatMap(({ route }) =>
             Object.keys(route.methods)
                 .filter((method) => method !== '_all')
-                .map((method) => toText(method, `/admin${route.path.replace(':id', '{id}')}`))
+                .map((method) => toText(method, `/admin${route.path.replace(/:(id|courseId)\b/g, '{$1}')}`))
         )
         .flatMap((text) =>
             text.includes(':list') ? lists.map((list) => text.replace(':list', list)) : text

@@ -10,8 +10,8 @@ export default function CourseResults({ browser }) {
     const { t } = useLanguage();
     const [toast, showToast] = useToast();
 
-    function showWishlistMessage(isSaved) {
-        showToast(t(isSaved ? coursesPage.addedToWishlist : coursesPage.removedFromWishlist));
+    function showWishlistMessage(isSaved, error) {
+        showToast(t(error?.text ?? (isSaved ? coursesPage.addedToWishlist : coursesPage.removedFromWishlist)));
     }
 
     return (

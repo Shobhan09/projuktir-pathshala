@@ -8,17 +8,31 @@ const AccountContext = createContext();
 export function AccountProvider({ startUser, children }) {
     const [user, setUser] = useState(startUser);
 
-    /* form: { login, password, isRemembered } */
-    async function signIn(form) {
+    /* form: { login, password, isRemembered }
+       wishlist: the course whose heart was clicked before signing in (optional) */
+    async function signIn(form, wishlist) {
         const answer = await callApi('POST', '/account/sign-in', form);
+        return start(answer.user, wishlist);
+    }
+
+    async function signUp(form, wishlist) {
+        const answer = await callApi('POST', '/account/sign-up', form);
+        return start(answer.user, wishlist);
+    }
+
+    async function start(newUser, wishlist) {
+        let answer = { user: newUser };
+        if (wishlist && newUser.role === 'student') {
+            // Signed in anyway: the heart can be clicked again
+            answer = await callApi('PUT', `/account/wishlist/${wishlist}`).catch(() => answer);
+        }
         setUser(answer.user);
         return answer.user;
     }
 
-    async function signUp(form) {
-        const answer = await callApi('POST', '/account/sign-up', form);
+    async function changeWishlist(courseId, isWanted) {
+        const answer = await callApi(isWanted ? 'PUT' : 'DELETE', `/account/wishlist/${courseId}`);
         setUser(answer.user);
-        return answer.user;
     }
 
     /* form: { secret, password }, from the link in the email */
@@ -35,7 +49,7 @@ export function AccountProvider({ startUser, children }) {
     }
 
     return (
-        <AccountContext.Provider value={{ user, signIn, signUp, resetPassword, signOut }}>
+        <AccountContext.Provider value={{ user, signIn, signUp, resetPassword, signOut, changeWishlist }}>
             {children}
         </AccountContext.Provider>
     );

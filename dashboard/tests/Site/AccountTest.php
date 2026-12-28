@@ -92,6 +92,29 @@ class AccountTest extends TestCase
         $this->assertDatabaseHas('lesson_progress', ['lesson_id' => $mine[1], 'is_completed' => true]);
     }
 
+    public function test_the_wishlist_of_the_website_is_in_the_dashboard(): void
+    {
+        $list = 'website.test/api/admin/users/abcdefabcdefabcdefabcdef/wishlist';
+        $answers = [['items' => []], ['items' => [['id' => 26, 'title' => 'Logo <Design>', 'image' => '/logo.png', 'mentor' => ['bn' => 'ক', 'en' => 'Karim'], 'price' => 700, 'oldPrice' => 900]]]];
+        Http::fake([
+            "$list/26" => Http::response([]),
+            $list => Http::sequence()->push($answers[0])->push($answers[1])->pushStatus(503),
+        ]);
+        $this->get('/student/wishlist')->assertRedirect(); // not signed in
+        $this->get($this->open()->json('address'));
+
+        $this->get('/student/my-courses')->assertSee('/student/wishlist"', false);
+        $this->get('/student/wishlist')->assertOk()->assertSee('Your wishlist is empty');
+        $this->get('/student/wishlist')->assertOk()->assertSee('Logo <Design>')->assertSee('৳700')
+            ->assertSee('http://website.test/courses/26')->assertSee('Karim');
+        $this->get('/student/wishlist')->assertOk()->assertSee('can not be shown right now');
+        $this->delete('/student/wishlist/26')->assertRedirect(route('student.wishlist'));
+        Http::assertSent(fn ($request) => $request->method() === 'DELETE' && str_ends_with($request->url(), '/wishlist/26')
+            && $request->hasHeader('X-Dashboard-Key'));
+
+        $this->actingAs(User::where('role', 'instructor')->first())->get('/student/wishlist')->assertForbidden();
+    }
+
     public function test_an_address_only_works_for_a_minute(): void
     {
         $address = $this->open()->json('address');

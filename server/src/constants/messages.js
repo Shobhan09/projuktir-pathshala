@@ -113,6 +113,10 @@ export const messages = {
         en: 'The file is too big: up to 5 MB for a picture and 100 MB for a video',
     },
 
+    // Wishlist
+    onlyStudents: { bn: 'উইশলিস্ট শুধু শিক্ষার্থী অ্যাকাউন্টের জন্য', en: 'The wishlist is only for student accounts' },
+    fullWishlist: { bn: 'উইশলিস্ট ভরে গেছে, আগে কিছু কোর্স সরান', en: 'Your wishlist is full, please remove some courses first' },
+
     // Everything else
     notFound: { bn: 'খুঁজে পাওয়া যায়নি', en: 'Not found' },
     tooMany: {

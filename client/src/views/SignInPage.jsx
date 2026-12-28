@@ -27,7 +27,8 @@ import './SignInPage.css';
    /sign-in?mode=out                  signed out in the dashboard: here too, then the home page
 
    After signing in everybody goes to the own dashboard (/dashboard).
-   A link with state={{ next: '/checkout' }} goes to that page. */
+   A link with state={{ next: '/checkout' }} goes to that page.
+   With wishlist: 3 in the state, course 3 is in the wishlist then: hooks/useWishlist.js */
 export default function SignInPage() {
     const { t } = useLanguage();
     const { user, signIn, signUp, resetPassword, signOut } = useAccount();
@@ -53,12 +54,12 @@ export default function SignInPage() {
 
     async function logIn(form) {
         setIsLeaving(true);
-        await signIn(form);
+        await signIn(form, state?.wishlist);
     }
 
     async function openAccount(form) {
         setIsLeaving(true);
-        await signUp(form);
+        await signUp(form, state?.wishlist);
     }
 
     async function logOut() {

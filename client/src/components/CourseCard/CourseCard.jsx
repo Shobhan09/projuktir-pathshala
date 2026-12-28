@@ -1,17 +1,16 @@
-import { useBrowserState } from '../../context/BrowserContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { courseCardText } from '../../content/sections';
 import { courseLink, findCategory, findType, getDiscount } from '../../utils/courses';
-import { isInWishlist, toggleWishlist } from '../../utils/wishlist';
+import { useWishlist } from '../../hooks/useWishlist';
 import SmartLink from '../SmartLink/SmartLink';
 import Stars from '../Stars/Stars';
 import './CourseCard.css';
 
 /* order             number of the card in the list, the cards appear one after another
-   onWishlistChange  gets true or false when the heart is clicked (optional) */
+   onWishlistChange  gets true or false after the heart is clicked, or an error (optional) */
 export default function CourseCard({ course, order = 0, onWishlistChange }) {
     const { t, formatNumber } = useLanguage();
-    const [isSaved, setIsSaved] = useBrowserState((storage) => isInWishlist(course.id, storage));
+    const { isSaved, toggle } = useWishlist(course.id, onWishlistChange);
 
     const text = courseCardText;
     const category = findCategory(course.category);
@@ -19,12 +18,6 @@ export default function CourseCard({ course, order = 0, onWishlistChange }) {
     const discount = getDiscount(course);
     const link = courseLink(course);
     const mentorName = t(course.mentor);
-
-    function handleWishlistClick() {
-        toggleWishlist(course.id);
-        setIsSaved(!isSaved);
-        onWishlistChange?.(!isSaved);
-    }
 
     return (
         <article className="course-card" style={{ animationDelay: `${order * 50}ms` }}>
@@ -50,7 +43,8 @@ export default function CourseCard({ course, order = 0, onWishlistChange }) {
                 type="button"
                 className={isSaved ? 'wishlist-button active' : 'wishlist-button'}
                 aria-label="Wishlist"
-                onClick={handleWishlistClick}
+                aria-pressed={isSaved}
+                onClick={toggle}
             >
                 <i className={isSaved ? 'fa-solid fa-heart' : 'fa-regular fa-heart'}></i>
             </button>

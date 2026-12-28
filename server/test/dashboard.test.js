@@ -164,6 +164,36 @@ test('a forgotten password: a link by email, once and only for an hour', async (
     assert.equal((await change(late.secret)).status, 410);
 });
 
+test('the wishlist is in the account of the student', async () => {
+    const student = openBrowser();
+    assert.equal((await student('PUT', '/account/wishlist/26')).status, 401);
+    const { data } = await student('POST', '/account/sign-up', account('student', 'wishlist@gmail.com'));
+    assert.deepEqual(data.user.wishlist, []);
+
+    assert.deepEqual((await student('PUT', '/account/wishlist/26')).data.user.wishlist, [26]);
+    assert.deepEqual((await student('PUT', '/account/wishlist/26')).data.user.wishlist, [26]); // not twice
+    assert.deepEqual((await student('GET', '/account')).data.user.wishlist, [26]);
+    for (const wrong of ['999', 'abc', '-1', '26.5']) {
+        assert.equal((await student('PUT', `/account/wishlist/${wrong}`)).status, 404, wrong);
+    }
+
+    // The dashboard asks with its key
+    const list = `${address}/api/admin/users/${data.user.id}/wishlist`;
+    const headers = { 'X-Dashboard-Key': KEY };
+    assert.equal((await fetch(list)).status, 401);
+    const { items } = await (await fetch(list, { headers })).json();
+    assert.deepEqual(items.map(({ id, title, price }) => [id, title, price]), [[26, 'Logo Design', 700]]);
+    assert.equal((await fetch(`${list}/26`, { method: 'DELETE', headers })).status, 200);
+    assert.deepEqual((await student('GET', '/account')).data.user.wishlist, []);
+
+    await student('PUT', '/account/wishlist/26');
+    assert.deepEqual((await student('DELETE', '/account/wishlist/26')).data.user.wishlist, []);
+
+    const teacher = openBrowser();
+    await teacher('POST', '/account/sign-up', account('teacher', 'wishlist.teacher@gmail.com'));
+    assert.equal((await teacher('PUT', '/account/wishlist/26')).status, 403);
+});
+
 test('a visitor hears it when the email can not be sent', async () => {
     eduex.isWorking = false;
     const { status } = await openBrowser()('POST', '/account/forgot-password', { email: 'forgot@company.com' });
