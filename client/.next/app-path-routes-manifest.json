@@ -7,6 +7,7 @@
   "/_global-error/page": "/_global-error",
   "/_not-found/page": "/_not-found",
   "/about/page": "/about",
+  "/batches/page": "/batches",
   "/blog/[id]/page": "/blog/[id]",
   "/blog/page": "/blog",
   "/cart/page": "/cart",

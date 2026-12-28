@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { messages } from '../constants/messages.js';
 import { getSection } from '../content/sections.js';
 import { Offer } from '../models/Offer.js';
@@ -29,7 +30,7 @@ function getPrices(course, mode, batches) {
     return { price: price + extraPrice, oldPrice: oldPrice + extraPrice };
 }
 
-/* sent: [{ courseId: 3, mode: 'online' }]. Gives the same with { title, price, oldPrice } */
+/* sent: [{ courseId: 3, mode: 'online' }]. Gives the same with { title, price, oldPrice, version } */
 export async function readItems(sent) {
     const items = Array.isArray(sent) ? sent : [];
     const ids = items.map((item) => item?.courseId);
@@ -43,8 +44,16 @@ export async function readItems(sent) {
     return items.map(({ courseId, mode }) => {
         const course = courses.find(({ id }) => id === courseId);
         if (!course || !getModes(course).includes(mode)) throw new ApiError(400, messages.wrongCart);
-        return { courseId, title: course.title, mode, ...getPrices(course, mode, batches) };
+        return { courseId, title: course.title, mode, ...getPrices(course, mode, batches), version: getVersion(course) };
     });
+}
+
+/* Another one when a module or a class is new, gone or has another name. Another order of them is no change */
+function getVersion(course) {
+    const modules = (course.details?.modules ?? []).map(({ title, lessons = [] }) =>
+        JSON.stringify([title, lessons.map((lesson) => JSON.stringify(lesson)).sort()])
+    );
+    return createHash('sha256').update(JSON.stringify(modules.sort())).digest('hex').slice(0, 16);
 }
 
 /* The coupon counts from the regular price. A price that is already lower stays.

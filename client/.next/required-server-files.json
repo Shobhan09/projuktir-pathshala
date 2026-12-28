@@ -106,7 +106,7 @@
         "transform": "lodash/{{member}}"
       }
     },
-    "outputFileTracingRoot": "D:\\DMS-Projects\\projuktir-pathshala\\client",
+    "outputFileTracingRoot": "D:\\Projuktir Pathsala\\projuktir-pathshala\\client",
     "enablePrerenderSourceMaps": true,
     "cacheComponents": false,
     "cacheLife": {
@@ -344,12 +344,12 @@
     "bundlePagesRouterDependencies": false,
     "configFileName": "next.config.mjs",
     "turbopack": {
-      "root": "D:\\DMS-Projects\\projuktir-pathshala\\client"
+      "root": "D:\\Projuktir Pathsala\\projuktir-pathshala\\client"
     },
-    "repoRoot": "D:\\DMS-Projects\\projuktir-pathshala",
+    "repoRoot": "D:\\Projuktir Pathsala\\projuktir-pathshala",
     "distDirRoot": ".next"
   },
-  "appDir": "D:\\DMS-Projects\\projuktir-pathshala\\client",
+  "appDir": "D:\\Projuktir Pathsala\\projuktir-pathshala\\client",
   "relativeAppDir": "",
   "files": [
     ".next\\package.json",

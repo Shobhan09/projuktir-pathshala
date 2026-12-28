@@ -66,22 +66,22 @@
       },
       {
         "source": "/api/:path*",
-        "destination": "http://127.0.0.1:5000/api/:path*",
+        "destination": "http://127.0.0.1:5050/api/:path*",
         "regex": "^/api(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))?(?:/)?$"
       },
       {
         "source": "/uploads/:path*",
-        "destination": "http://127.0.0.1:5000/uploads/:path*",
+        "destination": "http://127.0.0.1:5050/uploads/:path*",
         "regex": "^/uploads(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))?(?:/)?$"
       },
       {
         "source": "/robots.txt",
-        "destination": "http://127.0.0.1:5000/robots.txt",
+        "destination": "http://127.0.0.1:5050/robots.txt",
         "regex": "^/robots\\.txt(?:/)?$"
       },
       {
         "source": "/sitemap.xml",
-        "destination": "http://127.0.0.1:5000/sitemap.xml",
+        "destination": "http://127.0.0.1:5050/sitemap.xml",
         "regex": "^/sitemap\\.xml(?:/)?$"
       },
       {
@@ -187,6 +187,12 @@
       "regex": "^/about(?:/)?$",
       "routeKeys": {},
       "namedRegex": "^/about(?:/)?$"
+    },
+    {
+      "page": "/batches",
+      "regex": "^/batches(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/batches(?:/)?$"
     },
     {
       "page": "/blog",

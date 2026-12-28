@@ -16,6 +16,8 @@ const userSchema = new Schema(
         isInDashboard: { type: Boolean, default: false }, // EduEx has an account for this user
         subject: { type: String, default: '' },
         experience: { type: String, default: '' },
+
+        wishlist: { type: [Number], default: [] }, // ids of courses, only for students
     },
     { timestamps: true }
 );
@@ -23,7 +25,7 @@ const userSchema = new Schema(
 /* What the browser may know about the user */
 userSchema.methods.toPublic = function () {
     const { id, name, email, phone, role, status, subject } = this;
-    return { id, name, email, phone, role, status, subject };
+    return { id, name, email, phone, role, status, subject, wishlist: [...(this.wishlist ?? [])] };
 };
 
 export const User = model('User', userSchema);

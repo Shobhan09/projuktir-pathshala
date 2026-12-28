@@ -163,8 +163,8 @@ export const legalPages = [
             {
                 title: { bn: 'কুকিজ ও ব্রাউজারে সংরক্ষিত তথ্য', en: 'Cookies and data saved in your browser' },
                 text: {
-                    bn: 'ভাষা, উইশলিস্ট ও লগইনের মতো পছন্দ মনে রাখতে আপনার ব্রাউজারে ছোট কিছু তথ্য সংরক্ষণ করা হয়। ব্রাউজারের সেটিংস থেকে যেকোনো সময় এগুলো মুছে ফেলতে পারেন; তবে তখন কিছু সুবিধা ঠিকমতো কাজ নাও করতে পারে।',
-                    en: 'Small pieces of data are saved in your browser to remember choices such as language, wishlist and sign-in. You can clear them from your browser settings at any time, though some features may then not work properly.',
+                    bn: 'ভাষা, কার্ট ও লগইনের মতো পছন্দ মনে রাখতে আপনার ব্রাউজারে ছোট কিছু তথ্য সংরক্ষণ করা হয়। ব্রাউজারের সেটিংস থেকে যেকোনো সময় এগুলো মুছে ফেলতে পারেন; তবে তখন কিছু সুবিধা ঠিকমতো কাজ নাও করতে পারে।',
+                    en: 'Small pieces of data are saved in your browser to remember choices such as language, cart and sign-in. You can clear them from your browser settings at any time, though some features may then not work properly.',
                 },
             },
             {
