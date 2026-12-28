@@ -73,6 +73,25 @@ class AccountTest extends TestCase
         }
     }
 
+    public function test_a_class_can_be_completed_without_playing_the_video(): void
+    {
+        $teacher = User::where('role', 'instructor')->value('id');
+        [$mine, $other] = array_map(function (string $title) use ($teacher) {
+            $course = Course::create(['instructor_id' => $teacher, 'title' => $title, 'pricing_model' => 'paid', 'status' => 'published', 'visibility' => 'public']);
+
+            return [$course->id, $course->topics()->create(['title' => 'Start', 'order' => 0])->lessons()->create(['title' => 'Class', 'video_type' => 'url', 'order' => 0])->id];
+        }, ['Logo Design', 'Other course']);
+        $this->get($this->open(['courses' => [$mine[0]]])->json('address'));
+
+        $this->get("/student/courses/{$mine[0]}/access")->assertOk()->assertSee('#video-player-container .video-js', false);
+        $complete = fn ($course, $lesson) => $this->postJson("/student/courses/$course/lesson/complete", ['course_id' => $course, 'lesson_id' => $lesson]);
+        $complete($other[0], $other[1])->assertNotFound(); // not bought
+        $complete($mine[0], $other[1])->assertNotFound();
+        $this->assertDatabaseCount('lesson_progress', 0);
+        $complete($mine[0], $mine[1])->assertOk();
+        $this->assertDatabaseHas('lesson_progress', ['lesson_id' => $mine[1], 'is_completed' => true]);
+    }
+
     public function test_an_address_only_works_for_a_minute(): void
     {
         $address = $this->open()->json('address');
