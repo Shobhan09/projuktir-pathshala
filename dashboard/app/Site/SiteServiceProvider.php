@@ -110,7 +110,7 @@ class SiteServiceProvider extends ServiceProvider
                     ->name('language');
 
                 Route::get('/orders/{status?}', [OrderController::class, 'index'])
-                    ->whereIn('status', array_keys(OrderController::STATUSES))->name('orders');
+                    ->whereIn('status', ['all', ...array_keys(OrderController::STATUSES)])->name('orders');
                 Route::put('/orders/{id}', [OrderController::class, 'update'])->where('id', '[a-f0-9]{24}')->name('orders.update');
 
                 $this->addEditorPages();

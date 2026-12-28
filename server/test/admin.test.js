@@ -474,3 +474,42 @@ test('the examples of the API page work', async () => {
         assert.equal((await admin('DELETE', path)).status, 200, list);
     }
 });
+
+test('the admin finds, sorts and pages the orders', async () => {
+    const { Order } = mongoose.models;
+    const user = new mongoose.Types.ObjectId();
+    const make = (place, changes) => ({
+        number: `PP-7${String(place).padStart(5, '0')}`, user, name: 'Somebody', phone: '01500000000',
+        email: 'somebody@example.com', total: place, status: 'cancelled', createdAt: new Date(2026, 0, 1, 0, place),
+        items: [{ courseId: 1, title: 'Basic Office', mode: 'online', price: place }],
+        ...changes,
+    });
+    const logo = [{ courseId: 2, title: 'Logo "Pro" (100%)', mode: 'online', price: 9000 }];
+    await Order.create([
+        ...Array.from({ length: 24 }, (_, place) => make(place + 1)),
+        make(98, { name: 'রহিম Uddin', phone: '01799887766', total: 9000, items: logo, status: 'pending' }),
+        make(99, { name: 'Karim', email: 'karim.k@example.com', items: logo, status: 'confirmed' }),
+    ]);
+    const get = async (query) => {
+        const { status, data } = await admin('GET', `/admin/orders?${new URLSearchParams(query)}`);
+        assert.equal(status, 200);
+        return data;
+    };
+    const find = async (search, more) => (await get({ search, ...more })).items.map(({ number }) => number).sort();
+
+    for (const search of ['LOGO', 'logo "pro"', '(100%)', 'pp-7000 logo']) {
+        assert.deepEqual(await find(search), ['PP-700098', 'PP-700099'], search);
+    }
+    for (const search of ['#PP-700098', 'রহিম', 'uddin logo', '99887766', '+8801799887766', '০১৭৯৯৮৮৭৭৬৬']) {
+        assert.deepEqual(await find(search), ['PP-700098'], search);
+    }
+    assert.deepEqual(await find('karim.k@'), ['PP-700099']);
+    assert.deepEqual(await find('logo', { status: 'confirmed' }), ['PP-700099']);
+    for (const search of ['.*', "' OR 1=1 --", 'online', 'title', 'karim uddin']) assert.deepEqual(await find(search), [], search);
+
+    const second = await get({ search: 'PP-7', limit: 20, page: 2, sort: 'oldest' });
+    assert.deepEqual([second.total, second.pages, second.items.length], [26, 2, 6]);
+    assert.equal(second.items[0].number, 'PP-700021');
+    assert.equal((await get({ search: 'PP-7', sort: 'total' })).items[0].number, 'PP-700098');
+    assert.equal((await get({ search: 'PP-7', sort: 'constructor', limit: 7 })).items[0].number, 'PP-700099');
+});

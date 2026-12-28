@@ -316,6 +316,36 @@ class WebsiteTest extends TestCase
         Http::assertSent(fn (Request $request) => $request->method() === 'PUT' && $request->data() === ['status' => 'confirmed']);
     }
 
+    public function test_the_admin_searches_the_orders(): void
+    {
+        $order = ['id' => str_repeat('a', 24), 'number' => 'PP-223897', 'status' => 'confirmed', 'name' => 'Test Student', 'phone' => '01711111111',
+            'createdAt' => '2026-12-24T06:00:00Z', 'total' => 3000, 'items' => [['title' => 'Logo Design', 'mode' => 'online']]];
+        Http::fake(function (Request $request) use ($order) {
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+            return Http::response(['items' => $query['page'] > 7 ? [] : [$order], 'total' => 135, 'page' => (int) $query['page'], 'pages' => 7]);
+        });
+        $asked = function (array $expected) {
+            parse_str((string) parse_url(Http::recorded()->last()[0]->url(), PHP_URL_QUERY), $query);
+            $this->assertEquals($expected, $query);
+        };
+        $this->actingAs($this->admin)->get('/admin/website/orders')->assertOk()->assertSee('Showing 1–1 of 135');
+        $asked(['status' => 'pending', 'sort' => 'newest', 'limit' => 20, 'page' => 1]);
+
+        $page = $this->get('/admin/website/orders/all?search=+logo+&sort=total&limit=50&page=4')->assertOk();
+        $asked(['search' => 'logo', 'sort' => 'total', 'limit' => 50, 'page' => 4]);
+        $page->assertSee('Order ID: <strong>PP-223897</strong>', false)->assertSee('Showing 151–151 of 135')
+            ->assertSee('value="logo"', false)->assertDontSee('value="confirmed"', false)->assertSee('value="cancelled"', false)
+            ->assertSee(route('admin.website.orders', ['status' => 'pending', 'search' => 'logo', 'sort' => 'total', 'limit' => 50]))
+            ->assertSeeInOrder(['>1</a>', '…', '>3</a>', '>4</a>', '>5</a>', '…', '>7</a>'], false);
+
+        $this->get('/admin/website/orders/all?search[]=x&sort=gone&limit=7&page=-1')->assertOk();
+        $asked(['sort' => 'newest', 'limit' => 20, 'page' => 1]);
+        $this->get('/admin/website/orders/pending?page=9')->assertRedirect(route('admin.website.orders', ['status' => 'pending', 'page' => 7]));
+        $this->get('/admin/website/orders/gone')->assertNotFound();
+        $this->get('/admin/courses')->assertSee('<span>Orders</span>', false);
+    }
+
     public function test_a_page_says_when_the_website_does_not_answer(): void
     {
         Http::fake(['*' => Http::response('', 503)]);

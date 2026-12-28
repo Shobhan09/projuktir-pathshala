@@ -205,6 +205,7 @@ confirms the cash orders. An EPS order is confirmed by itself.
 | Request                            | What it does                                          |
 | ---------------------------------- | ----------------------------------------------------- |
 | `GET /admin/orders?status=pending` | orders with the student, courses, total and `payment` |
+| `GET /admin/orders?search=rahim+marketing&sort=oldest&limit=20` | `search`: order ID, name, phone, email or course. `sort`: `newest`, `oldest`, `total`. `limit`: 20, 50, 100 |
 | `PUT /admin/orders/:id`            | `{ status }`: `confirmed`, `cancelled` or `pending`   |
 
 - `cash`: `confirmed` when the money is there. `eps`: `payment.paidAt` is there when EPS has the money. An `eps`

@@ -207,7 +207,13 @@ const orderStatus = { type: 'string', enum: ['pending', 'confirmed', 'cancelled'
 const orders = {
     '/admin/orders': {
         get: request('Orders', 'All orders', {
-            query: { status: orderStatus, page },
+            query: {
+                status: orderStatus,
+                search: { type: 'string', description: 'Order ID, name, phone, email or course' },
+                sort: { type: 'string', enum: ['newest', 'oldest', 'total'] },
+                limit: { type: 'integer', enum: [20, 50, 100], default: 50 },
+                page,
+            },
             answer: pages(getSchema(Order)),
         }),
     },

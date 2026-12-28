@@ -523,6 +523,89 @@ a.site-part-name:hover {
     gap: 8px;
 }
 
+.site-order-search .site-find {
+    background: #fff;
+}
+
+.site-order-search .site-find + .site-button,
+.site-order-search .site-button {
+    margin-left: 0;
+}
+
+.site-order-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 20px;
+}
+
+.site-order-choice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    margin-bottom: 18px;
+}
+
+.site-order-choice label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--site-soft);
+    font-size: 14px;
+}
+
+.site-order-choice select {
+    height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 9px;
+    background: #fff;
+    color: var(--site-ink);
+    font-size: 14px;
+}
+
+.site-order-count {
+    margin: 0 0 18px;
+    color: var(--site-soft);
+}
+
+.site-tabs span {
+    padding: 6px 8px;
+    color: var(--site-soft);
+}
+
+.site-order-id {
+    margin-right: 8px;
+    font-size: 15px;
+}
+
+.site-order-id strong {
+    white-space: nowrap;
+}
+
+.site-order-status {
+    display: inline-block;
+    margin-bottom: 6px;
+    padding: 1px 10px;
+    border-radius: 20px;
+    background: #fff3d6;
+    color: #7a5200;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.site-order-status.confirmed {
+    background: #dff5e5;
+    color: #14692f;
+}
+
+.site-order-status.cancelled {
+    background: #fdeceb;
+    color: #a32018;
+}
+
 @media (max-width: 1199px) {
     .site-order {
         grid-template-columns: 1fr;
