@@ -64,7 +64,7 @@ export const menuItems = [
         submenu: [
             {
                 text: { bn: 'আপকামিং ব্যাচ', en: 'Upcoming Batches' },
-                link: '#',
+                link: '/batches',
             },
             {
                 text: { bn: 'আপকামিং সেমিনার', en: 'Upcoming Seminars' },

@@ -18,6 +18,7 @@ import Header from '../Header/Header';
 import '../../views/HomePage';
 import '../../views/CoursesPage';
 import '../../views/CourseDetailsPage';
+import '../../views/BatchesPage';
 import '../../views/OffersPage';
 import '../../views/AboutPage';
 import '../../views/ContactPage';

@@ -73,6 +73,9 @@ export let seminarPage, seminarForm;
 // Offers
 export let offersPage;
 
+// Upcoming batches
+export let batchesPage;
+
 // About us
 export let aboutPage, mission, whyUs, howWeTeach, approvalList, freeCounselling;
 
@@ -180,6 +183,9 @@ export function fillSections(sections) {
 
     // Offers
     offersPage = sections.offersPage;
+
+    // Upcoming batches
+    batchesPage = sections.batchesPage;
 
     // About us
     aboutPage = sections.aboutPage;

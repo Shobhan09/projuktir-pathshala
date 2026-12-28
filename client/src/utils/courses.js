@@ -81,6 +81,18 @@ export function getPrices(course, mode) {
     return { price: price + extraPrice, oldPrice: oldPrice + extraPrice };
 }
 
+/* The batches that still have seats, the newest course first: [{ course, batch, price }] */
+export function getOpenBatches() {
+    return courses
+        .filter((course) => !isSelfPaced(course))
+        .sort((a, b) => (b.addedOrder ?? 0) - (a.addedOrder ?? 0))
+        .flatMap((course) =>
+            batches.list
+                .filter(({ seatsLeft }) => seatsLeft > 0)
+                .map((batch) => ({ course, batch, price: getPrices(course, batch.id).price }))
+        );
+}
+
 /* Three more courses: first from the same category, then the most popular ones */
 export function getRelatedCourses(course) {
     const others = courses.filter((item) => item.id !== course.id);
