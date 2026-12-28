@@ -7,6 +7,7 @@ const itemSchema = new Schema(
         title: required(String), // the name and the price on the day of the order
         mode: { type: String, enum: ['online', 'offline', 'recorded'], required: true },
         price: { type: Number, min: 0, required: true }, // without the coupon
+        version: String, // of the modules and classes on that day, see getVersion in utils/prices.js
     },
     { _id: false }
 );

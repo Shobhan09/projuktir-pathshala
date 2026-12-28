@@ -16,7 +16,7 @@ async function openStudent() {
         role: 'student',
         name: 'Test Student',
         email: `student.nr${students}@gmail.com`,
-        phone: `0171122334${students}`,
+        phone: `017112233${String(students).padStart(2, '0')}`,
         password: 'test-password',
     });
     assert.equal(status, 201);
@@ -95,7 +95,48 @@ test('wrong orders are not saved', async () => {
 test('a course can be bought once', async () => {
     const student = await openStudent();
     assert.equal((await student('POST', '/orders', makeOrder())).status, 201);
-    assert.equal((await student('POST', '/orders', makeOrder())).status, 409);
+    const { status, data } = await student('POST', '/orders', makeOrder({ items: [{ courseId: 1, mode: 'offline' }], total: 5990 }));
+    assert.equal(status, 409);
+    assert.match(data.message.en, /^You have already ordered: \S/);
+    assert.ok(!data.message.bn.includes('{titles}'));
+});
+
+test('two clicks at the same moment are one order', async () => {
+    const student = await openStudent();
+    const answers = await Promise.all([1, 2, 3].map(() => student('POST', '/orders', makeOrder())));
+    assert.deepEqual(answers.map(({ status }) => status).sort(), [201, 409, 409]);
+    assert.equal((await student('GET', '/orders')).data.orders.length, 1);
+});
+
+test('a course can be bought again after its modules or classes changed', async () => {
+    const student = await openStudent();
+    const { Course, Order } = mongoose.models;
+    const buy = async () => (await student('POST', '/orders', makeOrder())).status;
+    const change = (...lessons) =>
+        Course.updateOne({ _id: 1 }, { $set: { details: { modules: [{ title: 'One', lessons }] } } });
+    const confirm = (number) => Order.updateOne({ number }, { $set: { status: 'confirmed' } });
+
+    await change('A', 'B');
+    const { number } = (await student('POST', '/orders', makeOrder())).data.order;
+    await change('A', 'B', 'C');
+    assert.equal(await buy(), 409); // the first order is not paid yet
+
+    await confirm(number);
+    await change('B', 'A');
+    assert.equal(await buy(), 409); // the same classes
+    await change('A', 'B', 'C');
+    assert.equal(await buy(), 201);
+    assert.equal(await buy(), 409); // only once again
+
+    // An order from before the versions: a change after the next try counts
+    const old = await openStudent();
+    const first = (await old('POST', '/orders', makeOrder())).data.order.number;
+    await confirm(first);
+    const { items } = await Order.findOne({ number: first }).lean();
+    await Order.updateOne({ number: first }, { $set: { items: items.map(({ version, ...item }) => item) } });
+    assert.equal((await old('POST', '/orders', makeOrder())).status, 409);
+    await change('A');
+    assert.equal((await old('POST', '/orders', makeOrder())).status, 201);
 });
 
 test('a coupon counts from the regular price, only while its offer runs', async () => {

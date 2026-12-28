@@ -55,8 +55,8 @@ export const messages = {
         en: 'The price has changed. Please reload the page to see the new one',
     },
     alreadyBought: {
-        bn: 'কার্টের একটি কোর্স আপনি আগেই নিয়েছেন। "আমার কোর্স" পেজে দেখুন',
-        en: 'You already have one of these courses. See "My courses"',
+        bn: 'আপনি আগেই অর্ডার করেছেন: {titles}। কার্ট থেকে এটি সরিয়ে দিন, আর "আমার কোর্স" পেজে দেখুন',
+        en: 'You have already ordered: {titles}. Remove it from the cart, and see "My courses"',
     },
 
     // Dashboard

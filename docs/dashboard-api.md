@@ -211,6 +211,8 @@ confirms the cash orders. An EPS order is confirmed by itself.
 - `cash`: `confirmed` when the money is there. `eps`: `payment.paidAt` is there when EPS has the money. An `eps`
   order that stays `pending` was not paid, or EPS did not answer: look for `payment.transactionId` at EPS.
 - Orders can not be deleted. After `cancelled` the student can order the course again.
+- A student orders a course once. Again only after its modules or classes have changed (a new, removed or renamed
+  one) and the first order is `confirmed`.
 - The prices come from the course: online and offline add `extraPrice` of the section `batches`,
   recorded is `batches.recorded.discount` percent cheaper.
 
