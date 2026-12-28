@@ -102,6 +102,9 @@ set one with "Forgot password".
 | Support tickets: error 500, and not in the menu      | `2026_12_24_000001_add_missing_permissions.php`   |
 | `/admin/courses/pending` and `/admin/users`: no page | `RepairPages.php`                                 |
 | "Go to Website" of students and teachers was wrong    | `RepairPages.php`                                 |
+| EPS: `customerState` missing, numbers with letters   | `EpsPayments.php`                                 |
+| EPS: another amount counted as paid                  | `EpsPayments.php`                                 |
+| EPS: "Success" in the address counted as paid        | `EpsReturn.php`                                   |
 | The picture of an admin without a photo was missing  | `public/assets/images/avatar-1.png` (a new file)  |
 
 ## Settings (.env)
