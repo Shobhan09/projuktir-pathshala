@@ -105,7 +105,7 @@ export async function getDashboard(request, response) {
     if (user.role === 'admin' || !hasDashboard) {
         return response.json({ status: user.status, reason: '', address: null });
     }
-    response.json(await openDashboard(user));
+    response.json(await openDashboard(user, request.body?.page));
 }
 
 /* The admin sees the new student, or the application of the teacher, in EduEx. When EduEx does not answer, the

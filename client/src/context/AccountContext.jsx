@@ -30,6 +30,7 @@ export function AccountProvider({ startUser, children }) {
 
     async function signOut() {
         await callApi('POST', '/account/sign-out');
+        fetch('/logout', { redirect: 'manual' }).catch(() => {}); // the dashboard too, when it is open
         setUser(null);
     }
 

@@ -5,6 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAccount } from '../context/AccountContext';
 import { dashboardPage } from '../content/sections';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { useSearchParams } from '../router/router';
 import { callApi } from '../services/api';
 import Button from '../components/Button/Button';
 import ButtonRow from '../components/Button/ButtonRow';
@@ -16,10 +17,11 @@ import TeacherStatus from '../sections/dashboard/TeacherStatus/TeacherStatus';
 const LOOK_AGAIN = 30 * 1000;
 
 /* /dashboard goes on to the dashboard in EduEx, signed in: the one of a student or the one of a teacher.
-   A teacher who is not approved yet waits here, and goes on by itself after the approval. */
+   /dashboard?page=settings opens that page there. A teacher who is not approved yet waits here, and goes on by itself after the approval. */
 export default function DashboardPage() {
     const { t } = useLanguage();
     const { user } = useAccount();
+    const [address] = useSearchParams();
     const [answer, setAnswer] = useState(null); // null: still asking
     const [error, setError] = useState(null);
     const isWaiting = answer?.status === 'pending';
@@ -28,7 +30,7 @@ export default function DashboardPage() {
     async function open() {
         setError(null);
         try {
-            const newAnswer = await callApi('POST', '/account/dashboard');
+            const newAnswer = await callApi('POST', '/account/dashboard', { page: address.get('page') });
             if (newAnswer.address) window.location.replace(newAnswer.address);
             else if (newAnswer.status === 'active') setError(dashboardPage.problem);
             else setAnswer(newAnswer);

@@ -70,6 +70,10 @@ test('a student goes on to the dashboard, with the courses that are paid', async
 
     const answer = await student('POST', '/account/dashboard');
     assert.equal(answer.data.address, `https://dashboard.test/${data.user.id}`);
+    const settings = await student('POST', '/account/dashboard', { page: 'settings' });
+    assert.equal(settings.data.address, `https://dashboard.test/${data.user.id}?page=settings`);
+    const unknown = await student('POST', '/account/dashboard', { page: 'https://other.test' });
+    assert.equal(unknown.data.address, `https://dashboard.test/${data.user.id}`);
     const { password, passwordHash, ...sent } = eduex.asked.at(-1);
     assert.equal(password ?? passwordHash, undefined);
     assert.deepEqual([sent.role, sent.isNew, sent.courses], ['student', false, [26]]);

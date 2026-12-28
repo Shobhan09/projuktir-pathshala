@@ -58,6 +58,21 @@ class AccountTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_an_address_can_open_another_page_of_the_dashboard(): void
+    {
+        $go = function (string $query) {
+            $isNew = ! User::where('email', 'new@example.com')->exists();
+
+            return $this->get($this->open(['isNew' => $isNew])->json('address').$query);
+        };
+        $go('?page=my-courses')->assertRedirect(route('student.my-courses'));
+        $go('?page=certificates')->assertRedirect(route('student.certificates'));
+        $go('?page=settings')->assertRedirect(route('student.settings'));
+        foreach (['?page=https://other.test', '?page=admin.dashboard', '?page[]=settings', '?page='] as $wrong) {
+            $go($wrong)->assertRedirect(route('student.dashboard'));
+        }
+    }
+
     public function test_an_address_only_works_for_a_minute(): void
     {
         $address = $this->open()->json('address');
