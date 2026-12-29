@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLanguage } from '../../../context/LanguageContext';
-import { courseFaq } from '../../../content/sections';
+import { courseFaq, pageText } from '../../../content/sections';
+import { getLength } from '../../../utils/courses';
 import ContentBlock from '../../../components/ContentBlock/ContentBlock';
 import FaqItem from '../../../components/FaqItem/FaqItem';
 import './CourseFaq.css';
@@ -9,9 +10,12 @@ export default function CourseFaq({ course }) {
     const { t, toDigits } = useLanguage();
     const [openIndex, setOpenIndex] = useState(0); // the first answer is open at the start
 
+    const { count, unit } = getLength(course);
+
+    // The text says "{months} months". A course can also have days, or one month
     function getAnswer(item) {
         return t(item.answer)
-            .replace('{months}', toDigits(course.months))
+            .replace(/\{months\}( months| মাস)?/, (found, word) => toDigits(count) + (word ? ` ${t(pageText[unit])}` : ''))
             .replace('{classes}', toDigits(course.classes));
     }
 

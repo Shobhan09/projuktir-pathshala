@@ -114,6 +114,7 @@ class SiteContent
     {
         $details = SiteDetail::allOf('course');
         $mentorDetails = SiteDetail::allOf('mentor');
+        $batches = Batch::forWebsite();
 
         $courses = self::publicCourses()
             ->with(['category', 'instructor', 'topics.lessons'])
@@ -130,7 +131,8 @@ class SiteContent
             $details[$course->id] ?? [],
             $mentorDetails[$course->instructor_id] ?? [],
             $categories
-        ));
+        ) + (CourseGroups::of($course, $details[$course->id] ?? []) === 'batch' && isset($batches[$course->id])
+            ? ['batches' => $batches[$course->id]] : []));
     }
 
     private function course(Course $course, array $more, array $mentor, Collection $categories): array
@@ -161,6 +163,7 @@ class SiteContent
             'students' => (int) ($more['start_students'] ?? 0) + $course->enrollments_count,
             'classes' => (int) ($more['classes'] ?? $lessons),
             'months' => (int) ($more['months'] ?? 1),
+            'days' => (int) ($more['days'] ?? 0) ?: null, // shorter than a month
             'price' => $isFree ? 0 : (float) ($course->sale_price ?? $oldPrice),
             'oldPrice' => $oldPrice,
             'addedOrder' => $course->created_at->timestamp,

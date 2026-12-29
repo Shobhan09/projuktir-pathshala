@@ -11,7 +11,17 @@ const eduex = { isWorking: true, accounts: {}, asked: [], emails: [], orders: []
 const content = {
     courseCategories: [{ id: 'design', icon: 'fa-solid fa-pen', name: both('Graphic Design') }],
     blogCategories: [],
-    courses: [{ id: 26, title: 'Logo Design', category: 'design', type: 'live', price: 700, oldPrice: 900 }],
+    courses: [
+        { id: 26, title: 'Logo Design', category: 'design', type: 'live', price: 700, oldPrice: 900 },
+        {
+            ...{ id: 27, title: 'Web Design', category: 'design', type: 'live', price: 800, oldPrice: 900 },
+            batches: [
+                { name: 'WEB-04', mode: 'online', status: 'full', seats: 9, seatsLeft: 0 },
+                { name: 'WEB-05', mode: 'online', status: 'open', seats: 9, seatsLeft: 9 },
+                { name: 'WEB-06', mode: 'offline', status: 'upcoming' },
+            ],
+        },
+    ],
     mentors: [{ id: 'm', name: both('M') }],
     posts: [{ id: 'p', category: 'x', author: 'm', courseId: 26 }],
 };
@@ -283,9 +293,32 @@ test('the office hears about a new order', async () => {
             status: 'pending',
             account: (await mongoose.models.User.findOne({ email: buyer.email })).id,
             courseIds: [26],
+            places: [{ courseId: 26, mode: 'online' }],
             language: 'en',
         },
     ]);
+});
+
+test('a course with numbered batches is only sold while one is open', async () => {
+    const student = openBrowser();
+    const buyer = account('student', 'batches.student@company.com');
+    assert.equal((await student('POST', '/account/sign-up', buyer)).status, 201);
+    const send = (mode, total) =>
+        student('POST', '/orders', { name: buyer.name, phone: buyer.phone, method: 'cash', items: [{ courseId: 27, mode, batch: 'WEB-04' }], total });
+
+    const closed = await send('offline', 1800);
+    assert.equal(closed.status, 409);
+    assert.match(closed.data.message.en, /^Web Design: the admission/);
+
+    const sentBefore = eduex.orders.length;
+    const { status, data } = await send('online', 800);
+    assert.equal(status, 201, JSON.stringify(data));
+    assert.equal(data.order.items[0].batch, 'WEB-05'); // the server chooses, not the browser
+    assert.equal((await student('GET', '/orders')).data.orders[0].items[0].batch, 'WEB-05');
+    for (let i = 0; i < 40 && eduex.orders.length === sentBefore; i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
+    const { courses, places } = eduex.orders.at(-1);
+    assert.deepEqual(courses, ['Web Design (online, WEB-05)']);
+    assert.deepEqual(places, [{ courseId: 27, mode: 'online', batch: 'WEB-05' }]);
 });
 
 test('the office gets the message of the contact page', async () => {

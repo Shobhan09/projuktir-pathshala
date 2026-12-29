@@ -10,6 +10,12 @@ import { getCourses } from './lists.js';
 
 const MAX_ITEMS = 20;
 
+/* The batch a student gets now, online or offline: the first one that is open. EduEx decides which ones are. A course
+   without "batches" has no numbered ones, and is always open (the same in client/src/utils/courses.js) */
+function findBatch(course, mode) {
+    return course.batches?.find((batch) => batch.mode === mode && batch.status === 'open');
+}
+
 /* A course is either in batches, online and offline, or recorded. Free courses are recorded */
 function getModes(course) {
     const isSelfPaced = course.type === 'video' || course.type === 'free';
@@ -40,8 +46,14 @@ export async function readItems(sent) {
     return items.map(({ courseId, mode }) => {
         const course = courses.find(({ id }) => id === courseId);
         if (!course || !getModes(course).includes(mode)) throw new ApiError(400, messages.wrongCart);
-        return { courseId, title: course.title, mode, ...getPrices(course, mode, batches), version: getVersion(course) };
+        const batch = findBatch(course, mode)?.name;
+        if (course.batches && mode !== 'recorded' && !batch) throw new ApiError(409, fillTitle(messages.batchClosed, course));
+        return { courseId, title: course.title, mode, ...(batch && { batch }), ...getPrices(course, mode, batches), version: getVersion(course) };
     });
+}
+
+function fillTitle({ bn, en }, { title }) {
+    return { bn: bn.replace('{title}', () => title), en: en.replace('{title}', () => title) };
 }
 
 /* Another one when a module or a class is new, gone or has another name. Another order of them is no change */

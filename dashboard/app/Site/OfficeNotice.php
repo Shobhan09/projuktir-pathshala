@@ -48,11 +48,15 @@ class OfficeNotice
             'account' => 'nullable|string|regex:/^[a-f0-9]{24}$/D',
             'courseIds' => 'array|max:100',
             'courseIds.*' => 'integer',
+            'places' => 'array|max:100', // what the student chose for each course
+            'places.*.courseId' => 'required|integer',
+            'places.*.mode' => 'nullable|string|max:20',
+            'places.*.batch' => 'nullable|string|max:20',
             'language' => 'nullable|in:en,bn',
         ]);
         $student = $form['status'] === 'confirmed' ? OrderedCourses::findStudent($form['account'] ?? '') : null;
         if ($student) {
-            OrderedCourses::open($student, $form['courseIds'] ?? []);
+            OrderedCourses::open($student, $form['courseIds'] ?? [], $form['places'] ?? []);
         }
         self::toOffice('office-order', [
             'name' => $form['name'],
@@ -68,7 +72,7 @@ class OfficeNotice
                 'Mobile' => $form['phone'],
             ],
         ]);
-        PersonNotice::order($form['status'], $form);
+        PersonNotice::order($form['status'], $form, $student);
 
         return response()->json([]);
     }

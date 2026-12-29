@@ -62,7 +62,7 @@
             <div>
                 @foreach ($order['items'] as $item)
                     <span>{{ $item['title'] }}</span>
-                    <small>{{ ['online' => AdminLanguage::pick('অনলাইন', 'Online'), 'offline' => AdminLanguage::pick('অফলাইন', 'Offline'), 'recorded' => AdminLanguage::pick('রেকর্ডেড', 'Recorded')][$item['mode']] ?? $item['mode'] }}</small>
+                    <small>{{ ['online' => AdminLanguage::pick('অনলাইন', 'Online'), 'offline' => AdminLanguage::pick('অফলাইন', 'Offline'), 'recorded' => AdminLanguage::pick('রেকর্ডেড', 'Recorded')][$item['mode']] ?? $item['mode'] }}{{ isset($item['batch']) ? ' · '.$item['batch'] : '' }}</small>
                 @endforeach
             </div>
             <div>

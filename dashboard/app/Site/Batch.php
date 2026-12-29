@@ -300,6 +300,26 @@ class Batch extends Model
         }
     }
 
+    /* What the website shows: [course id => the batches that are open or come next]. Empty: no admission right now.
+       A course without a code is not here, and has the dates that are the same for all courses */
+    public static function forWebsite(): Collection
+    {
+        self::prepareNext();
+        $batches = self::orderBy('number')->get()->groupBy('course_id');
+
+        return DB::table('site_course_codes')->pluck('course_id')->mapWithKeys(fn ($course) => [$course => ($batches[$course] ?? collect())
+            ->filter(fn ($batch) => in_array($batch->state(), ['open', 'upcoming'], true))
+            ->map(fn ($batch) => array_filter([
+                'name' => $batch->name,
+                'mode' => $batch->mode,
+                'status' => $batch->isFull() ? 'full' : $batch->state(),
+                'startDate' => self::dateText($batch->starts_on),
+                'time' => $batch->time(),
+                'seats' => $batch->seats,
+                'seatsLeft' => $batch->seatsLeft(),
+            ], fn ($value) => $value !== null))->values()->all()]);
+    }
+
     /* After every change of an enrolment, also the ones the dashboard makes itself */
     public static function enrolled(Enrollment $enrollment): void
     {

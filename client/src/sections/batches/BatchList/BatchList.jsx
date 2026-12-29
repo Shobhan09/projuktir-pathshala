@@ -64,6 +64,11 @@ function BatchRow({ course, batch, price }) {
             <div className="batch-row-course">
                 <span className={`batch-row-mode ${batch.type}`}>{t(batch.name)}</span>
                 <span className="batch-row-open">{t(batchesPage.open)}</span>
+                {batch.number && (
+                    <span className="batch-row-number">
+                        {t(batches.batchText)} {batch.number}
+                    </span>
+                )}
                 <h2>
                     <SmartLink link={link}>{course.title}</SmartLink>
                 </h2>
@@ -77,9 +82,12 @@ function BatchRow({ course, batch, price }) {
                 <li>
                     <i className="fa-regular fa-clock"></i> {t(batch.time)}
                 </li>
-                <li>
-                    <i className="fa-solid fa-chair"></i> <b>{formatNumber(batch.seatsLeft)}</b> {t(batches.seatsLeftText)}
-                </li>
+                {batch.seats && (
+                    <li>
+                        <i className="fa-solid fa-chair"></i> <b>{formatNumber(batch.seatsLeft)}</b>{' '}
+                        {t(batches.seatsLeftText)}
+                    </li>
+                )}
             </ul>
 
             <div className="batch-row-book">

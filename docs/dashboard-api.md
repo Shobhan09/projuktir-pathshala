@@ -214,6 +214,9 @@ confirms the cash orders. An EPS order is confirmed by itself.
 - Orders can not be deleted. After `cancelled` the student can order the course again.
 - A student orders a course once. Again only after its modules or classes have changed (a new, removed or renamed
   one) and the first order is `confirmed`.
+- A course from EduEx can have numbered batches (`batches: [{ name: 'WEB-05', mode, status, startDate, time, seats, seatsLeft }]`,
+  `status`: `open`, `upcoming` or `full`). Then it is only sold while a batch of that kind is `open`, and the item of the
+  order has `batch`. A course without `batches` uses the dates of the section `batches`.
 - The prices come from the course: online and offline add `extraPrice` of the section `batches`.
 
 ## 5. What visitors send

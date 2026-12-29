@@ -22,7 +22,7 @@
                         <span class="text-dark small">{{ $one->course->title }}</span>
                         <span class="text-muted small">{{ App\Site\Batch::MODES[$one->mode][1] }}{{ $one->starts_on ? ' · '.$one->starts_on->format('j M Y') : '' }}{{ $one->ends_on ? ' – '.$one->ends_on->format('j M Y') : '' }}</span>
                         <span class="text-muted small">{{ $one->time()['en'] ?? '' }}</span>
-                        <span class="text-muted small">{{ $one->taken }}{{ $one->seats ? ' of '.$one->seats : '' }} students</span>
+                        <span class="text-muted small">{{ $one->taken }}{{ $one->seats ? ' of '.$one->seats : '' }} {{ Str::plural('student', $one->seats ?? $one->taken) }}</span>
                     </a>
                 </div>
             @endforeach

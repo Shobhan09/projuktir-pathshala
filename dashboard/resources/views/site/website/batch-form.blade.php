@@ -44,7 +44,7 @@
                         <option value="upcoming" @selected(old('status', $batch->status) === 'upcoming')>{{ AdminLanguage::pick('আসছে: এখনো ভর্তি নয়', 'Upcoming: no admission yet') }}</option>
                         <option value="open" @selected(old('status', $batch->status) === 'open')>{{ AdminLanguage::pick('ভর্তি চলছে', 'Admission open') }}</option>
                     </select>
-                    <small class="site-hint">{{ AdminLanguage::pick('ক্লাস শুরু হলে বা আসন শেষ হলে ভর্তি নিজে নিজেই বন্ধ হয়।', 'It closes by itself when the classes start or the seats are taken.') }}</small>
+                    <small class="site-hint">{{ AdminLanguage::pick('ক্লাস শুরু হলে বা আসন শেষ হলে ভর্তি নিজে নিজেই বন্ধ হয়। ওয়েবসাইটে এক কোর্সের একটি অনলাইন ও একটি অফলাইন ব্যাচে একসাথে ভর্তি চলে: যেটির নম্বর আগে।', 'It closes by itself when the classes start or the seats are taken. The website sells one online and one offline batch of a course at a time: the lowest number that is open.') }}</small>
                 </div>
                 <div class="form-group col-md-6">
                     <label for="seats">{{ AdminLanguage::pick('আসন', 'Seats') }}</label>

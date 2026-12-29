@@ -1,6 +1,6 @@
 import { useLanguage } from '../../../context/LanguageContext';
 import { pageText } from '../../../content/sections';
-import { findCategory, findType, getCourseDetails } from '../../../utils/courses';
+import { findCategory, findType, getCourseDetails, getLength } from '../../../utils/courses';
 import Container from '../../../components/Container/Container';
 import Breadcrumb from '../../../components/Breadcrumb/Breadcrumb';
 import Stars from '../../../components/Stars/Stars';
@@ -8,6 +8,7 @@ import './CourseHero.css';
 
 export default function CourseHero({ course }) {
     const { t, formatNumber } = useLanguage();
+    const length = getLength(course);
     const category = findCategory(course.category);
     const type = findType(course.type);
     const mentorName = t(course.mentor);
@@ -54,7 +55,7 @@ export default function CourseHero({ course }) {
                         </span>
                         <span>
                             <i className="fa-regular fa-calendar"></i>
-                            {formatNumber(course.months)} {t(pageText.months)}
+                            {formatNumber(length.count)} {t(pageText[length.unit])}
                         </span>
                         <span>
                             <i className="fa-solid fa-language"></i>

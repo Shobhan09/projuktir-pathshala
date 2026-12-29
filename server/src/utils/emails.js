@@ -34,12 +34,13 @@ export async function sendSignedIn(request, user) {
    knows the address of the office, and opens a confirmed course */
 export function sendOrderNotice({ number, user, name, phone, email, language, items, total, payment, status }) {
     if (!hasDashboard) return;
-    const courses = items.map(({ title, mode }) => `${title} (${mode})`);
+    const courses = items.map(({ title, mode, batch }) => `${title} (${batch ? `${mode}, ${batch}` : mode})`);
     const method = payment?.method ?? 'free';
     askDashboard('/api/site/orders', {
         ...{ number, name, phone, email, courses, total, method, status },
         account: String(user),
         courseIds: items.map(({ courseId }) => courseId),
+        places: items.map(({ courseId, mode, batch }) => ({ courseId, mode, batch })),
         language: language ?? 'en',
     }).catch((error) => console.error(`There was no email about the order ${number}:`, error.message));
 }

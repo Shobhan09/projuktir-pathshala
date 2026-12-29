@@ -66,6 +66,7 @@
 }
 
 .batch-row-mode,
+.batch-row-number,
 .batch-row-open {
     display: inline-block;
     padding: 3px 10px;
@@ -78,6 +79,12 @@
 .batch-row-mode {
     background: var(--light);
     color: var(--blue);
+}
+
+.batch-row-number {
+    border: 1px solid var(--line);
+    color: var(--ink);
+    white-space: nowrap;
 }
 
 .batch-row-open {

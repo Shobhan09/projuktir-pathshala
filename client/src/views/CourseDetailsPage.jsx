@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { useNavigate, useParams } from '../router/router';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart } from '../context/CartContext';
-import { pageText, studentVideos, seminarText } from '../content/sections';
+import { batches, pageText, studentVideos, seminarText } from '../content/sections';
 import { isShown } from '../utils/places';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useToast } from '../hooks/useToast';
-import { findCourse, getModes, getPrices } from '../utils/courses';
+import { findCourse, getBatches, getModes, getPrices } from '../utils/courses';
 import Button from '../components/Button/Button';
 import Container from '../components/Container/Container';
 import EmptyMessage from '../components/EmptyMessage/EmptyMessage';
@@ -55,7 +55,11 @@ function CourseDetails({ course }) {
     const navigate = useNavigate();
     const { cart, putInCart } = useCart();
     const modeInCart = cart.find(({ courseId }) => courseId === course.id)?.mode;
-    const [mode, setMode] = useState(modeInCart || getModes(course)[0].id); // online, offline or recorded
+    const modes = getModes(course).map(({ id }) => id);
+    const isClosed = modes.length === 0; // no batch is open right now
+    const [chosen, setMode] = useState(modeInCart);
+    // online, offline or recorded. The price of a closed course is the one of its next batch
+    const mode = modes.includes(chosen) ? chosen : modes[0] ?? getBatches(course)[0]?.id ?? 'online';
     const [toast, showToast] = useToast();
 
     usePageTitle({
@@ -66,6 +70,7 @@ function CourseDetails({ course }) {
     const prices = getPrices(course, mode);
 
     function enroll(chosenMode) {
+        if (!modes.includes(chosenMode)) return navigate('/contact');
         putInCart(course.id, chosenMode);
         navigate('/cart');
     }
@@ -98,6 +103,7 @@ function CourseDetails({ course }) {
                             onModeChange={setMode}
                             onEnroll={() => enroll(mode)}
                             showToast={showToast}
+                            closedText={isClosed ? batches.closed.button : null}
                         />
                     </div>
 
@@ -126,7 +132,11 @@ function CourseDetails({ course }) {
             </Container>
 
             <RelatedCourses course={course} showToast={showToast} />
-            <MobileEnrollBar prices={prices} onEnroll={() => enroll(mode)} />
+            <MobileEnrollBar
+                prices={prices}
+                onEnroll={() => enroll(mode)}
+                closedText={isClosed ? batches.closed.button : null}
+            />
             {toast}
         </>
     );

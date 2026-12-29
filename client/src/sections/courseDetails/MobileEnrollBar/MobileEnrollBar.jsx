@@ -4,8 +4,8 @@ import { getDiscount } from '../../../utils/courses';
 import Button from '../../../components/Button/Button';
 import './MobileEnrollBar.css';
 
-/* Price and button at the bottom of the screen on tablets and phones */
-export default function MobileEnrollBar({ prices, onEnroll }) {
+/* Price and button at the bottom of the screen on tablets and phones. closedText: see EnrollCard */
+export default function MobileEnrollBar({ prices, onEnroll, closedText }) {
     const { t, formatNumber } = useLanguage();
     const isFree = prices.price === 0;
 
@@ -20,7 +20,7 @@ export default function MobileEnrollBar({ prices, onEnroll }) {
                 )}
             </div>
             <Button color="red" onClick={onEnroll}>
-                {t(isFree ? pageText.enrollFree : pageText.enroll)}
+                {t(closedText ?? (isFree ? pageText.enrollFree : pageText.enroll))}
             </Button>
         </div>
     );

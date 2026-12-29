@@ -130,7 +130,8 @@ class OrderController
             PersonNotice::order($status, [
                 'courses' => array_column($order['items'], 'title'),
                 'method' => $order['payment']['method'] ?? 'free',
-            ] + $order);
+                'places' => $order['items'],
+            ] + $order, $status === 'confirmed' ? $student : null);
         }
     }
 

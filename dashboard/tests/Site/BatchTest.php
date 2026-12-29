@@ -9,6 +9,7 @@ use App\Site\Batch;
 use App\Site\OrderedCourses;
 use App\Site\Roll;
 use App\Site\SiteDetail;
+use App\Site\SiteMail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -214,6 +215,38 @@ class BatchTest extends TestCase
         foreach (['/admin/students?search=Rahim', "/admin/students/{$student->id}", '/admin/enrollments'] as $page) {
             $this->actingAs($this->admin)->get($page)->assertOk()->assertSee($roll);
         }
+    }
+
+    public function test_the_website_and_the_emails_have_the_batch(): void
+    {
+        $web = $this->makeCourse('Web');
+        SiteDetail::store('course', $web->id, ['type' => 'live', 'days' => 7]);
+        $this->makeCourse('No Code');
+        $student = $this->makeStudent('Rahim');
+        DB::table('site_accounts')->insert(['website_id' => str_repeat('b', 24), 'user_id' => $student->id]);
+        $courses = fn () => collect($this->getJson('/api/site-content')->assertOk()->json('courses'))->keyBy('title');
+
+        Batch::setCode($web->id, 'WEB');
+        $this->assertSame([], $courses()['Web']['batches']); // only a draft: no admission
+        $this->assertSame(7, $courses()['Web']['days']);
+        $this->assertArrayNotHasKey('batches', $courses()['No Code']);
+        $batch = $this->open($web, 'online', 1);
+        $sent = $courses()['Web']['batches'];
+        $this->assertSame([['WEB-02', 'online', 'open', 1, 1]], array_map(fn ($one) => [$one['name'], $one['mode'], $one['status'], $one['seats'], $one['seatsLeft']], $sent));
+        $this->assertSame('16 January 2027', $sent[0]['startDate']['en']);
+
+        $order = ['number' => 'PP-7', 'name' => 'Rahim', 'phone' => '01733662435', 'email' => 'rahim@company.com', 'courses' => ['Web (online, WEB-02)'],
+            'total' => 4990, 'method' => 'cash', 'status' => 'pending', 'account' => str_repeat('b', 24), 'courseIds' => [$web->id],
+            'places' => [['courseId' => $web->id, 'mode' => 'online', 'batch' => 'WEB-02']]];
+        $send = fn (array $more) => $this->withHeader('X-Dashboard-Key', config('website.key'))->postJson('/api/site/orders', $more + $order)->assertOk();
+        $rows = fn (string $kind) => Mail::sent(SiteMail::class, fn ($mail) => $mail->kind === $kind)->last();
+
+        $send([]);
+        $rows('order-pending')->assertSeeInHtml('Batch')->assertSeeInHtml('WEB-02 (16 January 2027)')->assertDontSeeInHtml('Roll number');
+        $send(['status' => 'confirmed', 'method' => 'eps', 'language' => 'bn']);
+        $rows('order-confirmed')->assertSeeInHtml('WEB-02 (১৬ জানুয়ারি ২০২৭)')->assertSeeInHtml('রোল নম্বর')->assertSeeInText(Roll::of($student->id));
+        $this->assertSame($batch->name, $this->batchOf($student, $web));
+        $this->assertSame('full', $courses()['Web']['batches'][0]['status']);
     }
 
     private function open(Course $course, string $mode, int $seats): Batch

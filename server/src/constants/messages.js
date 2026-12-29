@@ -58,6 +58,10 @@ export const messages = {
         bn: 'দাম বদলে গেছে। পেজটি রিফ্রেশ করে নতুন দাম দেখে নিন',
         en: 'The price has changed. Please reload the page to see the new one',
     },
+    batchClosed: {
+        bn: '{title}: এই ব্যাচে ভর্তি বন্ধ হয়ে গেছে। পেজটি রিফ্রেশ করে অন্য ব্যাচ দেখুন',
+        en: '{title}: the admission of this batch is closed. Please reload the page to see the other batches',
+    },
     alreadyBought: {
         bn: 'আপনি আগেই অর্ডার করেছেন: {titles}। কার্ট থেকে এটি সরিয়ে দিন, আর "আমার কোর্স" পেজে দেখুন',
         en: 'You have already ordered: {titles}. Remove it from the cart, and see "My courses"',

@@ -6,6 +6,7 @@ const itemSchema = new Schema(
         courseId: required(Number),
         title: required(String), // the name and the price on the day of the order
         mode: { type: String, enum: ['online', 'offline', 'recorded'], required: true },
+        batch: String, // WEB-05, for a course with numbered batches
         price: { type: Number, min: 0, required: true }, // without the coupon
         version: String, // of the modules and classes on that day, see getVersion in utils/prices.js
     },

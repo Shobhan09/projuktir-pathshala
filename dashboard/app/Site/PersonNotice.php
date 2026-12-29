@@ -10,28 +10,41 @@ class PersonNotice
     private const LINKS = ['pending' => '/orders', 'confirmed' => '/dashboard?page=my-courses', 'cancelled' => '/contact'];
 
     private const LABELS = [
-        'en' => ['Course', 'Order ID', 'Total', 'Payment', ['cash' => 'Cash at the campus', 'eps' => 'Online (EPS)', 'free' => 'Free course']],
-        'bn' => ['কোর্স', 'অর্ডার আইডি', 'মোট', 'পেমেন্ট', ['cash' => 'ক্যাম্পাসে নগদ', 'eps' => 'অনলাইন (EPS)', 'free' => 'ফ্রি কোর্স']],
+        'en' => ['Course', 'Order ID', 'Total', 'Payment', ['cash' => 'Cash at the campus', 'eps' => 'Online (EPS)', 'free' => 'Free course'], 'Batch', 'Roll number'],
+        'bn' => ['কোর্স', 'অর্ডার আইডি', 'মোট', 'পেমেন্ট', ['cash' => 'ক্যাম্পাসে নগদ', 'eps' => 'অনলাইন (EPS)', 'free' => 'ফ্রি কোর্স'], 'ব্যাচ', 'রোল নম্বর'],
     ];
 
-    /* $order: { number, name, email, total, method, courses: their names, language } */
-    public static function order(string $status, array $order): void
+    /* $order: { number, name, email, total, method, courses: their names, language, places: [{ courseId, batch }] }
+       $student  after the payment, for the roll number and the batches the student is in now */
+    public static function order(string $status, array $order, ?User $student = null): void
     {
         $language = ($order['language'] ?? null) === 'bn' ? 'bn' : 'en';
-        [$course, $number, $total, $payment, $methods] = self::LABELS[$language];
+        [$course, $number, $total, $payment, $methods, $batch, $roll] = self::LABELS[$language];
 
         OfficeNotice::mail($order['email'], "order-$status", [
             'name' => $order['name'],
             'email' => $order['email'],
             'language' => $language,
             'link' => config('website.url').self::LINKS[$status],
-            'rows' => [
+            'rows' => array_filter([
                 $course => implode(', ', $order['courses']),
                 $number => $order['number'],
                 $total => '৳'.number_format($order['total']),
                 $payment => $methods[$order['method']] ?? ucfirst($order['method']), // older orders: bkash, nagad, rocket
-            ],
+                $batch => $status === 'cancelled' ? '' : self::batches($order['places'] ?? [], $student, $language),
+                $roll => $student ? Roll::of($student->id) : '',
+            ]),
         ]);
+    }
+
+    /* "WEB-05 (16 January 2027)": the ones of the order, after the payment the ones the student is in */
+    private static function batches(array $places, ?User $student, string $language): string
+    {
+        $batches = $student
+            ? Batch::ofStudent($student->id)->whereIn('course_id', array_column($places, 'courseId'))
+            : Batch::whereIn('name', array_filter(array_column($places, 'batch')))->get();
+
+        return $batches->map(fn ($batch) => $batch->name.($batch->starts_on ? ' ('.Batch::dateText($batch->starts_on)[$language].')' : ''))->implode(', ');
     }
 
     /* After every change of a user */

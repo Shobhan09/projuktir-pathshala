@@ -1,6 +1,6 @@
 import { useLanguage } from '../../context/LanguageContext';
 import { courseCardText } from '../../content/sections';
-import { courseLink, findCategory, findType, getDiscount } from '../../utils/courses';
+import { courseLink, findCategory, findType, getDiscount, getLength } from '../../utils/courses';
 import { useWishlist } from '../../hooks/useWishlist';
 import SmartLink from '../SmartLink/SmartLink';
 import Stars from '../Stars/Stars';
@@ -10,6 +10,7 @@ import './CourseCard.css';
    onWishlistChange  gets true or false after the heart is clicked, or an error (optional) */
 export default function CourseCard({ course, order = 0, onWishlistChange }) {
     const { t, formatNumber } = useLanguage();
+    const length = getLength(course);
     const { isSaved, toggle } = useWishlist(course.id, onWishlistChange);
 
     const text = courseCardText;
@@ -66,7 +67,7 @@ export default function CourseCard({ course, order = 0, onWishlistChange }) {
                     </span>
                     <span>
                         <i className="fa-regular fa-calendar"></i>
-                        {formatNumber(course.months)} {t(text.months)}
+                        {formatNumber(length.count)} {t(text[length.unit])}
                     </span>
                     <span>
                         <i className="fa-solid fa-user-group"></i>

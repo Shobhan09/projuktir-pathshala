@@ -10,7 +10,7 @@ import { whenFilled } from '../content/siteData';
 import { useForm } from '../hooks/useForm';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { callApi } from '../services/api';
-import { getModes } from '../utils/courses';
+import { findMode } from '../utils/courses';
 import { isPhoneNumber } from '../utils/validation';
 import Button from '../components/Button/Button';
 import Container from '../components/Container/Container';
@@ -155,7 +155,7 @@ function Checkout({ items }) {
 function CheckoutItem({ item }) {
     const { t, formatNumber } = useLanguage();
     const { course, mode, price } = item;
-    const { name } = getModes(course).find(({ id }) => id === mode);
+    const { name } = findMode(mode);
 
     return (
         <li>

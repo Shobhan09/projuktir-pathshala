@@ -14,8 +14,9 @@ const SPACE_BELOW = 16;
 /* White card with the price. It stays on the screen while the page scrolls.
 
    prices  { price, oldPrice } in the chosen mode
-   mode    "online", "offline" or "recorded" */
-export default function EnrollCard({ course, prices, mode, onModeChange, onEnroll, showToast }) {
+   mode    "online", "offline" or "recorded"
+   closedText  the text of the button while no batch is open, otherwise null */
+export default function EnrollCard({ course, prices, mode, onModeChange, onEnroll, showToast, closedText }) {
     const { t, formatNumber } = useLanguage();
     const cardRef = useRef(null);
     const [top, setTop] = useState(SPACE_ON_TOP);
@@ -83,7 +84,7 @@ export default function EnrollCard({ course, prices, mode, onModeChange, onEnrol
 
                 {!isFree && <OfferTimer />}
 
-                {!isSelfPaced(course) && (
+                {!isSelfPaced(course) && !closedText && (
                     <>
                         <p className="enroll-label">{t(enrollCard.chooseMode)}</p>
                         <ModeChoice course={course} mode={mode} onChange={onModeChange} />
@@ -92,7 +93,7 @@ export default function EnrollCard({ course, prices, mode, onModeChange, onEnrol
 
                 <div className="enroll-buttons">
                     <Button color="red" iconFirst="fa-solid fa-bolt" onClick={onEnroll}>
-                        {t(isFree ? pageText.enrollFree : pageText.enroll)}
+                        {t(closedText ?? (isFree ? pageText.enrollFree : pageText.enroll))}
                     </Button>
                     <div className="enroll-buttons-row">
                         <Button
@@ -119,7 +120,8 @@ export default function EnrollCard({ course, prices, mode, onModeChange, onEnrol
                         </li>
                         <li>
                             <i className="fa-regular fa-calendar"></i>
-                            {formatNumber(course.months) + t(enrollCard.includedMonths)}
+                            {formatNumber(course.days ?? course.months) +
+                                t(course.days ? enrollCard.includedDays : enrollCard.includedMonths)}
                         </li>
                         {enrollCard.includes.map((item) => (
                             <li key={item.icon}>

@@ -1794,4 +1794,17 @@ a.site-batch-name:hover {
     .site-top {
         flex-wrap: wrap;
     }
+
+    .site-top > .site-batch-search {
+        flex: 1 0 100%;
+        flex-wrap: nowrap;
+    }
+
+    .site-batch-codes form {
+        flex-wrap: wrap;
+    }
+
+    .site-batch-codes label {
+        flex: 1 0 100%;
+    }
 }

@@ -1,6 +1,6 @@
 import { useLanguage } from '../../../context/LanguageContext';
 import { batches, pageText } from '../../../content/sections';
-import { findType, getPrices, isSelfPaced } from '../../../utils/courses';
+import { findType, getBatches, getPrices, isSelfPaced } from '../../../utils/courses';
 import Button from '../../../components/Button/Button';
 import ContentBlock from '../../../components/ContentBlock/ContentBlock';
 import './Batches.css';
@@ -9,21 +9,23 @@ import './Batches.css';
 export default function Batches({ course, onEnroll }) {
     const { t } = useLanguage();
     const selfPaced = isSelfPaced(course);
+    const list = selfPaced ? [] : getBatches(course);
 
     return (
         <ContentBlock
             id="batches"
             icon="fa-solid fa-calendar-check"
             title={t(batches.title)}
-            text={t(selfPaced ? batches.selfPaced.text : batches.text)}
+            text={t(selfPaced ? batches.selfPaced.text : list.length > 0 ? batches.text : batches.closed.text)}
         >
+            {!selfPaced && list.length === 0 && <Button link="/contact">{t(batches.closed.button)}</Button>}
             <div className="batches">
                 {selfPaced ? (
                     <SelfPacedBatch course={course} onEnroll={() => onEnroll('recorded')} />
                 ) : (
-                    batches.list.map((batch) => (
+                    list.map((batch) => (
                         <Batch
-                            key={batch.id}
+                            key={batch.number ?? batch.id}
                             batch={batch}
                             course={course}
                             onBook={() => onEnroll(batch.id)}
@@ -38,6 +40,7 @@ export default function Batches({ course, onEnroll }) {
 function Batch({ batch, course, onBook }) {
     const { t, formatNumber } = useLanguage();
     const takenSeats = 100 - (batch.seatsLeft / batch.seats) * 100; // percent
+    const isOpen = batch.status === 'open';
 
     return (
         <div className="batch">
@@ -45,38 +48,60 @@ function Batch({ batch, course, onBook }) {
                 {batch.type === 'offline' && <i className="fa-solid fa-school"></i>}
                 {t(batch.name)}
             </span>
+            {batch.number && (
+                <p className="batch-number">
+                    <b>
+                        {t(batches.batchText)} {batch.number}
+                    </b>
+                    <span className={isOpen ? 'open' : ''}>{t(batches[`${batch.status}Text`])}</span>
+                </p>
+            )}
             <h3>{t(batch.title)}</h3>
 
             <ul>
-                <li>
-                    <i className="fa-regular fa-calendar"></i>
-                    {t(batches.startText)}: <b>{t(batch.startDate)}</b>
-                </li>
-                <li>
-                    <i className="fa-regular fa-clock"></i>
-                    {t(batch.time)}
-                </li>
+                {batch.startDate && (
+                    <li>
+                        <i className="fa-regular fa-calendar"></i>
+                        {t(batches.startText)}: <b>{t(batch.startDate)}</b>
+                    </li>
+                )}
+                {batch.time && (
+                    <li>
+                        <i className="fa-regular fa-clock"></i>
+                        {t(batch.time)}
+                    </li>
+                )}
                 <li>
                     <i className="fa-solid fa-tag"></i>
                     <b>৳{formatNumber(getPrices(course, batch.id).price)}</b>
                 </li>
             </ul>
 
-            <div className="batch-seats">
-                <span>
-                    <b>{formatNumber(batch.seatsLeft)}</b> {t(batches.seatsLeftText)}
-                </span>
-                <span>
-                    {formatNumber(batch.seats)} {t(batches.seatsTotalText)}
-                </span>
-            </div>
-            <div className="batch-seats-bar">
-                <span style={{ width: `${takenSeats}%` }}></span>
-            </div>
+            {batch.seats && (
+                <>
+                    <div className="batch-seats">
+                        <span>
+                            <b>{formatNumber(batch.seatsLeft)}</b> {t(batches.seatsLeftText)}
+                        </span>
+                        <span>
+                            {formatNumber(batch.seats)} {t(batches.seatsTotalText)}
+                        </span>
+                    </div>
+                    <div className="batch-seats-bar">
+                        <span style={{ width: `${takenSeats}%` }}></span>
+                    </div>
+                </>
+            )}
 
-            <Button color={batch.id === 'online' ? 'red' : 'primary'} onClick={onBook}>
-                {t(batches.bookText)}
-            </Button>
+            {isOpen ? (
+                <Button color={batch.id === 'online' ? 'red' : 'primary'} onClick={onBook}>
+                    {t(batches.bookText)}
+                </Button>
+            ) : (
+                <Button color="outline" link="/contact">
+                    {t(batches.closed.button)}
+                </Button>
+            )}
         </div>
     );
 }
