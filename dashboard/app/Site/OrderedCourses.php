@@ -19,9 +19,11 @@ class OrderedCourses
         return $id ? User::where('role', 'student')->find($id) : null;
     }
 
-    /* Right after the payment. A course that was closed is open again */
-    public static function open(User $student, array $courses): void
+    /* Right after the payment. A course that was closed is open again
+       $places  [{ courseId, mode, batch }]: what the student chose, for the batch */
+    public static function open(User $student, array $courses, array $places = []): void
     {
+        self::place($student, $courses, $places);
         foreach (self::add($student, $courses) as $enrollment) {
             if ($enrollment->status !== Enrollment::STATUS_COMPLETED) {
                 $enrollment->update(['status' => Enrollment::STATUS_APPROVED]);
@@ -42,6 +44,19 @@ class OrderedCourses
     public static function close(User $student, array $courses): void
     {
         Enrollment::where('user_id', $student->id)->whereIn('course_id', $courses)->whereNull('payment_id')
-            ->get()->each->update(['status' => Enrollment::STATUS_CANCELLED]);
+            ->get()->each(function (Enrollment $enrollment) {
+                $enrollment->update(['status' => Enrollment::STATUS_CANCELLED]);
+                DB::table('site_batch_students')->where($enrollment->only(['user_id', 'course_id']))->delete(); // the seat is free
+            });
+    }
+
+    /* Before the course opens: Batch::enrolled would not know which batch the student chose */
+    private static function place(User $student, array $courses, array $places): void
+    {
+        foreach ($places as $place) {
+            if (in_array($place['courseId'], $courses) && isset(Batch::MODES[$place['mode'] ?? ''])) {
+                Batch::place($student->id, $place['courseId'], $place['mode'], $place['batch'] ?? null);
+            }
+        }
     }
 }

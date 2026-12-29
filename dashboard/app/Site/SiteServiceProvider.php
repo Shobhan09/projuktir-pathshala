@@ -2,6 +2,7 @@
 
 namespace App\Site;
 
+use App\Models\Enrollment;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\PaymentGateways\EpsGatewayService;
@@ -37,6 +38,7 @@ class SiteServiceProvider extends ServiceProvider
         });
 
         User::updated(fn (User $user) => PersonNotice::approved($user));
+        Enrollment::saved(fn (Enrollment $enrollment) => Batch::enrolled($enrollment));
 
         if (config('website.reply_to') !== '') {
             config(['mail.reply_to' => ['address' => config('website.reply_to'), 'name' => config('mail.from.name')]]);
@@ -76,6 +78,7 @@ class SiteServiceProvider extends ServiceProvider
         Route::pushMiddlewareToGroup('web', AddMenuItem::class);
         Route::pushMiddlewareToGroup('web', AddBackButton::class);
         Route::pushMiddlewareToGroup('web', AddWishlist::class);
+        Route::pushMiddlewareToGroup('web', AddBatches::class);
         $this->addPages();
         $this->addAdminAddress();
 
@@ -129,6 +132,9 @@ class SiteServiceProvider extends ServiceProvider
             Route::delete('/student/wishlist/{course}', [WishlistController::class, 'remove'])->whereNumber('course')->name('student.wishlist.remove');
         });
 
+        Route::middleware(['web', 'auth', 'role:instructor', 'license'])
+            ->get('/instructor/batches', [BatchController::class, 'teacher'])->name('instructor.batches');
+
         Route::middleware(['web', 'auth', 'role:admin', 'license', 'permission:frontend.pages'])
             ->prefix('admin/website')
             ->name('admin.website.')
@@ -141,11 +147,29 @@ class SiteServiceProvider extends ServiceProvider
                     ->whereIn('status', ['all', ...array_keys(OrderController::STATUSES)])->name('orders');
                 Route::put('/orders/{id}', [OrderController::class, 'update'])->where('id', '[a-f0-9]{24}')->name('orders.update');
 
+                $this->addBatchPages();
                 $this->addMessagePages();
                 $this->addEditorPages();
                 $this->addDetailPages();
                 $this->addCoursePages();
             });
+    }
+
+    /* The batches of the courses, and the roll numbers of the students */
+    private function addBatchPages(): void
+    {
+        Route::controller(BatchController::class)->prefix('batches')->whereNumber(['batch', 'course', 'user'])->group(function () {
+            Route::get('/{state?}', 'index')->name('batches')->whereIn('state', ['all', ...array_keys(Batch::STATES)]);
+            Route::post('/', 'store')->name('batches.store');
+            Route::get('/create', 'create')->name('batches.create');
+            Route::get('/students', 'studentList')->name('batches.students');
+            Route::put('/students/{user}/{course}', 'move')->name('batches.move');
+            Route::put('/codes/{course}', 'code')->name('batches.code');
+            Route::get('/{batch}', 'show')->name('batches.show');
+            Route::get('/{batch}/edit', 'edit')->name('batches.edit');
+            Route::put('/{batch}', 'update')->name('batches.update');
+            Route::delete('/{batch}', 'destroy')->name('batches.destroy');
+        });
     }
 
     /* What visitors send with the forms of the website, and the answers */

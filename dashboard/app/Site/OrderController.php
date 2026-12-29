@@ -122,7 +122,7 @@ class OrderController
         $student = OrderedCourses::findStudent($order['user'] ?? '');
         $ordered = array_column($order['items'], 'courseId');
         if ($student && $status === 'confirmed') {
-            OrderedCourses::open($student, $ordered);
+            OrderedCourses::open($student, $ordered, $order['items']);
         } elseif ($student && $before === 'confirmed') {
             OrderedCourses::close($student, array_diff($ordered, $courses));
         }

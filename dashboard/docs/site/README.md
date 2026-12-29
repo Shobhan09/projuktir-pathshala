@@ -114,6 +114,27 @@ website needs its new version first); the number in the menu is how many are not
   the page says so. Who runs `artisan schedule:run` every minute has it already.
 - "Delete" of a blog comment takes it off the website too.
 
+## Batches and roll numbers
+
+**Batches** in the menu has the batches of the online and offline courses. Recorded and free courses have none.
+
+- A course gets a short code once, for example `WEB`. Its batches are then `WEB-01`, `WEB-02` …, online and offline
+  counted together. The students the course has already go into the first batch. A number never changes.
+- The admin gives the days, times and seats, and chooses draft, upcoming or open. The dates do the rest: classes
+  running from the first day, finished after the last one. The last day comes from the length of the course (the fields
+  "Length in months" or "Length in days") and can be changed.
+- When a batch is full or its classes start, the admission closes and a draft of the next batch is made with the same
+  times and seats.
+- A student goes into the batch of the order, or the next open one of the same kind. When there is none, the student is
+  under "Without batch" and the admin chooses. Cancelling the order gives the seat back.
+
+**Roll numbers** look like `PPI-12260026`: PPI, the month and year, and a serial number that never starts again. A
+student gets one with the first paid course, for all courses. A number is never used twice, also when the student is
+deleted. Paid means a course that is not free: `Roll.php`.
+
+The teachers have "Batches" for their own courses, the students see both on their first page and in "My Courses"
+(`AddBatches.php`). The rules are in `Batch.php`, the pages in `BatchController.php`, the tests in `BatchTest.php`.
+
 ## Repaired without a change in the files of EduEx 3.0.1
 
 | Problem                                              | Repaired in                                       |
