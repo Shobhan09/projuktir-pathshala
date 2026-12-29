@@ -47,12 +47,12 @@ test('every way to learn has its own price', async () => {
         '/orders',
         makeOrder({
             items: [
-                { courseId: 1, mode: 'recorded' }, // 40% less than 4990
+                { courseId: 1, mode: 'online' },
                 { courseId: 10, mode: 'offline' }, // 1000 more than 2990
                 { courseId: 3, mode: 'online' },
                 { courseId: 14, mode: 'recorded' }, // always recorded: its own price
             ],
-            total: 2990 + 3990 + 5990 + 1990,
+            total: 4990 + 3990 + 5990 + 1990,
         })
     );
 
@@ -73,6 +73,8 @@ test('wrong orders are not saved', async () => {
         [{ courseId: 999, mode: 'online' }],
         [{ courseId: { $gt: 0 }, mode: 'online' }],
         [{ courseId: 14, mode: 'online' }], // only recorded
+        [{ courseId: 1, mode: 'recorded' }], // only online and offline
+        [{ courseId: 10, mode: 'recorded' }],
         [{ courseId: 1, mode: 'free' }],
         [
             { courseId: 1, mode: 'online' },
@@ -144,7 +146,7 @@ test('a coupon counts from the regular price, only while its offer runs', async 
     const items = [
         { courseId: 1, mode: 'online' }, // 30% off 5500
         { courseId: 2, mode: 'offline' }, // 10% off 6500
-        { courseId: 3, mode: 'recorded' }, // nothing
+        { courseId: 14, mode: 'recorded' }, // nothing
     ];
     const check = (code) => student('POST', '/orders/coupon', { code, items });
 

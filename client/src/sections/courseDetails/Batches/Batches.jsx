@@ -17,8 +17,10 @@ export default function Batches({ course, onEnroll }) {
             title={t(batches.title)}
             text={t(selfPaced ? batches.selfPaced.text : batches.text)}
         >
-            <div className={selfPaced ? 'batches' : 'batches three'}>
-                {!selfPaced &&
+            <div className="batches">
+                {selfPaced ? (
+                    <SelfPacedBatch course={course} onEnroll={() => onEnroll('recorded')} />
+                ) : (
                     batches.list.map((batch) => (
                         <Batch
                             key={batch.id}
@@ -26,8 +28,8 @@ export default function Batches({ course, onEnroll }) {
                             course={course}
                             onBook={() => onEnroll(batch.id)}
                         />
-                    ))}
-                <SelfPacedBatch course={course} onEnroll={() => onEnroll('recorded')} />
+                    ))
+                )}
             </div>
         </ContentBlock>
     );
@@ -84,7 +86,7 @@ function SelfPacedBatch({ course, onEnroll }) {
     const { t, formatNumber } = useLanguage();
     const { selfPaced } = batches;
     const type = findType(course.type === 'free' ? 'free' : 'video');
-    const { price } = getPrices(course, 'recorded');
+    const { price } = course;
 
     return (
         <div className="batch">
@@ -109,7 +111,7 @@ function SelfPacedBatch({ course, onEnroll }) {
                 </li>
             </ul>
 
-            <Button color={isSelfPaced(course) ? 'red' : 'primary'} onClick={onEnroll}>
+            <Button color="red" onClick={onEnroll}>
                 {t(selfPaced.button)}
             </Button>
         </div>

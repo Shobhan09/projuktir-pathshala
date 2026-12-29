@@ -22,6 +22,10 @@ Everything else is in new files. After an update of EduEx only this line has to 
 | `tests/Site/`                                     | tests: `php vendor/bin/phpunit -c tests/Site/phpunit.xml` |
 | `php-local/`, `serve-dashboard.cmd`               | only for this computer, not for the hosting               |
 
+Courses are in two parts, on the website and here: **Online & Offline** (bought for a batch) and **Recorded**
+(videos and free courses). The field **Course type** of a course decides, see `CourseGroups.php`. It also puts
+the tabs above the list in **Courses**.
+
 The course form in "ওয়েবসাইট এডিট" is the form of the instructors. If an update changes that form, the page
 says so and nothing is saved in a wrong place: see `AdminCourseController.php`.
 

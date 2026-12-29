@@ -259,7 +259,7 @@ test('the office hears about a new order', async () => {
     const student = openBrowser();
     const buyer = account('student', 'orders.student@company.com');
     assert.equal((await student('POST', '/account/sign-up', buyer)).status, 201);
-    const course = { courseId: 26, mode: 'recorded' };
+    const course = { courseId: 26, mode: 'online' };
     const { data } = await student('POST', '/orders/coupon', { code: 'NOTHING', items: [course] });
     assert.ok(data.message); // a coupon is no order
     assert.equal(eduex.orders.length, 0);
@@ -268,9 +268,7 @@ test('the office hears about a new order', async () => {
     assert.equal((await student('POST', '/orders', { ...order, total: 1 })).status, 409);
     assert.equal(eduex.orders.length, 0); // not saved, no email
 
-    const { batches } = (await student('GET', '/content')).data.sections;
-    const total = Math.round((700 * (100 - batches.recorded.discount)) / 1000) * 10;
-    const answer = await student('POST', '/orders', { ...order, total });
+    const answer = await student('POST', '/orders', { ...order, total: 700 });
     assert.equal(answer.status, 201, JSON.stringify(answer.data));
     for (let i = 0; i < 40 && eduex.orders.length === 0; i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
     assert.deepEqual(eduex.orders, [
@@ -279,8 +277,8 @@ test('the office hears about a new order', async () => {
             name: buyer.name,
             phone: buyer.phone,
             email: buyer.email,
-            courses: ['Logo Design (recorded)'],
-            total,
+            courses: ['Logo Design (online)'],
+            total: 700,
             method: 'cash',
             status: 'pending',
             account: (await mongoose.models.User.findOne({ email: buyer.email })).id,

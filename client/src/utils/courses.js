@@ -29,9 +29,14 @@ export function categoryLink(category) {
     return `/courses?cat=${category.id}`;
 }
 
-/* countCourses('category', 'web') or countCourses('type', 'live') */
-export function countCourses(field, id) {
-    return courses.filter((course) => course[field] === id).length;
+/* The two parts of the all courses page: "batch" (online and offline) and "recorded" (videos and free) */
+export function getGroup(course) {
+    return isSelfPaced(course) ? 'recorded' : 'batch';
+}
+
+/* countCourses('batch', 'category', 'web') or countCourses('batch', 'type', 'live') */
+export function countCourses(group, field, id) {
+    return courses.filter((course) => getGroup(course) === group && course[field] === id).length;
 }
 
 /* Discount in percent, 0 when there is none */
@@ -62,9 +67,9 @@ export function findMode(id) {
     return modes.find((mode) => mode.id === id);
 }
 
-/* Online, offline and recorded, or only recorded for a course without batches */
+/* Online and offline, or only recorded for a course without batches */
 export function getModes(course) {
-    return isSelfPaced(course) ? [findMode('recorded')] : modes;
+    return isSelfPaced(course) ? [findMode('recorded')] : modes.filter(({ id }) => id !== 'recorded');
 }
 
 /* The price in this mode. The server counts the same (server/src/utils/prices.js) */
@@ -72,10 +77,6 @@ export function getPrices(course, mode) {
     const { price, oldPrice } = course;
 
     if (isSelfPaced(course)) return { price, oldPrice };
-    if (mode === 'recorded') {
-        const reduce = (amount) => Math.round((amount * (100 - batches.recorded.discount)) / 1000) * 10;
-        return { price: reduce(price), oldPrice: reduce(oldPrice) };
-    }
 
     const { extraPrice } = batches.list.find(({ id }) => id === mode);
     return { price: price + extraPrice, oldPrice: oldPrice + extraPrice };

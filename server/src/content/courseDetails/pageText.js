@@ -138,7 +138,7 @@ export const curriculum = {
 };
 
 /* extraPrice is added to the price of the course (campus facilities).
-   recorded.discount: how many percent the videos alone cost less than the online classes */
+   recorded: the name of the way to learn of the recorded and free courses */
 export const batches = {
     title: { bn: 'আপকামিং ব্যাচ', en: 'Upcoming Batches' },
     text: {
@@ -175,7 +175,6 @@ export const batches = {
     ],
     recorded: {
         name: { bn: 'রেকর্ডেড', en: 'Recorded' },
-        discount: 40,
     },
     selfPaced: {
         title: { bn: 'নিজের সময়ে শিখুন', en: 'Learn at your own pace' },

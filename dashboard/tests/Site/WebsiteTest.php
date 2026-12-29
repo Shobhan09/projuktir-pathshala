@@ -198,6 +198,27 @@ class WebsiteTest extends TestCase
         $this->assertSame(['New name', 'published'], [$course->refresh()->title, $course->status]);
     }
 
+    public function test_the_courses_are_in_two_parts(): void
+    {
+        [$offline, $video, $free] = [$this->makeCourse(), $this->makeCourse(), $this->makeCourse()];
+        foreach (['Campus course' => $offline, 'Video course' => $video, 'Gift course' => $free] as $title => $course) {
+            $course->forceFill(['title' => $title, 'is_live_course' => $course === $free, 'pricing_model' => $course === $free ? 'free' : 'paid'])->save();
+        }
+        SiteDetail::store('course', $offline->id, ['type' => 'offline']);
+        $this->actingAs($this->admin);
+
+        $this->get('/admin/courses')->assertOk()->assertSee(['Campus course', 'Video course', 'Gift course'])
+            ->assertSee(['All (3)', 'Online &amp; Offline (1)', 'Recorded (2)'], false);
+        $this->get('/admin/courses?group=batch')->assertOk()->assertSee('Campus course')->assertDontSee(['Video course', 'Gift course'])
+            ->assertSee('<input type="hidden" name="group" value="batch">', false);
+        $this->get('/admin/courses?group=recorded&search=Video')->assertOk()->assertSee('Video course')->assertDontSee(['Campus course', 'Gift course']);
+        $this->get('/admin/courses?group[]=x')->assertOk()->assertSee('Campus course');
+
+        $this->get('/admin/website/details/course')->assertOk()->assertSee('Campus course')->assertDontSee(['Video course', 'Gift course']);
+        $this->get('/admin/website/details/course?group=recorded')->assertOk()->assertSee(['Video course', 'Gift course'])->assertDontSee('Campus course');
+        $this->get('/admin/website/details/mentor')->assertOk()->assertDontSee('site-tabs');
+    }
+
     public function test_the_language_is_only_for_our_pages(): void
     {
         $this->actingAs($this->admin)->get('/admin/website/details/course')

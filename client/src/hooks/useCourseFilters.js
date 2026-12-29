@@ -8,7 +8,10 @@ const COURSES_PER_CLICK = 6;
 
 const VIEW_KEY = 'pp-view'; // the visitor's choice stays in the browser
 
+const GROUPS = ['batch', 'recorded']; // see getGroup in utils/courses.js
+
 const NO_FILTERS = {
+    group: 'batch', // the part of the page
     query: '', // typed text
     categories: [], // ids, for example ['web', 'design']
     types: [], // ids, for example ['live']
@@ -21,13 +24,30 @@ function readAddress(params) {
     const category = params.get('cat');
     const type = params.get('type');
 
-    return {
+    const filters = {
         ...NO_FILTERS,
         query: params.get('q') || '',
         categories: category ? [category] : [],
-        types: type && type !== 'free' ? [type] : [],
-        price: type === 'free' ? 'free' : 'all',
     };
+
+    if (type === 'video' || type === 'free') {
+        return { ...filters, group: 'recorded', price: type === 'free' ? 'free' : 'all' };
+    }
+    if (type) return { ...filters, types: [type] };
+
+    // The part that has what the visitor looks for
+    const group = GROUPS.find((id) => countFound(filters, id) > 0) ?? NO_FILTERS.group;
+    return { ...filters, group };
+}
+
+/* The same filters in the other part. It has other types, and only recorded courses are free */
+function moveTo(filters, group) {
+    if (filters.group === group) return filters;
+    return { ...filters, group, types: [], price: 'all' };
+}
+
+function countFound(filters, group) {
+    return filterCourses(moveTo(filters, group)).length;
 }
 
 /* Everything the all courses page needs: the chosen filters and the courses that fit */
@@ -67,7 +87,9 @@ export function useCourseFilters() {
         filters,
         changeFilters,
         toggleInFilter,
-        resetFilters: () => changeFilters(NO_FILTERS),
+        resetFilters: () => changeFilters({ ...NO_FILTERS, group: filters.group }),
+        chooseGroup: (group) => changeFilters(moveTo(filters, group)),
+        countInGroup: (group) => countFound(filters, group),
         sort,
         changeSort,
         view,

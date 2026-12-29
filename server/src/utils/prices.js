@@ -10,21 +10,17 @@ import { getCourses } from './lists.js';
 
 const MAX_ITEMS = 20;
 
-/* Recorded and free courses have no batches */
+/* A course is either in batches, online and offline, or recorded. Free courses are recorded */
 function getModes(course) {
     const isSelfPaced = course.type === 'video' || course.type === 'free';
-    return isSelfPaced ? ['recorded'] : ['online', 'offline', 'recorded'];
+    return isSelfPaced ? ['recorded'] : ['online', 'offline'];
 }
 
 /* price: what the student pays, oldPrice: the regular price */
 function getPrices(course, mode, batches) {
-    const { price, oldPrice, type } = course;
+    const { price, oldPrice } = course;
 
-    if (price === 0 || type === 'video') return { price, oldPrice };
-    if (mode === 'recorded') {
-        const reduce = (amount) => Math.round((amount * (100 - batches.recorded.discount)) / 1000) * 10;
-        return { price: reduce(price), oldPrice: reduce(oldPrice) };
-    }
+    if (price === 0 || mode === 'recorded') return { price, oldPrice };
 
     const { extraPrice } = batches.list.find(({ id }) => id === mode);
     return { price: price + extraPrice, oldPrice: oldPrice + extraPrice };

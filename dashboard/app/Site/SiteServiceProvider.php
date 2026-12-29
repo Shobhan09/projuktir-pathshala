@@ -69,6 +69,8 @@ class SiteServiceProvider extends ServiceProvider
         Route::pushMiddlewareToGroup('api', ClassOrder::class);
         Route::pushMiddlewareToGroup('web', ClassOrder::class);
         ClassOrder::listen();
+        Route::pushMiddlewareToGroup('web', CourseGroups::class);
+        CourseGroups::listen();
         Route::pushMiddlewareToGroup('web', ToWebsite::class);
         Route::pushMiddlewareToGroup('web', SignInLanguage::class);
         Route::pushMiddlewareToGroup('web', AddMenuItem::class);

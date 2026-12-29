@@ -1,0 +1,96 @@
+/* =========================================================
+   All courses page: online and offline, or recorded
+   ========================================================= */
+
+.course-groups {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    max-width: 860px;
+    margin: 0 auto 30px;
+}
+
+.course-groups button {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px;
+    border: 2px solid var(--line);
+    border-radius: 18px;
+    background: #fff;
+    color: var(--ink);
+    text-align: left;
+    transition: 0.2s;
+}
+
+.course-groups button:hover {
+    border-color: var(--blue);
+}
+
+.course-groups button.active {
+    border-color: var(--blue);
+    background: var(--blue);
+    color: #fff;
+}
+
+.course-groups i {
+    font-size: 24px;
+    color: var(--blue);
+}
+
+.course-groups .active i {
+    color: inherit;
+}
+
+.course-group-name {
+    flex: 1;
+    min-width: 0;
+}
+
+.course-group-name b {
+    display: block;
+    font-size: 18px;
+    line-height: 1.4;
+}
+
+.course-group-name small {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.course-groups .active small {
+    color: inherit;
+    opacity: 0.85;
+}
+
+.course-group-count {
+    min-width: 34px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    background: var(--light);
+    color: var(--blue);
+    font-weight: 700;
+    text-align: center;
+}
+
+/* Phones (720px and below) */
+@media (max-width: 720px) {
+    .course-groups {
+        gap: 10px;
+    }
+
+    .course-groups button {
+        flex-direction: column;
+        gap: 6px;
+        padding: 14px 10px;
+        text-align: center;
+    }
+
+    .course-group-name b {
+        font-size: 16px;
+    }
+
+    .course-group-name small {
+        display: none;
+    }
+}

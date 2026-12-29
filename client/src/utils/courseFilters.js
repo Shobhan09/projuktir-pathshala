@@ -1,11 +1,13 @@
 import { courses } from '../content/siteData';
+import { getGroup } from './courses';
 import { matchesSearch } from './courseSearch';
 
 /* The courses that fit all chosen filters (see hooks/useCourseFilters.js) */
-export function filterCourses({ query, categories, types, price, rating }) {
+export function filterCourses({ group, query, categories, types, price, rating }) {
     return courses.filter((course) => {
         const isFree = course.price === 0;
 
+        if (getGroup(course) !== group) return false;
         if (categories.length > 0 && !categories.includes(course.category)) return false;
         if (types.length > 0 && !types.includes(course.type)) return false;
         if (price === 'free' && !isFree) return false;

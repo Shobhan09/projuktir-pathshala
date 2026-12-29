@@ -199,7 +199,8 @@ content.image = item.url; // "/uploads/1a2b3c.webp": save the url as it is
 
 ## 4. Orders
 
-A student chooses online, offline or recorded, and pays in cash at the campus or online with EPS. Our team
+A course of the type `live` or `offline` is bought online or offline, one of the type `video` or `free` only
+as recorded. The student pays in cash at the campus or online with EPS. Our team
 confirms the cash orders. An EPS order is confirmed by itself.
 
 | Request                            | What it does                                          |
@@ -213,8 +214,7 @@ confirms the cash orders. An EPS order is confirmed by itself.
 - Orders can not be deleted. After `cancelled` the student can order the course again.
 - A student orders a course once. Again only after its modules or classes have changed (a new, removed or renamed
   one) and the first order is `confirmed`.
-- The prices come from the course: online and offline add `extraPrice` of the section `batches`,
-  recorded is `batches.recorded.discount` percent cheaper.
+- The prices come from the course: online and offline add `extraPrice` of the section `batches`.
 
 ## 5. What visitors send
 

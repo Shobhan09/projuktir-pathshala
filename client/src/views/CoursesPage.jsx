@@ -5,7 +5,7 @@ import { useLocation } from '../router/router';
 import { useLanguage } from '../context/LanguageContext';
 import { coursesPage } from '../content/sections';
 import { courses } from '../content/siteData';
-import { countCourses } from '../utils/courses';
+import { countCourses, getGroup } from '../utils/courses';
 import { useCourseFilters } from '../hooks/useCourseFilters';
 import { getDescription, isShown } from '../utils/places';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -14,6 +14,7 @@ import Container from '../components/Container/Container';
 import CategoryStrip from '../components/CategoryStrip/CategoryStrip';
 import PageTitle from '../components/PageTitle/PageTitle';
 import SearchBox from '../components/SearchBox/SearchBox';
+import CourseGroups from '../sections/courses/CourseGroups/CourseGroups';
 import CourseFilters from '../sections/courses/CourseFilters/CourseFilters';
 import CourseToolbar from '../sections/courses/CourseToolbar/CourseToolbar';
 import ActiveFilters from '../sections/courses/ActiveFilters/ActiveFilters';
@@ -45,7 +46,7 @@ export default function CoursesPage() {
 function CourseBrowser() {
     const { t } = useLanguage();
     const browser = useCourseFilters();
-    const { categories } = browser.filters;
+    const { categories, group } = browser.filters;
     const [isPanelOpen, setIsPanelOpen] = useState(false); // filters on tablets and phones
 
     function scrollToCourses() {
@@ -67,12 +68,14 @@ function CourseBrowser() {
                         onSearch={scrollToCourses}
                     />
                 </div>
+
+                <CourseGroups browser={browser} />
             </Container>
 
             <CategoryStrip
                 allText={t(coursesPage.allCourses)}
-                total={courses.length}
-                count={(id) => countCourses('category', id)}
+                total={courses.filter((course) => getGroup(course) === group).length}
+                count={(id) => countCourses(group, 'category', id)}
                 chosen={categories.length > 1 ? null : (categories[0] ?? '')}
                 onChoose={(id) => browser.changeFilters({ categories: id ? [id] : [] })}
             />
