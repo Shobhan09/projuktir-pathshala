@@ -3,6 +3,7 @@
 namespace App\Site;
 
 use App\Models\Payment;
+use App\Models\User;
 use App\Services\PaymentGateways\EpsGatewayService;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
@@ -34,6 +35,8 @@ class SiteServiceProvider extends ServiceProvider
             }
         });
 
+        User::updated(fn (User $user) => PersonNotice::approved($user));
+
         if (config('website.reply_to') !== '') {
             config(['mail.reply_to' => ['address' => config('website.reply_to'), 'name' => config('mail.from.name')]]);
         }
@@ -47,7 +50,7 @@ class SiteServiceProvider extends ServiceProvider
             ->where('account', '[a-f0-9]{24}');
         Route::middleware(WebsiteOnly::class)
             ->post('/api/site/mail/{kind}', [MailController::class, 'send'])
-            ->whereIn('kind', array_filter(array_keys(SiteMail::TEXTS), fn ($kind) => ! str_starts_with($kind, 'office-')));
+            ->whereIn('kind', array_filter(array_keys(SiteMail::TEXTS), fn ($kind) => ! preg_match('/^(office|order|teacher)-/', $kind)));
         Route::middleware(WebsiteOnly::class)->post('/api/site/sign-in', [AccountController::class, 'signIn']);
         Route::middleware(WebsiteOnly::class)->post('/api/site/orders', [OfficeNotice::class, 'order']);
         Route::middleware(WebsiteOnly::class)->post('/api/site/messages', [OfficeNotice::class, 'message']);
@@ -62,6 +65,9 @@ class SiteServiceProvider extends ServiceProvider
         Route::pushMiddlewareToGroup('api', SignInEmail::class);
         Route::pushMiddlewareToGroup('web', SignInEmail::class);
         Route::pushMiddlewareToGroup('web', RepairPages::class);
+        Route::pushMiddlewareToGroup('api', ClassOrder::class);
+        Route::pushMiddlewareToGroup('web', ClassOrder::class);
+        ClassOrder::listen();
         Route::pushMiddlewareToGroup('web', ToWebsite::class);
         Route::pushMiddlewareToGroup('web', SignInLanguage::class);
         Route::pushMiddlewareToGroup('web', AddMenuItem::class);

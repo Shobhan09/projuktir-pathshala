@@ -128,17 +128,25 @@ export async function changeMessage(request, response) {
     response.json({ item: toPlain(message) });
 }
 
-/* PUT /api/admin/orders/:id  { status }: "confirmed" when the payment is there */
+/* PUT /api/admin/orders/:id  { status }: "confirmed" when the payment is there
+   Gives { item, before, courses } to EduEx, which opens or closes the classes and writes to the student
+   before   the status until now
+   courses  the ids of all courses this student has with a confirmed order */
 export async function changeOrder(request, response) {
     const form = checkForm(request.body, { status: oneOf(['pending', 'confirmed', 'cancelled']) });
-    const order = await Order.findByIdAndUpdate(request.params.id, form, { returnDocument: 'after' })
+    const old = await Order.findByIdAndUpdate(request.params.id, form, { returnDocument: 'before' })
         .lean()
         .catch((error) => {
             // It was cancelled, and the student used the payment for a new order
             throw error.code === 11000 ? new ApiError(409, messages.paymentUsed) : error;
         });
-    if (!order) throw new ApiError(404, messages.notFound);
-    response.json({ item: toPlain(order) });
+    if (!old) throw new ApiError(404, messages.notFound);
+    const [order, confirmed] = await Promise.all([
+        Order.findById(old._id).lean(),
+        Order.find({ user: old.user, status: 'confirmed' }).select('items').lean(),
+    ]);
+    const courses = confirmed.flatMap(({ items }) => items.map(({ courseId }) => courseId));
+    response.json({ item: toPlain(order), before: old.status, courses: [...new Set(courses)] });
 }
 
 /* PUT /api/admin/users/:id  { status }: "active" accepts a teacher */

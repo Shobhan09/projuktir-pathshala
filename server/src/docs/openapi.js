@@ -221,7 +221,11 @@ const orders = {
         put: request('Orders', '"confirmed" when the payment is there, "cancelled" when it is not', {
             path: { id: objectId },
             body: json(object({ status: orderStatus }), { status: 'confirmed' }),
-            answer: object({ item: getSchema(Order) }),
+            answer: object({
+                item: getSchema(Order),
+                before: orderStatus,
+                courses: { type: 'array', items: { type: 'integer' } },
+            }),
             errors: [400, 404, 409],
         }),
     },

@@ -283,6 +283,9 @@ test('the office hears about a new order', async () => {
             total,
             method: 'cash',
             status: 'pending',
+            account: (await mongoose.models.User.findOne({ email: buyer.email })).id,
+            courseIds: [26],
+            language: 'en',
         },
     ]);
 });

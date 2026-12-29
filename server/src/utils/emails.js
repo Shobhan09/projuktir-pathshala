@@ -30,14 +30,18 @@ export async function sendSignedIn(request, user) {
     });
 }
 
-/* To the office: a new cash order or free order, or an EPS order as soon as it is paid. EduEx knows the address */
-export function sendOrderNotice({ number, name, phone, email, items, total, payment, status }) {
+/* To the office and the student: a new cash order or free order, or an EPS order as soon as it is paid. EduEx
+   knows the address of the office, and opens a confirmed course */
+export function sendOrderNotice({ number, user, name, phone, email, language, items, total, payment, status }) {
     if (!hasDashboard) return;
     const courses = items.map(({ title, mode }) => `${title} (${mode})`);
     const method = payment?.method ?? 'free';
-    askDashboard('/api/site/orders', { number, name, phone, email, courses, total, method, status }).catch((error) =>
-        console.error(`The office did not get an email about the order ${number}:`, error.message)
-    );
+    askDashboard('/api/site/orders', {
+        ...{ number, name, phone, email, courses, total, method, status },
+        account: String(user),
+        courseIds: items.map(({ courseId }) => courseId),
+        language: language ?? 'en',
+    }).catch((error) => console.error(`There was no email about the order ${number}:`, error.message));
 }
 
 /* Somebody wrote in the form of the contact page: the office gets it, and who wrote it a thank you */

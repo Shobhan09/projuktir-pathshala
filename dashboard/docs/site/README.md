@@ -86,8 +86,9 @@ here signs out on the website too.
    reason on the website.
 2. Teachers add their courses in their dashboard here. A new course is in **Courses > Pending Courses** until the
    admin approves it.
-3. **Edit website > Orders** has the orders of the website. After "Confirm" the course is in the dashboard of the
-   student at the next sign in. A later "Cancel" does not take it away: do that in **Enrollments**.
+3. **Edit website > Orders** has the orders of the website. "Confirm" opens the course in the dashboard of the
+   student at once, and a later "Cancel" closes it again. What the student did there is kept (`app/Site/OrderedCourses.php`).
+   A course the admin closed in **Enrollments** stays closed until an order for it is confirmed again.
 
 Both sides need `WEBSITE_KEY` = `DASHBOARD_KEY`, the API of the website needs `EDUEX_URL`, and `APP_URL` here has to
 be the address the browser uses. These accounts have no password here, so the apps do not work with them until they
@@ -136,6 +137,8 @@ teacher or admin signs up or in (`app/Site/OfficeNotice.php`): name, role, email
 every new order of the website: a cash order at once, an EPS order when it is paid.
 The messages of the contact page go to `WEBSITE_CONTACT_EMAIL`. Without it they go to `info@projuktirpathshala.com` (`config/website.php`).
 Who wrote the message and gave an email address gets a thank you, in the language of the website (`message-received`).
+A student gets an email after ordering, and when the order is confirmed or cancelled, in the language of the website on the day
+of the order. A teacher gets one after the approval, in English (`app/Site/PersonNotice.php`).
 After a change in the `.env`: `php artisan config:cache`.
 
 The pictures of the emails are on the website (`client/public/images/email`), so the website needs its new version first.

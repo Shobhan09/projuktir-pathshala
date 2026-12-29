@@ -2,6 +2,7 @@
 
 namespace App\Site;
 
+use App\Models\AssignmentSubmission;
 use App\Models\Enrollment;
 use App\Models\Lesson;
 use App\Models\LessonProgress;
@@ -11,6 +12,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /* EduEx 3.0.1 has a few addresses without a page (error 500). They go to the page that has the same list.
    The page of a class has two mistakes: see startLesson and VIDEO_STYLE.
+   The feedback of an instructor was lost: see keepFeedback.
    Its files stay as they are. When an update brings the page, take the line out. */
 class RepairPages
 {
@@ -31,6 +33,9 @@ class RepairPages
 
         if ($name === 'student.courses.lesson.complete') {
             $this->startLesson($request);
+        }
+        if (str_starts_with((string) $name, 'instructor.assignments.submissions.')) {
+            $this->keepFeedback($request);
         }
         if ($name === 'student.courses.access') {
             return $this->addVideoStyle($next($request));
@@ -57,6 +62,18 @@ class RepairPages
             LessonProgress::firstOrCreate([
                 'user_id' => $enrollment->user_id, 'lesson_id' => $lesson, 'enrollment_id' => $enrollment->id,
             ]);
+        }
+    }
+
+    /* The form calls it "feedback", everything else "instructor_notes" */
+    private function keepFeedback(Request $request): void
+    {
+        if ($request->has('feedback') && ! $request->has('instructor_notes')) {
+            $request->merge(['instructor_notes' => $request->input('feedback')]);
+        }
+        $submission = $request->route('submission');
+        if ($request->isMethod('GET') && $submission instanceof AssignmentSubmission) {
+            $submission->setAttribute('feedback', $submission->instructor_notes); // for the form
         }
     }
 

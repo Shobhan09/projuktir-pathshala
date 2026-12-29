@@ -4,7 +4,7 @@ import { config } from '../config/env.js';
 import { Order } from '../models/Order.js';
 import { ApiError } from '../utils/ApiError.js';
 import { checkForm, oneOf, phone, text } from '../utils/checkForm.js';
-import { sendOrderNotice } from '../utils/emails.js';
+import { readLanguage, sendOrderNotice } from '../utils/emails.js';
 import { hasEps, makeTransactionId, startPayment } from '../utils/eps.js';
 import { askAboutPayment } from '../utils/epsOrders.js';
 import { oneAtATime } from '../utils/oneAtATime.js';
@@ -59,6 +59,7 @@ async function makeOrder(request, response) {
         name,
         phone: mobile,
         email: user.email,
+        language: readLanguage(request),
         items,
         coupon: coupon?.code,
         discount: coupon?.discount,

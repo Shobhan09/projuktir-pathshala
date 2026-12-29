@@ -35,6 +35,7 @@ const orderSchema = new Schema(
         name: required(String),
         phone: required(String),
         email: required(String),
+        language: { type: String, enum: ['bn', 'en'] }, // of the website that day, for the emails about the order
         items: [itemSchema],
         coupon: String,
         discount: { type: Number, default: 0 }, // what the coupon takes off

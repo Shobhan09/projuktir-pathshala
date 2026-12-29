@@ -99,6 +99,7 @@ class OrderController
         }
 
         if ($answer?->successful()) {
+            $this->finish($answer->json('item') ?? [], $answer->json('before'), $answer->json('courses') ?? []);
             ToastMagic::success(AdminLanguage::pick('সেভ হয়েছে', 'Saved'));
         } else {
             $message = $answer?->json('message');
@@ -108,6 +109,29 @@ class OrderController
         }
 
         return back();
+    }
+
+    /* The classes open or close at once, and the student gets an email. Nothing when the order was like this already
+       $courses  all courses the student has now with a confirmed order: one may be in two orders */
+    private function finish(array $order, ?string $before, array $courses): void
+    {
+        $status = $order['status'] ?? null;
+        if (! $before || $before === $status) {
+            return;
+        }
+        $student = OrderedCourses::findStudent($order['user'] ?? '');
+        $ordered = array_column($order['items'], 'courseId');
+        if ($student && $status === 'confirmed') {
+            OrderedCourses::open($student, $ordered);
+        } elseif ($student && $before === 'confirmed') {
+            OrderedCourses::close($student, array_diff($ordered, $courses));
+        }
+        if ($status !== 'pending') {
+            PersonNotice::order($status, [
+                'courses' => array_column($order['items'], 'title'),
+                'method' => $order['payment']['method'] ?? 'free',
+            ] + $order);
+        }
     }
 
     private function website(): PendingRequest

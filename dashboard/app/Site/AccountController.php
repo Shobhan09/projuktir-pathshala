@@ -2,8 +2,6 @@
 
 namespace App\Site;
 
-use App\Models\Course;
-use App\Models\Enrollment;
 use App\Models\User;
 use App\Models\UserNotificationSetting;
 use App\Services\NotificationPreferenceService;
@@ -64,7 +62,7 @@ class AccountController
 
         $isTeacher = $user->role === 'instructor';
         if (! $isTeacher) {
-            $this->enroll($user, $form['courses'] ?? []);
+            OrderedCourses::add($user, $form['courses'] ?? []); // the orders with a confirmed payment
         }
         $status = match (true) {
             ! $isTeacher, (bool) $user->is_approved => 'active',
@@ -158,17 +156,6 @@ class AccountController
 
             return $user;
         });
-    }
-
-    /* What the student bought on the website, with a confirmed payment */
-    private function enroll(User $user, array $courses): void
-    {
-        foreach (Course::whereIn('id', $courses)->pluck('id') as $id) {
-            Enrollment::firstOrCreate(
-                ['user_id' => $user->id, 'course_id' => $id],
-                ['status' => Enrollment::STATUS_APPROVED, 'enrolled_at' => now()]
-            );
-        }
     }
 
     private function makeAddress(User $user): string

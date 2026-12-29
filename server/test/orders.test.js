@@ -183,10 +183,13 @@ test('an admin confirms or cancels an order', async () => {
 
     assert.equal((await student('PUT', path, { status: 'confirmed' })).status, 403);
     assert.equal((await admin('PUT', path, { status: 'paid' })).status, 400);
-    assert.equal((await admin('PUT', path, { status: 'confirmed' })).data.item.status, 'confirmed');
+    const { data } = await admin('PUT', path, { status: 'confirmed' });
+    const ids = [...new Set(order.items.map(({ courseId }) => courseId))];
+    assert.deepEqual([data.item.status, data.item.language, data.before, data.courses], ['confirmed', 'en', 'pending', ids]);
     assert.equal((await student('GET', '/orders')).data.orders[0].status, 'confirmed');
 
     // After "cancelled" the student can order the course again
-    await admin('PUT', path, { status: 'cancelled' });
+    const cancelled = (await admin('PUT', path, { status: 'cancelled' })).data;
+    assert.deepEqual([cancelled.before, cancelled.courses], ['confirmed', []]);
     assert.equal((await student('POST', '/orders', order)).status, 201);
 });

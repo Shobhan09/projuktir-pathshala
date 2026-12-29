@@ -11,6 +11,8 @@ use Illuminate\Mail\Mailable;
                              and device. A teacher also sees the course
    reset-password            the link of "Forgot password"
    message-received          to who wrote on the contact page: a thank you, with the own message
+   order-…                   to the student: ordered, confirmed or cancelled. PersonNotice.php
+   teacher-approved          to the teacher, when the admin says yes. PersonNotice.php
    office-…                  to the office: somebody signed up or in, ordered a course, or wrote a message. OfficeNotice.php */
 class SiteMail extends Mailable
 {
@@ -69,6 +71,49 @@ class SiteMail extends Mailable
                 'note' => 'আপনি লেখেননি? তাহলে কেউ ভুলে আপনার ঠিকানা দিয়েছেন, ইমেইলটি মুছে ফেলতে পারেন।',
             ],
         ],
+        'order-pending' => [
+            'en' => [
+                'subject' => 'We have your order',
+                'text' => 'Thank you! Please pay at our campus. Your course opens as soon as we have confirmed the payment.',
+                'button' => 'See my orders',
+            ],
+            'bn' => [
+                'subject' => 'আপনার অর্ডার পেয়েছি',
+                'text' => 'ধন্যবাদ! আমাদের ক্যাম্পাসে এসে টাকা জমা দিন। পেমেন্ট নিশ্চিত হলেই আপনার কোর্স চালু হবে।',
+                'button' => 'আমার অর্ডার দেখুন',
+            ],
+        ],
+        'order-confirmed' => [
+            'en' => [
+                'subject' => 'Your course is open',
+                'text' => 'Your order is confirmed. You can start learning now.',
+                'button' => 'Start learning',
+            ],
+            'bn' => [
+                'subject' => 'আপনার কোর্স চালু হয়েছে',
+                'text' => 'আপনার অর্ডার নিশ্চিত হয়েছে। এখনই শেখা শুরু করতে পারেন।',
+                'button' => 'শেখা শুরু করুন',
+            ],
+        ],
+        'order-cancelled' => [
+            'en' => [
+                'subject' => 'Your order is cancelled',
+                'text' => 'This order does not count any more. If you think this is a mistake, please talk to us.',
+                'button' => 'Contact us',
+            ],
+            'bn' => [
+                'subject' => 'আপনার অর্ডার বাতিল হয়েছে',
+                'text' => 'এই অর্ডারটি আর কার্যকর নেই। ভুল মনে হলে আমাদের সাথে যোগাযোগ করুন।',
+                'button' => 'যোগাযোগ করুন',
+            ],
+        ],
+        'teacher-approved' => [
+            'en' => [
+                'subject' => 'You are approved',
+                'text' => 'Welcome to our team! Your instructor dashboard is open, and you can add your first course.',
+                'button' => 'Go to my dashboard',
+            ],
+        ],
         'office-signed-up' => [
             'en' => ['subject' => 'New sign-up: :name', 'text' => 'Somebody opened a new account.', 'button' => 'Open the dashboard'],
         ],
@@ -112,6 +157,7 @@ class SiteMail extends Mailable
     /* The picture at the top: client/public/images/email of the website */
     private const PICTURES = [
         'welcome' => 'welcome', 'welcome-teacher' => 'application', 'reset-password' => 'password', 'message-received' => 'new-message',
+        'order-pending' => 'new-order', 'order-confirmed' => 'new-order', 'order-cancelled' => 'new-order', 'teacher-approved' => 'welcome',
         'office-signed-up' => 'new-account', 'office-signed-in' => 'new-login', 'office-order' => 'new-order', 'office-message' => 'new-message',
     ];
 
@@ -237,6 +283,9 @@ class SiteMail extends Mailable
     {
         if ($this->kind === 'message-received') {
             return array_filter([['en' => 'Your message', 'bn' => 'আপনার মেসেজ'][$language] => $this->details['message'] ?? '']);
+        }
+        if (str_starts_with($this->kind, 'order-')) {
+            return array_filter($this->details['rows'] ?? []);
         }
         $isOffice = str_starts_with($this->kind, 'office-');
         if (! $isOffice && ! str_starts_with($this->kind, 'signed-in-')) {

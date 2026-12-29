@@ -45,7 +45,15 @@ class OfficeNotice
             'total' => 'required|numeric|min:0',
             'method' => 'required|in:cash,eps,free',
             'status' => 'required|in:pending,confirmed',
+            'account' => 'nullable|string|regex:/^[a-f0-9]{24}$/D',
+            'courseIds' => 'array|max:100',
+            'courseIds.*' => 'integer',
+            'language' => 'nullable|in:en,bn',
         ]);
+        $student = $form['status'] === 'confirmed' ? OrderedCourses::findStudent($form['account'] ?? '') : null;
+        if ($student) {
+            OrderedCourses::open($student, $form['courseIds'] ?? []);
+        }
         self::toOffice('office-order', [
             'name' => $form['name'],
             'email' => $form['email'],
@@ -60,6 +68,7 @@ class OfficeNotice
                 'Mobile' => $form['phone'],
             ],
         ]);
+        PersonNotice::order($form['status'], $form);
 
         return response()->json([]);
     }
@@ -104,7 +113,8 @@ class OfficeNotice
         }
     }
 
-    private static function mail(string $to, string $kind, array $details): void
+    /* The work goes on when an email can not be sent */
+    public static function mail(string $to, string $kind, array $details): void
     {
         try {
             Mail::to($to)->send(new SiteMail($kind, $details));
