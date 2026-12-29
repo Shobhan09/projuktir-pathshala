@@ -74,9 +74,9 @@ class MessageInbox
         }, $items);
     }
 
-    public static function time(string|Carbon $time): string
+    public static function time(string|Carbon $time, string $format = 'M j, Y g:i A'): string
     {
-        return Carbon::parse($time)->timezone(config('website.timezone'))->format('M j, Y g:i A');
+        return Carbon::parse($time)->timezone(config('website.timezone'))->format($format);
     }
 
     private static function describeSeminar(array $item): string

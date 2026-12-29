@@ -65,7 +65,7 @@ class MessageTest extends TestCase
     {
         $this->actingAs($this->admin)->get('/admin/courses')->assertOk()->assertSee('Messages')->assertSee('>4</b>', false);
         $page = $this->get('/admin/website/messages?kind=contact&unread=1&search=+rahim+&limit=50')->assertOk();
-        $page->assertSee('Rahim <Uddin>')->assertSee('Course price')->assertSee('gone-post')->assertSee('reader@gmail.com')->assertSee('Dec 29, 2026 11:00 AM');
+        $page->assertSee('Rahim <Uddin>')->assertSee('Course price')->assertSee('gone-post')->assertSee('reader@gmail.com')->assertSee('Dec 29, 11:00 AM');
         Http::assertSent(fn ($request) => str_contains($request->url(), '/inbox?kind=contact&unread=true&search=rahim&limit=50&page=1')
             && $request->hasHeader('X-Dashboard-Key', config('website.key')));
         foreach (['drafts', 'scheduled', 'sent'] as $folder) {
@@ -82,6 +82,23 @@ class MessageTest extends TestCase
         $this->put(self::PAGE.'/unread')->assertRedirect('/admin/website/messages');
         Http::assertSent(fn ($request) => $request->method() === 'PUT' && $request['isRead'] === false);
         $this->get('/admin/website/messages/seminar/'.self::ID)->assertRedirect('/admin/website/messages');
+    }
+
+    public function test_the_list_stays_beside_the_message(): void
+    {
+        $list = http_build_query(['folder' => 'inbox', 'kind' => 'contact', 'search' => 'rahim', 'page' => 1]);
+        $address = self::PAGE.'?'.http_build_query(['list' => $list]);
+        $page = $this->actingAs($this->admin)->get($address)->assertOk()->assertSee('reader@gmail.com')->assertSee('is-open')->assertSee('How much?');
+        $page->assertSee('data-unread-all="3"', false); // this one is read now
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/inbox?kind=contact&search=rahim'));
+
+        // Everything that happens to it comes back to the same list
+        $this->post(self::PAGE.'/reply?'.http_build_query(['list' => $list]), $this->form())->assertRedirect($address);
+        $this->delete($address)->assertRedirect(route('admin.website.messages', ['kind' => 'contact', 'search' => 'rahim', 'page' => 1]));
+        $this->get(self::PAGE.'?list=folder%5B%5D%3Dx%26search%5B%5D%3Dy%26page%3Dz')->assertOk();
+        $this->get(self::PAGE.'?list[]=x')->assertOk();
+        $this->get('/admin/website/messages')->assertOk()->assertSee('Choose a message on the left');
+        $this->get(self::PAGE.'?list=folder%3Dsent')->assertOk()->assertSee('How much?')->assertDontSee('reader@gmail.com');
     }
 
     public function test_an_answer_goes_out_in_the_chosen_name_with_its_files(): void
@@ -152,7 +169,7 @@ class MessageTest extends TestCase
         $this->actingAs($this->admin)->post(self::PAGE.'/reply', $this->form(['action' => 'schedule', 'send_at' => '2026-12-29T15:30']))->assertSessionHasNoErrors();
         $reply = Reply::sole();
         $this->assertSame(['scheduled', '2026-12-29 09:30:00'], [$reply->status, $reply->send_at->toDateTimeString()]);
-        $this->get('/admin/website/messages/scheduled')->assertSee('Dec 29, 2026 3:30 PM');
+        $this->get('/admin/website/messages/scheduled')->assertSee('Dec 29, 3:30 PM');
 
         $this->travelTo('2026-12-29 09:29:59 UTC');
         $this->artisan('site:send-replies')->assertSuccessful();

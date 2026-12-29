@@ -13,7 +13,7 @@
     <a href="{{ route('admin.website.messages') }}" class="nav-link">
         <i class="fas fa-envelope"></i><span>{{ \App\Site\AdminLanguage::pick('মেসেজ', 'Messages') }}
             @if ($unread = \App\Site\MessageInbox::countUnread())
-                <b style="margin-left:6px;padding:1px 8px;border-radius:10px;background:#c9252d;color:#fff;font-size:11px;font-weight:600;line-height:1.6;">{{ $unread > 99 ? '99+' : $unread }}</b>
+                <b data-unread="{{ $unread }}" style="margin-left:6px;padding:1px 8px;border-radius:10px;background:#c9252d;color:#fff;font-size:11px;font-weight:600;line-height:1.6;">{{ $unread > 99 ? '99+' : $unread }}</b>
             @endif
         </span>
     </a>

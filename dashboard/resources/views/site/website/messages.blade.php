@@ -3,7 +3,11 @@
 @extends('site.website.layout', ['heading' => AdminLanguage::pick('মেসেজ', 'Messages')])
 
 @section('main-content')
+    <div data-messages @if ($folder === 'inbox') data-unread-all="{{ $unread['all'] ?? 0 }}" @endif>
     @include('site.website.message-tabs')
+    @include('site.website.message-warnings')
+
+    @if ($folder === 'inbox')
 
     <form method="GET" action="{{ route('admin.website.messages') }}" class="site-top site-order-search" role="search">
         <label class="site-find">
@@ -49,51 +53,24 @@
         </form>
     </div>
 
-    @forelse ($items as $item)
-        @php($state = $states["{$item['kind']} {$item['id']}"] ?? null)
-        <a href="{{ route('admin.website.messages.show', [$item['kind'], $item['id']]) }}" class="site-mail {{ $item['isRead'] ? '' : 'is-new' }}">
-            <span class="site-mail-who">
-                <b>{{ $item['name'] }}</b>
-                <small>{{ $item['email'] && $item['email'] !== $item['name'] ? $item['email'] : $item['phone'] }}</small>
-            </span>
-            <span class="site-mail-text">
-                <b>{{ $item['subject'] }}</b>
-                <small>{{ Str::limit(Str::squish($item['message']), 160) }}</small>
-            </span>
-            <span class="site-mail-end">
-                <small>{{ MessageInbox::time($item['time']) }}</small>
-                <span>
-                    <i class="site-order-status plain">{{ AdminLanguage::pick(...MessageInbox::KINDS[$item['kind']]) }}</i>
-                    @if (! $item['isRead'])
-                        <i class="site-order-status new">{{ AdminLanguage::pick('নতুন', 'New') }}</i>
-                    @endif
-                    @if ($state)
-                        <i class="site-order-status {{ $state }}">{{ $state === 'sent' ? AdminLanguage::pick('উত্তর দেওয়া', 'Replied') : AdminLanguage::pick(...App\Site\MessageController::STATUS_NAMES[$state]) }}</i>
-                    @endif
-                </span>
-            </span>
-        </a>
-    @empty
-        <p class="site-nothing">{{ $choice === [] ? AdminLanguage::pick('এখনো কোনো মেসেজ আসেনি।', 'No messages yet.') : AdminLanguage::pick('কোনো মেসেজ পাওয়া যায়নি।', 'No message was found.') }}</p>
-    @endforelse
+    @endif
 
-    @if ($items !== [])
-        <div class="site-order-bar">
-            <p class="site-order-count">
-                @php($last = $first + count($items) - 1)
-                {{ AdminLanguage::pick("মোট {$total}টির মধ্যে {$first}–{$last}", "Showing {$first}–{$last} of {$total}") }}
-            </p>
-            @if ($pages > 1)
-                <nav class="site-tabs" aria-label="{{ AdminLanguage::pick('পেজ', 'Pages') }}">
-                    @foreach ($numbers as $number)
-                        @if ($number === null)
-                            <span>…</span>
-                        @else
-                            <a href="{{ route('admin.website.messages', [...$choice, 'page' => $number]) }}" @if ($number === $page) class="active" aria-current="page" @endif>{{ $number }}</a>
-                        @endif
-                    @endforeach
-                </nav>
+    <div class="site-mails {{ $item ? 'has-message' : '' }}">
+        <div class="site-mails-list" data-list>
+            @include('site.website.message-list')
+        </div>
+        <div class="site-mails-open" data-open>
+            @if ($item)
+                <a href="{{ $folder === 'inbox' ? route('admin.website.messages', [...$choice, 'page' => $page]) : route('admin.website.messages.folder', [$folder, 'page' => $page]) }}" class="site-button small site-mails-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> {{ AdminLanguage::pick('তালিকা', 'All messages') }}</a>
+                @include('site.website.message')
+            @else
+                <p class="site-nothing"><i class="fa-regular fa-envelope-open" aria-hidden="true"></i>{{ AdminLanguage::pick('পড়তে বাঁ দিক থেকে একটি মেসেজ বেছে নিন', 'Choose a message on the left to read it') }}</p>
             @endif
         </div>
-    @endif
+    </div>
+    </div>
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('assets/site/messages.js') }}?v={{ filemtime(public_path('assets/site/messages.js')) }}"></script>
+@endpush

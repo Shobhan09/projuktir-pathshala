@@ -8,6 +8,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -47,7 +48,82 @@ class MessageController
     /* Together, in MB. Gmail takes 25, and an email makes the files a third bigger */
     public const MOST_MEGABYTES = 15;
 
-    public function index(Request $request): View|RedirectResponse
+    /* The list is on the left, and the message that is chosen in it on the right */
+    public function index(Request $request): View
+    {
+        return $this->page('inbox', $request);
+    }
+
+    /* Drafts, planned and sent answers */
+    public function folder(Request $request, string $folder): View
+    {
+        return $this->page($folder, $request);
+    }
+
+    /* One message with its answers, beside the list it was chosen in
+       ?reply=5  opens a draft or a planned answer in the form
+       ?list=…   the folder, filters and page of the list: makeList() */
+    public function show(Request $request, string $kind, string $id): View|RedirectResponse
+    {
+        $answer = MessageInbox::ask('get', "/inbox/$kind/$id");
+        if ($answer?->status() === 404) {
+            ToastMagic::error(AdminLanguage::pick('মেসেজটি আর নেই', 'This message is not there any more'));
+
+            return redirect($this->listAddress($request));
+        }
+        if (! $answer?->successful() || ! is_array($answer->json('item'))) {
+            return $this->offline();
+        }
+        $item = MessageInbox::describe([$answer->json('item')])[0];
+        $replies = Reply::to($kind, $id)->oldest('id')->get();
+        $open = $replies->first(fn (Reply $reply) => $reply->id === $request->integer('reply') && $reply->isOpen());
+
+        ['folder' => $folder, 'query' => $query] = $this->readList($request);
+
+        return $this->page($folder, $query, [
+            'item' => $item,
+            'replies' => $replies,
+            'open' => $open,
+            'chosenReply' => $request->integer('reply'),
+            'people' => $this->findPeople(),
+            'token' => (string) Str::uuid(),
+        ]);
+    }
+
+    /* $message: what the right side needs, or nothing when no message is chosen */
+    private function page(string $folder, Request $query, array $message = []): View
+    {
+        $list = $folder === 'inbox' ? $this->findMessages($query) : $this->findReplies($folder, $query);
+        if (! $list) {
+            return $this->offline();
+        }
+        $item = $message['item'] ?? null;
+        if ($item && ! $item['isRead']) {
+            // After reading the list, so it stays there also with "Only unread"
+            MessageInbox::ask('put', "/inbox/{$item['kind']}/{$item['id']}", ['isRead' => true]);
+            MessageInbox::forgetUnread();
+            foreach ($list['items'] ?? [] as $place => $other) {
+                if ($other['id'] === $item['id'] && $other['kind'] === $item['kind']) {
+                    $list['items'][$place]['isRead'] = true;
+                }
+            }
+            foreach (isset($list['unread']) ? [$item['kind'], 'all'] : [] as $name) {
+                $list['unread'][$name] = max(0, ($list['unread'][$name] ?? 0) - 1);
+            }
+        }
+
+        return view('site.website.messages', $message + $list + [
+            'item' => null,
+            'chosenReply' => 0,
+            'folder' => $folder,
+            'counts' => $this->countReplies(),
+            'isLate' => Reply::isTimerLate(),
+            'list' => http_build_query(['folder' => $folder, ...$list['choice'], 'page' => $list['page']]),
+        ]);
+    }
+
+    /* null when the website does not answer */
+    private function findMessages(Request $request): ?array
     {
         $kind = $request->query('kind');
         $kind = is_string($kind) && isset(MessageInbox::KINDS[$kind]) ? $kind : '';
@@ -55,91 +131,87 @@ class MessageController
         $search = is_string($search) ? mb_substr(trim($search), 0, 100) : '';
         $limit = in_array($request->integer('limit'), self::PAGE_SIZES, true) ? $request->integer('limit') : self::PAGE_SIZES[0];
         $page = max(1, $request->integer('page', 1));
-        $choice = array_filter([
-            'kind' => $kind, 'unread' => $request->boolean('unread') ? 1 : 0, 'search' => $search, 'limit' => $limit === self::PAGE_SIZES[0] ? 0 : $limit,
-        ]);
+        $isUnread = $request->boolean('unread');
 
-        $answer = MessageInbox::ask('get', '/inbox', array_filter([
-            'kind' => $kind, 'unread' => $request->boolean('unread') ? 'true' : '', 'search' => $search, 'limit' => $limit, 'page' => $page,
+        $ask = fn (int $page) => MessageInbox::ask('get', '/inbox', array_filter([
+            'kind' => $kind, 'unread' => $isUnread ? 'true' : '', 'search' => $search, 'limit' => $limit, 'page' => $page,
         ]));
-        if (! $answer?->successful() || ! is_array($answer->json('items'))) {
-            return $this->offline();
-        }
-        $pages = (int) $answer->json('pages');
+        $answer = $ask($page);
+        $pages = (int) $answer?->json('pages');
         if ($page > 1 && $page > $pages) { // the last message of the last page was deleted
-            return redirect()->route('admin.website.messages', [...$choice, 'page' => max(1, $pages)]);
+            $page = max(1, $pages);
+            $answer = $ask($page);
         }
-
+        if (! $answer?->successful() || ! is_array($answer->json('items'))) {
+            return null;
+        }
         $items = MessageInbox::describe($answer->json('items'));
 
-        return view('site.website.messages', [
-            'folder' => 'inbox',
-            'counts' => $this->countReplies(),
+        return [
             'items' => $items,
             'states' => $this->findStates($items),
             'unread' => $answer->json('unread'),
             'total' => (int) $answer->json('total'),
             'first' => ($page - 1) * $limit + 1,
             'numbers' => OrderController::pageNumbers($page, $pages),
-            ...compact('kind', 'search', 'limit', 'page', 'pages', 'choice'),
-        ]);
+            'choice' => array_filter([
+                'kind' => $kind, 'unread' => $isUnread ? 1 : 0, 'search' => $search, 'limit' => $limit === self::PAGE_SIZES[0] ? 0 : $limit,
+            ]),
+            ...compact('kind', 'search', 'limit', 'page', 'pages'),
+        ];
     }
 
-    /* Drafts, planned and sent answers */
-    public function folder(string $folder): View
+    private function findReplies(string $folder, Request $request): array
     {
-        return view('site.website.message-replies', [
-            'folder' => $folder,
-            'counts' => $this->countReplies(),
-            'isLate' => Reply::isTimerLate(),
-            'replies' => Reply::whereIn('status', self::STATUSES[$folder])
-                ->orderBy(...['drafts' => ['updated_at', 'desc'], 'scheduled' => ['send_at', 'asc'], 'sent' => ['sent_at', 'desc']][$folder])
-                ->orderByDesc('id')
-                ->paginate(self::PAGE_SIZES[0]),
-        ]);
+        $order = ['drafts' => ['updated_at', 'desc'], 'scheduled' => ['send_at', 'asc'], 'sent' => ['sent_at', 'desc']][$folder];
+        $found = Reply::whereIn('status', self::STATUSES[$folder])->orderBy(...$order)->orderByDesc('id')
+            ->paginate(self::PAGE_SIZES[0], page: max(1, $request->integer('page', 1)));
+
+        return [
+            'found' => $found,
+            'choice' => [],
+            'page' => $found->currentPage(),
+            'pages' => $found->lastPage(),
+            'numbers' => OrderController::pageNumbers($found->currentPage(), $found->lastPage()),
+        ];
     }
 
-    /* One message with its answers. ?reply=5 opens a draft or a planned answer in the form */
-    public function show(Request $request, string $kind, string $id): View|RedirectResponse
+    /* The list in ?list=… of the address of a message */
+    private function readList(Request $request): array
     {
-        $answer = MessageInbox::ask('get', "/inbox/$kind/$id");
-        if ($answer?->status() === 404) {
-            ToastMagic::error(AdminLanguage::pick('মেসেজটি আর নেই', 'This message is not there any more'));
+        $list = $request->query('list');
+        parse_str(is_string($list) ? $list : '', $query);
+        $folder = $query['folder'] ?? '';
 
-            return redirect()->route('admin.website.messages');
-        }
-        if (! $answer?->successful() || ! is_array($answer->json('item'))) {
-            return $this->offline();
-        }
-        $item = MessageInbox::describe([$answer->json('item')])[0];
-        if (! $item['isRead']) {
-            MessageInbox::ask('put', "/inbox/$kind/$id", ['isRead' => true]);
-            MessageInbox::forgetUnread();
-        }
-        $replies = Reply::to($kind, $id)->oldest('id')->get();
-        $open = $replies->first(fn (Reply $reply) => $reply->id === $request->integer('reply') && $reply->isOpen());
+        return ['folder' => is_string($folder) && isset(self::FOLDERS[$folder]) ? $folder : 'inbox', 'query' => Request::create('/', 'GET', $query)];
+    }
 
-        return view('site.website.message', [
-            'item' => $item,
-            'replies' => $replies,
-            'open' => $open,
-            'people' => $this->findPeople(),
-            'isLate' => Reply::isTimerLate(),
-            'token' => (string) Str::uuid(),
-        ]);
+    private function listAddress(Request $request): string
+    {
+        ['folder' => $folder, 'query' => $query] = $this->readList($request);
+        $choice = Arr::except($query->query(), 'folder');
+
+        return $folder === 'inbox' ? route('admin.website.messages', $choice) : route('admin.website.messages.folder', [$folder, ...Arr::only($choice, 'page')]);
+    }
+
+    private function messageAddress(Request $request, string $kind, string $id, ?int $reply = null): string
+    {
+        $list = $request->query('list');
+
+        return route('admin.website.messages.show', [$kind, $id, ...array_filter(['list' => is_string($list) ? $list : '', 'reply' => $reply])]);
     }
 
     /* "Mark as unread": back in the list, because the page of the message marks it as read */
-    public function unread(string $kind, string $id): RedirectResponse
+    public function unread(Request $request, string $kind, string $id): RedirectResponse
     {
         $isDone = MessageInbox::ask('put', "/inbox/$kind/$id", ['isRead' => false])?->successful();
         MessageInbox::forgetUnread();
         $this->tell($isDone);
 
-        return redirect()->route('admin.website.messages');
+        return redirect($this->listAddress($request));
     }
 
-    public function destroy(string $kind, string $id): RedirectResponse
+    public function destroy(Request $request, string $kind, string $id): RedirectResponse
     {
         $answer = MessageInbox::ask('delete', "/inbox/$kind/$id");
         $isDone = $answer?->successful() || $answer?->status() === 404;
@@ -149,7 +221,7 @@ class MessageController
         }
         $this->tell($isDone, ['মুছে ফেলা হয়েছে', 'Deleted']);
 
-        return $isDone ? redirect()->route('admin.website.messages') : back();
+        return $isDone ? redirect($this->listAddress($request)) : back();
     }
 
     /* action  draft, send or schedule
@@ -206,14 +278,14 @@ class MessageController
             } catch (UniqueConstraintViolationException) { // the button was pressed twice
                 Storage::disk(Reply::DISK)->delete(array_column($files, 'path'));
 
-                return redirect()->route('admin.website.messages.show', [$kind, $id]);
+                return redirect($this->messageAddress($request, $kind, $id));
             }
         } else {
             $reply = $this->change((int) $form['reply'], $kind, $id, $values, $form['keep'] ?? [], $new);
             if (! $reply) {
                 ToastMagic::error(AdminLanguage::pick('এই উত্তরটি আর বদলানো যাবে না: এটি পাঠানো বা মুছে ফেলা হয়েছে', 'This reply can not change any more: it was sent or deleted'));
 
-                return redirect()->route('admin.website.messages.show', [$kind, $id]);
+                return redirect($this->messageAddress($request, $kind, $id));
             }
         }
 
@@ -224,13 +296,11 @@ class MessageController
             'schedule' => ['শিডিউল করা হয়েছে', 'Scheduled'],
         ][$form['action']], ['পাঠানো যায়নি। কারণ নিচে দেখুন', 'It was not sent. The reason is below']);
 
-        return redirect()->route('admin.website.messages.show', [
-            $kind, $id, ...($form['action'] === 'draft' || ! $isDone ? ['reply' => $reply->id] : []),
-        ]);
+        return redirect($this->messageAddress($request, $kind, $id, $form['action'] === 'draft' || ! $isDone ? $reply->id : null));
     }
 
     /* A planned answer that is deleted is not sent */
-    public function destroyReply(Reply $reply): RedirectResponse
+    public function destroyReply(Request $request, Reply $reply): RedirectResponse
     {
         // Not while it is being sent, and not the ones that were
         $isDone = DB::transaction(function () use ($reply) {
@@ -240,9 +310,7 @@ class MessageController
         });
         $this->tell($isDone, ['মুছে ফেলা হয়েছে', 'Deleted'], ['এটি আগেই পাঠানো হয়েছে', 'It was sent already']);
 
-        return str_contains(url()->previous(), 'reply=')
-            ? redirect()->route('admin.website.messages.show', [$reply->kind, $reply->message_id])
-            : back();
+        return redirect($this->messageAddress($request, $reply->kind, $reply->message_id));
     }
 
     public function file(Reply $reply, int $number): StreamedResponse

@@ -624,13 +624,48 @@ a.site-part-name:hover {
     font-weight: 600;
 }
 
-.site-mail {
+/* The list on the left, the chosen message on the right. Each scrolls by itself */
+.site-mails {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) 230px;
-    align-items: center;
-    gap: 20px;
+    grid-template-columns: minmax(280px, 350px) minmax(0, 1fr);
+    gap: 16px;
+    height: calc(100vh - 110px);
+    min-height: 560px;
+}
+
+.site-mails-list,
+.site-mails-open {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.site-mails-open > .site-nothing {
+    display: grid;
+    place-content: center;
+    gap: 14px;
+    height: 100%;
+    margin: 0;
+    border-radius: 18px;
+    background: #fff;
+}
+
+.site-mails-open > .site-nothing i {
+    font-size: 34px;
+    opacity: .5;
+}
+
+.site-mails-open.is-loading {
+    opacity: .5;
+}
+
+.site-mails-back {
+    display: none;
+}
+
+.site-mail {
+    display: block;
     margin-bottom: 8px;
-    padding: 14px 22px;
+    padding: 12px 16px;
     border-left: 4px solid transparent;
     border-radius: 14px;
     background: #fff;
@@ -638,17 +673,33 @@ a.site-part-name:hover {
 }
 
 .site-mail:hover {
+    background: #fafafc;
     color: var(--site-ink);
     text-decoration: none;
-    box-shadow: 0 2px 10px rgb(0 0 0 / 8%);
 }
 
 .site-mail.is-new {
     border-left-color: var(--site-blue);
 }
 
+.site-mail.is-open {
+    background: #dcebfb;
+}
+
+.site-mail-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.site-mail-top small {
+    flex: none;
+}
+
 .site-mail b,
-.site-mail small {
+.site-mail-subject,
+.site-mail > small {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -659,7 +710,8 @@ a.site-part-name:hover {
     font-weight: 500;
 }
 
-.site-mail.is-new b {
+.site-mail.is-new b,
+.site-mail.is-new .site-mail-subject {
     font-weight: 700;
 }
 
@@ -670,10 +722,19 @@ a.site-part-name:hover {
 }
 
 .site-mail-end {
-    text-align: right;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
 }
 
-.site-mail .site-order-status,
+.site-mail .site-order-status {
+    margin: 0;
+    font-size: 11px;
+    font-style: normal;
+}
+
 .site-letter .site-order-status {
     margin: 4px 0 0 4px;
     font-style: normal;
@@ -848,18 +909,22 @@ a.site-part-name:hover {
     pointer-events: none;
 }
 
+/* Too narrow for both: the list, or the message that is open */
 @media (max-width: 991px) {
-    .site-mail {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 6px;
+    .site-mails {
+        display: block;
+        height: auto;
+        min-height: 0;
     }
 
-    .site-mail-end {
-        text-align: left;
+    .site-mails.has-message .site-mails-list,
+    .site-mails:not(.has-message) .site-mails-open {
+        display: none;
     }
 
-    .site-mail .site-order-status {
-        margin: 4px 4px 0 0;
+    .site-mails-back {
+        display: inline-block;
+        margin-bottom: 12px;
     }
 
     .site-letter {
