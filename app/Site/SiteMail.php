@@ -10,6 +10,7 @@ use Illuminate\Mail\Mailable;
    signed-in-…               after every sign in, for a student, teacher or admin: congratulations, with the time, place
                              and device. A teacher also sees the course
    reset-password            the link of "Forgot password"
+   message-received          to who wrote on the contact page: a thank you, with the own message
    office-…                  to the office: somebody signed up or in, ordered a course, or wrote a message. OfficeNotice.php */
 class SiteMail extends Mailable
 {
@@ -54,6 +55,20 @@ class SiteMail extends Mailable
             'en' => ['subject' => 'Congratulations, you are in!', 'text' => 'You logged in as an admin. Have a good day at work!', 'button' => 'Go to my dashboard'],
             'bn' => ['subject' => 'অভিনন্দন, লগইন সফল হয়েছে', 'text' => 'আপনি অ্যাডমিন হিসেবে লগইন করেছেন। আপনার কাজের দিনটি ভালো কাটুক!', 'button' => 'আমার ড্যাশবোর্ড'],
         ],
+        'message-received' => [
+            'en' => [
+                'subject' => 'Thank you, we have your message',
+                'text' => 'Our team will contact you soon. Until then, have a look at our courses.',
+                'button' => 'See our courses',
+                'note' => 'It was not you? Then somebody typed your address by mistake: you can delete this email.',
+            ],
+            'bn' => [
+                'subject' => 'ধন্যবাদ, আপনার মেসেজ পেয়েছি',
+                'text' => 'আমাদের টিম শিগগিরই আপনার সাথে যোগাযোগ করবে। ততক্ষণে আমাদের কোর্সগুলো দেখতে পারেন।',
+                'button' => 'কোর্সগুলো দেখুন',
+                'note' => 'আপনি লেখেননি? তাহলে কেউ ভুলে আপনার ঠিকানা দিয়েছেন, ইমেইলটি মুছে ফেলতে পারেন।',
+            ],
+        ],
         'office-signed-up' => [
             'en' => ['subject' => 'New sign-up: :name', 'text' => 'Somebody opened a new account.', 'button' => 'Open the dashboard'],
         ],
@@ -96,7 +111,7 @@ class SiteMail extends Mailable
 
     /* The picture at the top: client/public/images/email of the website */
     private const PICTURES = [
-        'welcome' => 'welcome', 'welcome-teacher' => 'application', 'reset-password' => 'password',
+        'welcome' => 'welcome', 'welcome-teacher' => 'application', 'reset-password' => 'password', 'message-received' => 'new-message',
         'office-signed-up' => 'new-account', 'office-signed-in' => 'new-login', 'office-order' => 'new-order', 'office-message' => 'new-message',
     ];
 
@@ -138,7 +153,7 @@ class SiteMail extends Mailable
         'bn' => ['course' => 'কোর্স', 'account' => 'অ্যাকাউন্ট', 'time' => 'সময়', 'place' => 'জায়গা', 'device' => 'ডিভাইস'],
     ];
 
-    /** @param array{name: string, email: ?string, language: string, link: string, minutes?: int, visit?: array<string, ?string>, rows?: array<string, string>} $details */
+    /** @param array{name: string, email: ?string, language: string, link: string, minutes?: int, visit?: array<string, ?string>, message?: string, rows?: array<string, string>} $details */
     public function __construct(public string $kind, private array $details)
     {
     }
@@ -164,7 +179,7 @@ class SiteMail extends Mailable
             'ways' => $isOffice ? [] : $this->describeWays($language, $number),
             'pages' => array_diff_key(self::PAGES[$language], array_flip($site->get('hiddenLinks') ?? [])),
             'social' => $this->findSocial($site->get('socialLinks') ?? []),
-            'sentTo' => $isOffice ? config('website.office_email') : $this->details['email'],
+            'sentTo' => $isOffice ? ($this->details['office'] ?? config('website.office_email')) : $this->details['email'],
             'texts' => $texts, 'number' => $number, 'link' => $link, 'language' => $language,
             'steps' => self::STEPS[$this->kind][$language] ?? [],
             'rows' => $rows,
@@ -220,6 +235,9 @@ class SiteMail extends Mailable
     /* ['Time' => '26 Dec 2026, 8:30 PM', 'Place' => 'Dhaka, Bangladesh' …], without what is not known */
     private function describeVisit(string $language): array
     {
+        if ($this->kind === 'message-received') {
+            return array_filter([['en' => 'Your message', 'bn' => 'আপনার মেসেজ'][$language] => $this->details['message'] ?? '']);
+        }
         $isOffice = str_starts_with($this->kind, 'office-');
         if (! $isOffice && ! str_starts_with($this->kind, 'signed-in-')) {
             return [];

@@ -2,6 +2,8 @@
 
 namespace App\Site;
 
+use App\Models\Payment;
+use App\Services\PaymentGateways\EpsGatewayService;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Contracts\Http\Kernel;
@@ -19,11 +21,18 @@ class SiteServiceProvider extends ServiceProvider
         if (! $this->app->runningInConsole()) {
             OneDomain::useSharedAddress($this->app->make('request'));
         }
+        $this->app->bind(EpsGatewayService::class, EpsPayments::class);
     }
 
     public function boot(): void
     {
         $this->app->make(Kernel::class)->prependMiddleware(OneDomain::class);
+
+        Payment::creating(function (Payment $payment) {
+            if ($payment->eps_merchant_transaction_id) {
+                $payment->eps_merchant_transaction_id = EpsPayments::makeNumber($payment->eps_merchant_transaction_id);
+            }
+        });
 
         if (config('website.reply_to') !== '') {
             config(['mail.reply_to' => ['address' => config('website.reply_to'), 'name' => config('mail.from.name')]]);
@@ -45,6 +54,8 @@ class SiteServiceProvider extends ServiceProvider
             ->whereAlphaNumeric('token')->name('site.door');
 
         Route::pushMiddlewareToGroup('api', SafeVideoPath::class);
+        Route::pushMiddlewareToGroup('api', EpsReturn::class);
+        Route::pushMiddlewareToGroup('web', EpsReturn::class);
         Route::pushMiddlewareToGroup('api', RealAccounts::class);
         Route::pushMiddlewareToGroup('web', RealAccounts::class);
         Route::pushMiddlewareToGroup('api', SignInEmail::class);
