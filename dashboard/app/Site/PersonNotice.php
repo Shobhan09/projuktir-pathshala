@@ -4,7 +4,7 @@ namespace App\Site;
 
 use App\Models\User;
 
-/* The emails to a person about something that happened: to a student about an order, to a teacher about the approval */
+/* The emails to a person about something that happened: to a student about an order, to a teacher about the application */
 class PersonNotice
 {
     private const LINKS = ['pending' => '/orders', 'confirmed' => '/dashboard?page=my-courses', 'cancelled' => '/contact'];
@@ -48,13 +48,21 @@ class PersonNotice
     }
 
     /* After every change of a user */
-    public static function approved(User $user): void
+    public static function reviewed(User $user): void
     {
-        if ($user->role !== 'instructor' || ! $user->is_approved || ! $user->wasChanged('is_approved') || config('website.url') === '') {
+        if ($user->role !== 'instructor' || config('website.url') === '') {
             return;
         }
-        OfficeNotice::mail($user->email, 'teacher-approved', [
-            'name' => $user->name, 'email' => $user->email, 'language' => 'en', 'link' => config('website.url').'/dashboard',
-        ]);
+        $kind = match (true) {
+            $user->is_approved && $user->wasChanged('is_approved') => 'teacher-approved',
+            ! $user->is_approved && $user->rejection_reason !== null && $user->wasChanged('rejection_reason') => 'teacher-rejected',
+            default => null,
+        };
+        if ($kind) {
+            OfficeNotice::mail($user->email, $kind, [
+                'name' => $user->name, 'email' => $user->email, 'language' => 'en', 'link' => config('website.url').'/dashboard',
+                'rows' => $kind === 'teacher-rejected' ? ['Reason' => $user->rejection_reason] : [],
+            ]);
+        }
     }
 }

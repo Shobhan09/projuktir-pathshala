@@ -37,7 +37,8 @@ class SiteServiceProvider extends ServiceProvider
             }
         });
 
-        User::updated(fn (User $user) => PersonNotice::approved($user));
+        User::updated(fn (User $user) => PersonNotice::reviewed($user));
+        User::deleting(fn (User $user) => TeacherForm::where('user_id', $user->id)->first()?->delete());
         Enrollment::saved(fn (Enrollment $enrollment) => Batch::enrolled($enrollment));
 
         if (config('website.reply_to') !== '') {
@@ -79,6 +80,9 @@ class SiteServiceProvider extends ServiceProvider
         Route::pushMiddlewareToGroup('web', AddBackButton::class);
         Route::pushMiddlewareToGroup('web', AddWishlist::class);
         Route::pushMiddlewareToGroup('web', AddBatches::class);
+        Route::pushMiddlewareToGroup('web', AddTeacherForm::class);
+        Route::pushMiddlewareToGroup('web', LockedTeacher::class);
+        Route::pushMiddlewareToGroup('api', LockedTeacher::class);
         $this->addPages();
         $this->addAdminAddress();
 
@@ -133,7 +137,22 @@ class SiteServiceProvider extends ServiceProvider
         });
 
         Route::middleware(['web', 'auth', 'role:instructor', 'license'])
-            ->get('/instructor/batches', [BatchController::class, 'teacher'])->name('instructor.batches');
+            ->group(function () {
+                Route::get('/instructor/batches', [BatchController::class, 'teacher'])->name('instructor.batches');
+                // The only page of a teacher who is not approved yet
+                Route::get('/instructor/application', [TeacherFormController::class, 'show'])->name('instructor.application');
+                Route::post('/instructor/application', [TeacherFormController::class, 'send'])->name('instructor.application.send');
+            });
+
+        Route::middleware(['web', 'auth', 'role:admin', 'license', 'permission:instructors.approve'])
+            ->prefix('admin/instructor-form')
+            ->name('admin.instructor-form.')
+            ->controller(TeacherFormController::class)
+            ->group(function () {
+                Route::get('/', 'edit')->name('edit');
+                Route::put('/', 'update')->name('update');
+                Route::get('/{form}/files/{number}', 'file')->name('file')->whereNumber(['form', 'number']);
+            });
 
         Route::middleware(['web', 'auth', 'role:admin', 'license', 'permission:frontend.pages'])
             ->prefix('admin/website')

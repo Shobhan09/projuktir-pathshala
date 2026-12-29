@@ -43,6 +43,18 @@ export function AccountProvider({ startUser, children }) {
         return answer.user;
     }
 
+    /* A new teacher: secret is from the link in the email */
+    async function verifyEmail(secret) {
+        const answer = await callApi('POST', '/account/verify-email', { secret });
+        setUser(answer.user);
+    }
+
+    /* Sends that link again, also to another address */
+    async function sendVerifyEmail(email) {
+        const answer = await callApi('POST', '/account/verify-email/send', { email });
+        setUser(answer.user);
+    }
+
     async function signOut() {
         await callApi('POST', '/account/sign-out');
         fetch('/logout', { redirect: 'manual' }).catch(() => {}); // the dashboard too, when it is open
@@ -50,7 +62,7 @@ export function AccountProvider({ startUser, children }) {
     }
 
     return (
-        <AccountContext.Provider value={{ user, signIn, signUp, resetPassword, signOut, changeWishlist }}>
+        <AccountContext.Provider value={{ user, signIn, signUp, resetPassword, verifyEmail, sendVerifyEmail, signOut, changeWishlist }}>
             {children}
         </AccountContext.Provider>
     );

@@ -11,6 +11,7 @@ export default function SignedIn({ user, message, onLogOut }) {
     const { t, toDigits } = useLanguage();
     const isTeacher = user.role === 'teacher';
     const isPending = user.status === 'pending'; // our team has not checked this teacher yet
+    const isUnverified = user.status === 'unverified'; // has not opened the link in our email yet
     const teacherText = isPending ? signedIn.teacherText : signedIn.activeTeacherText;
 
     return (
@@ -26,10 +27,11 @@ export default function SignedIn({ user, message, onLogOut }) {
                 <i className={isTeacher ? 'fa-solid fa-chalkboard-user' : 'fa-solid fa-user-graduate'}></i>{' '}
                 {t(isTeacher ? signedIn.teacherAccount : signedIn.studentAccount)}
                 {isPending && <em>{t(signedIn.underReview)}</em>}
+                {isUnverified && <em>{t(signedIn.unverified)}</em>}
             </span>
 
             <h1>{t(signedIn.welcome).replace('{name}', user.name)}</h1>
-            <p className="my-account-text">{t(isTeacher ? teacherText : signedIn.studentText)}</p>
+            <p className="my-account-text">{t(isUnverified ? signedIn.unverifiedText : isTeacher ? teacherText : signedIn.studentText)}</p>
 
             <div className="my-account-info">
                 {user.email && (

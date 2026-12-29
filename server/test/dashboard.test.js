@@ -95,11 +95,67 @@ test('a student goes on to the dashboard, with the courses that are paid', async
     assert.equal(eduex.asked.at(-1).isNew, false);
 });
 
+/* The newest link in the emails to a new teacher. The answer to the browser does not wait for the email */
+async function findLink(email, count = 1) {
+    const find = () => eduex.emails.filter((item) => item.kind === 'verify-email' && item.email === email);
+    for (let i = 0; i < 40 && find().length < count; i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.equal(find().length, count);
+    return find().at(-1).link;
+}
+
+async function openEmail(browser, email) {
+    const secret = (await findLink(email)).split('#')[1];
+    const answer = await browser('POST', '/account/verify-email', { secret });
+    assert.equal(answer.status, 200, JSON.stringify(answer.data));
+    return answer.data.user;
+}
+
+test('a new teacher first opens the link in our email', async () => {
+    const teacher = openBrowser();
+    const form = account('teacher', 'wrong.address@gmail.com');
+    const { data } = await teacher('POST', '/account/sign-up', form);
+    const first = await findLink(form.email);
+    assert.match(first, /^https?:\/\/[^/]+\/sign-in\?mode=verify#[\w-]{43}$/);
+    const asked = eduex.asked.length;
+    assert.deepEqual((await teacher('POST', '/account/dashboard')).data, { status: 'unverified', reason: '', address: null });
+    assert.equal(eduex.asked.length, asked);
+    assert.equal((await openBrowser()('POST', '/account/sign-in', { login: form.email, password: form.password })).data.user.status, 'unverified');
+
+    // The address was wrong: the link goes to the right one, and the first link does not work any more
+    const send = (email) => teacher('POST', '/account/verify-email/send', { email });
+    assert.equal((await openBrowser()('POST', '/account/verify-email/send', { email: form.email })).status, 401);
+    assert.equal((await send('no email')).status, 400);
+    assert.equal((await send('teacher.taken@gmail.com')).status, 200);
+    for (const used of ['student.one@gmail.com', 'used.email@gmail.com']) {
+        const answer = await send(used);
+        assert.equal(answer.status, 409);
+        assert.ok(answer.data.fields.email);
+    }
+    assert.equal((await teacher('GET', '/account')).data.user.email, 'teacher.taken@gmail.com');
+    assert.deepEqual([eduex.accounts[data.user.id].status, eduex.emails.some(({ kind, email }) => kind === 'welcome-teacher' && email === form.email)], ['pending', false]);
+    const verify = (secret) => openBrowser()('POST', '/account/verify-email', { secret });
+    for (const wrong of [first.split('#')[1], undefined, { $ne: null }, 'x'.repeat(43)]) assert.equal((await verify(wrong)).status, 410);
+
+    const link = await findLink('teacher.taken@gmail.com');
+    await mongoose.models.User.updateOne({ email: 'teacher.taken@gmail.com' }, { verifyUntil: new Date(Date.now() - 1000) });
+    assert.equal((await verify(link.split('#')[1])).status, 410);
+    await send('teacher.taken@gmail.com');
+    const secret = (await findLink('teacher.taken@gmail.com', 2)).split('#')[1];
+    assert.equal((await verify(secret)).data.user.status, 'pending');
+    assert.equal((await verify(secret)).status, 410); // used
+    await teacher('POST', '/account/dashboard');
+    assert.deepEqual([eduex.asked.at(-1).isVerified, eduex.asked.at(-1).email], [true, 'teacher.taken@gmail.com']);
+
+    // After that the address stays
+    assert.equal((await send('another.one@gmail.com')).data.user.email, 'teacher.taken@gmail.com');
+});
+
 test('a teacher waits until the admin approves', async () => {
     const teacher = openBrowser();
     const { data } = await teacher('POST', '/account/sign-up', account('teacher', 'teacher.one@gmail.com'));
-    assert.equal(data.user.status, 'pending');
-    assert.equal(eduex.asked.at(-1).subject, 'Graphic Design');
+    assert.equal(data.user.status, 'unverified');
+    assert.deepEqual([eduex.asked.at(-1).subject, eduex.asked.at(-1).isVerified], ['Graphic Design', false]);
+    await openEmail(teacher, data.user.email);
     assert.deepEqual((await teacher('POST', '/account/dashboard')).data, { status: 'pending', reason: '', address: null });
 
     eduex.accounts[data.user.id].status = 'active';
@@ -124,8 +180,10 @@ test('an application is sent later when the dashboard was off', async () => {
     eduex.isWorking = false;
     const { status, data } = await late('POST', '/account/sign-up', account('teacher', 'late.teacher@gmail.com'));
     assert.equal(status, 201);
-    assert.equal((await late('POST', '/account/dashboard')).status, 503);
+    await new Promise((resolve) => setTimeout(resolve, 500)); // the email of the sign-up fails too
     eduex.isWorking = true;
+    await late('POST', '/account/verify-email/send', { email: 'late.teacher@gmail.com' });
+    await openEmail(late, 'late.teacher@gmail.com');
     assert.equal((await late('POST', '/account/dashboard')).data.status, 'pending');
     assert.ok(eduex.accounts[data.user.id]);
 });
@@ -253,9 +311,12 @@ test('an email after signing up and after every sign in', async () => {
 
     const teacher = account('teacher', 'emails.teacher@gmail.com');
     assert.equal((await post('sign-up', teacher)).status, 201);
-    assert.equal((await waitFor(teacher.email, 1))[0].kind, 'welcome-teacher');
+    const [check] = await waitFor(teacher.email, 1);
+    assert.deepEqual([check.kind, check.language, check.minutes], ['verify-email', 'bn', 1440]);
+    assert.equal((await post('verify-email', { secret: check.link.split('#')[1] })).status, 200);
+    assert.equal((await waitFor(teacher.email, 2))[1].kind, 'welcome-teacher');
     assert.equal((await post('sign-in', { login: teacher.email, password: teacher.password })).status, 200);
-    const [, teacherEmail] = await waitFor(teacher.email, 2);
+    const [, , teacherEmail] = await waitFor(teacher.email, 3);
     assert.deepEqual([teacherEmail.kind, teacherEmail.visit.course], ['signed-in-teacher', 'Graphic Design']);
 
     // Without the dashboard there is no email, but everybody gets in
@@ -348,9 +409,6 @@ test('who the admin added in the dashboard signs in here too', async () => {
     assert.ok(hasEmail());
     assert.equal((await signIn(email, 'wrong-1')).status, 401);
     assert.equal((await signIn(email, { $ne: 1 })).status, 401);
-
-    eduex.added[email].answer = { status: 'pending' };
-    assert.equal((await signIn(email, 'secret-1')).status, 403);
 
     await openBrowser()('POST', '/account/sign-up', account('student', 'both.places@gmail.com'));
     eduex.isWorking = false;

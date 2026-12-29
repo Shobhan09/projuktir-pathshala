@@ -17,7 +17,8 @@ const PAGES = ['my-courses', 'certificates', 'settings'];
 
 /* Gives { status, reason, address }
    status   "active", or for a teacher "pending" or "rejected"
-   address  signs in there: only once, and only for a minute. null when not active
+   address  signs in there: only once, and only for a minute. A teacher who is not approved finds everything locked
+            there, and the form for our team. null before the email address is confirmed
    page     one of PAGES, or nothing for the first page */
 export async function openDashboard(user, page) {
     const answer = await ask(user);
@@ -79,11 +80,11 @@ export async function getSubjectName(subject) {
     return courseCategories.find(({ id }) => id === subject)?.name.en ?? subject;
 }
 
-async function describe({ id, isInDashboard, role, name, email, phone, subject, experience }) {
+async function describe({ id, isInDashboard, role, name, email, phone, subject, experience, mustVerifyEmail }) {
     const account = { isNew: !isInDashboard, role, name, email, phone };
 
     if (role === 'teacher') {
-        return { ...account, subject: await getSubjectName(subject), experience };
+        return { ...account, subject: await getSubjectName(subject), experience, isVerified: !mustVerifyEmail };
     }
 
     // The courses the student bought here are in the dashboard too

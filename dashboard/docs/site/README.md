@@ -86,8 +86,13 @@ They sign up and sign in on the website. After that they are in their own dashbo
 students in `/student/dashboard`, teachers in `/instructor/dashboard` (`app/Site/AccountController.php`). Signing out
 here signs out on the website too.
 
-1. A new teacher is in **Instructors > Pending Instructors**. "Approve" opens the dashboard, "Reject" shows the
-   reason on the website.
+1. A new teacher first opens the link in our email (`server/src/utils/emailCheck.js`), and is then signed in here. The
+   dashboard is locked until the approval (`app/Site/LockedTeacher.php`, also for the API of the apps): there is only
+   "under review" and a form with the full name, NID number and documents (`app/Site/TeacherFormController.php`).
+   **Instructors > Application Form** turns the form on or off and has the names of the documents. The form is on the
+   page of the teacher, and **Pending Instructors** shows who has sent it. "Approve" unlocks the dashboard. "Reject" shows the
+   reason, and the teacher can send the form again. Both send an email. The number is encrypted with `APP_KEY`, and the files are
+   in `storage/app/private/site-teacher-forms`: only who may approve instructors can open them.
 2. Teachers add their courses in their dashboard here. A new course is in **Courses > Pending Courses** until the
    admin approves it.
 3. **Edit website > Orders** has the orders of the website. "Confirm" opens the course in the dashboard of the

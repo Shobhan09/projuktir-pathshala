@@ -17,7 +17,8 @@ use Illuminate\Support\Str;
 /* Students and teachers have their account on the website and their dashboard here. The website signs them in:
 
    1. Its API asks with the secret key and the id of the account (open). A new account gets its user here.
-      A new teacher waits in "Pending Instructors", as after a normal application.
+      A new teacher waits in "Pending Instructors", as after a normal application, and finds the dashboard locked
+      until then: LockedTeacher.php, TeacherFormController.php
    2. It gets an address that works once, for one minute. The browser goes there (enter) and is signed in.
 
    Who the admin added here has no account on the website: the sign-in page of the website asks signIn for them.
@@ -44,6 +45,7 @@ class AccountController
             'phone' => 'required|string|max:20',
             'subject' => 'required_if:role,teacher|string|max:255',
             'experience' => 'required_if:role,teacher|string|max:255',
+            'isVerified' => 'boolean', // a teacher has opened the link in our email
             'courses' => 'array|max:500',
             'courses.*' => 'integer',
         ]);
@@ -60,6 +62,9 @@ class AccountController
             $user = $this->create($account, $form);
         }
 
+        $isVerified = $form['isVerified'] ?? true;
+        $this->checkEmail($user, $form['email'], $isVerified);
+
         $isTeacher = $user->role === 'instructor';
         if (! $isTeacher) {
             OrderedCourses::add($user, $form['courses'] ?? []); // the orders with a confirmed payment
@@ -73,7 +78,7 @@ class AccountController
         return response()->json([
             'status' => $status,
             'reason' => $status === 'rejected' ? (string) $user->rejection_reason : '',
-            'address' => $status === 'active' ? $this->makeAddress($user) : null,
+            'address' => $status === 'active' || $isVerified ? $this->makeAddress($user) : null,
         ]);
     }
 
@@ -86,9 +91,6 @@ class AccountController
         $user = Auth::validate($form) ? User::where('email', $form['email'])->first() : null;
         if (! $user || ! isset(self::DASHBOARDS[$user->role])) {
             return response()->json(['status' => 'wrong']);
-        }
-        if ($user->role === 'instructor' && ! $user->is_approved) {
-            return response()->json(['status' => 'pending']);
         }
         // These need one more step, which only the sign-in page here has
         $needsVerifying = settings('authentication.security.email_verification_required', false) && ! $user->hasVerifiedEmail();
@@ -115,7 +117,7 @@ class AccountController
         $dashboard = self::DASHBOARDS[$user?->role] ?? null;
 
         // Used already or too late. The sign-in page of the website has a button for a new one
-        if (! $dashboard || ($user->role === 'instructor' && ! $user->is_approved)) {
+        if (! $dashboard) {
             return redirect()->away(config('website.url').'/sign-in');
         }
 
@@ -128,6 +130,21 @@ class AccountController
         $route = is_string($page) ? (self::PAGES[$user->role][$page] ?? $dashboard) : $dashboard;
 
         return redirect()->route($route)->withHeaders(['Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer']);
+    }
+
+    /* Until the link in our email is opened the address can still change: somebody typed it wrong */
+    private function checkEmail(User $user, string $email, bool $isVerified): void
+    {
+        if ($user->hasVerifiedEmail()) {
+            return;
+        }
+        if ($user->email !== $email && DB::table('site_accounts')->where('user_id', $user->id)->exists()) {
+            abort_if(User::where('email', $email)->whereKeyNot($user->id)->exists(), 409, 'The email is used');
+            $user->update(['email' => $email]);
+        }
+        if ($isVerified) {
+            $user->markEmailAsVerified();
+        }
     }
 
     private function create(string $account, array $form): User
@@ -145,7 +162,9 @@ class AccountController
                 'specialization' => $form['subject'] ?? null,
                 'years_experience' => $form['experience'] ?? null,
             ]);
-            $user->markEmailAsVerified(); // as after signing up here
+            if ($form['isVerified'] ?? true) {
+                $user->markEmailAsVerified(); // as after signing up here
+            }
             UserNotificationSetting::updateOrCreate(
                 ['user_id' => $user->id],
                 ['preferences' => app(NotificationPreferenceService::class)->defaultsForUser($user)]

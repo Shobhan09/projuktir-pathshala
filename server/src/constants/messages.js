@@ -19,10 +19,6 @@ export const messages = {
         bn: 'ইমেইল/মোবাইল নম্বর অথবা পাসওয়ার্ড ঠিক নেই',
         en: 'The email/mobile number or the password is not correct',
     },
-    notApproved: {
-        bn: 'আপনার অ্যাকাউন্ট এখনো অনুমোদন হয়নি। অনুমোদন হলে লগইন করতে পারবেন',
-        en: 'Your account is not approved yet. You can log in after the approval',
-    },
     oldLink: {
         bn: 'লিংকটির মেয়াদ শেষ অথবা আগেই ব্যবহার হয়েছে। নতুন একটি লিংক নিন',
         en: 'This link is too old or already used. Please ask for a new one',

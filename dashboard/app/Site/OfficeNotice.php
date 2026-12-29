@@ -2,6 +2,7 @@
 
 namespace App\Site;
 
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -106,6 +107,17 @@ class OfficeNotice
         }
 
         return response()->json([]);
+    }
+
+    /* A new teacher sent the form. The number and the files stay in the dashboard: an email is not the place for them */
+    public static function teacherForm(User $teacher): void
+    {
+        self::toOffice('office-teacher-form', [
+            'name' => $teacher->name,
+            'email' => $teacher->email,
+            'link' => config('website.url')."/admin/instructors/$teacher->id",
+            'rows' => ['Name' => $teacher->name, 'Mobile' => $teacher->phone, 'Subject' => $teacher->specialization],
+        ]);
     }
 
     /* $office is WEBSITE_OFFICE_EMAIL when nothing else is said */
