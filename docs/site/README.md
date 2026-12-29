@@ -134,7 +134,7 @@ every sign in (a teacher also sees the course), and the link of
 `WEBSITE_OFFICE_EMAIL` of the `.env` is the main address of the office. It gets a notice of its own whenever a student,
 teacher or admin signs up or in (`app/Site/OfficeNotice.php`): name, role, email address, time, place and device. It also gets one for
 every new order of the website: a cash order at once, an EPS order when it is paid.
-The messages of the contact page go to `WEBSITE_CONTACT_EMAIL`. Without it they go to `info@projuktirpathshalabd.com` (`config/website.php`).
+The messages of the contact page go to `WEBSITE_CONTACT_EMAIL`. Without it they go to `info@projuktirpathshala.com` (`config/website.php`).
 Who wrote the message and gave an email address gets a thank you, in the language of the website (`message-received`).
 After a change in the `.env`: `php artisan config:cache`.
 

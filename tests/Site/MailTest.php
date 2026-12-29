@@ -262,9 +262,9 @@ class MailTest extends TestCase
                 $mail->assertSeeInText($text);
             }
 
-            $mail->assertSeeInHtml('info@projuktirpathshalabd.com'); // "sent to"
+            $mail->assertSeeInHtml('info@projuktirpathshala.com'); // "sent to"
 
-            return $mail->hasTo('info@projuktirpathshalabd.com');
+            return $mail->hasTo('info@projuktirpathshala.com');
         });
 
         Mail::assertSent(SiteMail::class, function ($mail) {
