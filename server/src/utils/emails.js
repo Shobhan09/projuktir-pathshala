@@ -40,11 +40,12 @@ export function sendOrderNotice({ number, name, phone, email, items, total, paym
     );
 }
 
-/* To the office: somebody wrote in the form of the contact page */
-export function sendMessageNotice({ name, phone, email, subject, message }) {
+/* Somebody wrote in the form of the contact page: the office gets it, and who wrote it a thank you */
+export function sendMessageNotice(request, { name, phone, email, subject, message }) {
+    const language = readLanguage(request);
     if (!hasDashboard) return;
-    askDashboard('/api/site/messages', { name, phone, email: email || null, subject, message }).catch((error) =>
-        console.error('The office did not get an email about a message:', error.message)
+    askDashboard('/api/site/messages', { name, phone, email: email || null, subject, message, language }).catch((error) =>
+        console.error('There was no email about a message:', error.message)
     );
 }
 

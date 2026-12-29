@@ -252,8 +252,11 @@ class MailTest extends TestCase
 
         $send()->assertOk();
         $send(['email' => 'rahim@company.com'])->assertOk();
-        Mail::assertSent(SiteMail::class, 2);
+        Mail::assertSent(SiteMail::class, 3); // two to the office, one to who gave an email address
         Mail::assertSent(SiteMail::class, function ($mail) {
+            if ($mail->kind !== 'office-message') {
+                return false;
+            }
             foreach (['Rahim', '01733662435', 'Admission', "First line\n<b>second</b>", 'tel:+8801733662435'] as $text) {
                 $mail->assertSeeInHtml($text); // as a text, not as HTML
                 $mail->assertSeeInText($text);
@@ -261,8 +264,29 @@ class MailTest extends TestCase
 
             $mail->assertSeeInHtml('info@projuktirpathshalabd.com'); // "sent to"
 
-            return $mail->kind === 'office-message' && $mail->hasTo('info@projuktirpathshalabd.com');
+            return $mail->hasTo('info@projuktirpathshalabd.com');
         });
+
+        Mail::assertSent(SiteMail::class, function ($mail) {
+            if ($mail->kind !== 'message-received') {
+                return false;
+            }
+            foreach (['Thank you, we have your message', 'Rahim', "First line\n<b>second</b>", '01733-662435', 'http://website.test/courses'] as $text) {
+                $mail->assertSeeInHtml($text);
+                $mail->assertSeeInText($text);
+            }
+
+            return $mail->hasTo('rahim@company.com');
+        });
+
+        Mail::fake();
+        $send(['email' => 'rahim@company.com', 'language' => 'other'])->assertUnprocessable();
+        $send(['email' => 'rahim@company.com', 'language' => 'bn'])->assertOk();
+        Mail::assertSent(SiteMail::class, fn ($mail) => $mail->kind === 'message-received' && str_contains($mail->render(), 'ধন্যবাদ, আপনার মেসেজ পেয়েছি'));
+
+        // A mail server that does not answer is no error for the visitor
+        Mail::shouldReceive('to')->twice()->andThrow(new \RuntimeException('no mail'));
+        $send(['email' => 'rahim@company.com'])->assertOk();
     }
 
     public function test_the_apps_and_a_mail_server_that_does_not_answer(): void

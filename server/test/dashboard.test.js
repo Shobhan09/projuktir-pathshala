@@ -289,7 +289,7 @@ test('the office gets the message of the contact page', async () => {
     assert.equal((await visitor('POST', '/messages', { ...message, phone: '123' })).status, 400);
     assert.equal((await visitor('POST', '/messages', message)).status, 201);
     for (let i = 0; i < 40 && eduex.messages.length === 0; i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
-    assert.deepEqual(eduex.messages, [{ ...message, email: null }]);
+    assert.deepEqual(eduex.messages, [{ ...message, email: null, language: 'en' }]);
 
     // It is saved also when the email can not be sent
     eduex.isWorking = false;
