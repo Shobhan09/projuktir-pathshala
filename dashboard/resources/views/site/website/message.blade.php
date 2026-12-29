@@ -23,14 +23,14 @@
             <form method="POST" action="{{ route('admin.website.messages.unread', $address) }}">
                 @csrf
                 @method('PUT')
-                <button class="site-button small">{{ AdminLanguage::pick('না পড়া হিসেবে রাখুন', 'Mark as unread') }}</button>
+                <button class="site-button small icon" title="{{ AdminLanguage::pick('না পড়া হিসেবে রাখুন', 'Mark as unread') }}" aria-label="{{ AdminLanguage::pick('না পড়া হিসেবে রাখুন', 'Mark as unread') }}"><i class="fa-solid fa-envelope" aria-hidden="true"></i></button>
             </form>
             <form method="POST" action="{{ route('admin.website.messages.delete', $address) }}" data-ask="{{ $item['kind'] === 'comment'
                 ? AdminLanguage::pick('কমেন্টটি ওয়েবসাইট থেকেও মুছে যাবে, সাথে এর সব উত্তর। মুছবেন?', 'The comment leaves the website too, with all replies to it. Delete it?')
                 : AdminLanguage::pick('মেসেজটি ও এর সব উত্তর মুছে যাবে। মুছবেন?', 'The message and all replies to it will be gone. Delete it?') }}">
                 @csrf
                 @method('DELETE')
-                <button class="site-button small danger">{{ AdminLanguage::pick('মুছুন', 'Delete') }}</button>
+                <button class="site-button small icon danger" title="{{ AdminLanguage::pick('মুছুন', 'Delete') }}" aria-label="{{ AdminLanguage::pick('মুছুন', 'Delete') }}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
             </form>
         </div>
     </header>
@@ -65,11 +65,11 @@
             </div>
             @if ($reply->isOpen())
                 <div class="site-letter-tools">
-                    <a href="{{ route('admin.website.messages.show', [...$address, 'reply' => $reply->id]) }}" class="site-button small">{{ AdminLanguage::pick('খুলুন ও বদলান', 'Open and change') }}</a>
+                    <a href="{{ route('admin.website.messages.show', [...$address, 'reply' => $reply->id]) }}" class="site-button small icon" title="{{ AdminLanguage::pick('বদলান', 'Edit') }}" aria-label="{{ AdminLanguage::pick('বদলান', 'Edit') }}"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
                     <form method="POST" action="{{ route('admin.website.messages.reply.delete', [$reply, 'list' => $list]) }}" data-ask="{{ AdminLanguage::pick('এই উত্তরটি মুছবেন? এটি আর পাঠানো হবে না।', 'Delete this reply? It will not be sent.') }}">
                         @csrf
                         @method('DELETE')
-                        <button class="site-button small danger">{{ AdminLanguage::pick('মুছুন', 'Delete') }}</button>
+                        <button class="site-button small icon danger" title="{{ AdminLanguage::pick('মুছুন', 'Delete') }}" aria-label="{{ AdminLanguage::pick('মুছুন', 'Delete') }}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                     </form>
                 </div>
             @endif
@@ -106,8 +106,8 @@
         </div>
         @if ($open)
             <div class="site-letter-tools">
-                <a href="{{ route('admin.website.messages.show', $address) }}" class="site-button small">{{ AdminLanguage::pick('নতুন উত্তর', 'New reply') }}</a>
-                <button form="delete-reply" class="site-button small danger">{{ AdminLanguage::pick('মুছুন', 'Delete') }}</button>
+                <a href="{{ route('admin.website.messages.show', $address) }}" class="site-button small icon" title="{{ AdminLanguage::pick('নতুন উত্তর', 'New reply') }}" aria-label="{{ AdminLanguage::pick('নতুন উত্তর', 'New reply') }}"><i class="fa-solid fa-plus" aria-hidden="true"></i></a>
+                <button form="delete-reply" class="site-button small icon danger" title="{{ AdminLanguage::pick('মুছুন', 'Delete') }}" aria-label="{{ AdminLanguage::pick('মুছুন', 'Delete') }}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
             </div>
         @endif
     </header>

@@ -825,8 +825,37 @@ a.site-part-name:hover {
     margin: 16px 0 0;
 }
 
-.site-button.danger {
+.site-letter header {
+    flex-wrap: nowrap;
+}
+
+.site-letter header > .site-letter-tools {
+    flex: none;
+    flex-wrap: nowrap;
+}
+
+/* Only icons: big enough for a finger */
+.site-letter-tools .site-button.icon {
+    width: 38px;
+    min-height: 38px;
+    background: var(--site-fill);
+    color: var(--site-ink);
+}
+
+.site-letter-tools .site-button.icon i {
+    font-size: 15px;
+}
+
+.site-letter-tools .site-button.icon:hover {
+    background: #e8e8ed;
+}
+
+.site-letter-tools .site-button.icon.danger {
     color: var(--site-red);
+}
+
+.site-letter-tools .site-button.icon.danger:hover {
+    background: #fdeceb;
 }
 
 .site-warning {
