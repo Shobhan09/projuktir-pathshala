@@ -3,7 +3,7 @@ import { messages } from '../constants/messages.js';
 import { User } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
 import { checkForm, email, oneOf, phone, realEmail, realPhone, text } from '../utils/checkForm.js';
-import { hasDashboard, openDashboard } from '../utils/dashboard.js';
+import { askDashboard, hasDashboard, openDashboard } from '../utils/dashboard.js';
 import { readLanguage, sendSignedIn, sendWelcome } from '../utils/emails.js';
 import { checkPassword, hashPassword, isPasswordCorrect } from '../utils/password.js';
 import { changePassword, sendResetLink } from '../utils/passwordReset.js';
@@ -48,7 +48,8 @@ export async function signUp(request, response) {
     response.status(201).json({ user: user.toPublic() });
 }
 
-/* POST /api/account/sign-in  { login: email or phone, password, isRemembered } */
+/* POST /api/account/sign-in  { login: email or phone, password, isRemembered }
+   Gives { user }, or { user: null, address } for who only has an account in EduEx: the browser goes there */
 export async function signIn(request, response) {
     const login = String(request.body?.login ?? '').trim();
     const field = login.includes('@') ? 'email' : 'phone';
@@ -58,6 +59,8 @@ export async function signIn(request, response) {
     const isCorrect = await isPasswordCorrect(request.body?.password, user?.passwordHash);
 
     if (!isCorrect) {
+        const address = field === 'email' && value && (await signInToDashboard(request, value, user));
+        if (address) return response.set('Cache-Control', 'no-store').json({ user: null, address });
         throw new ApiError(401, messages.wrongLogin, { password: messages.wrongLogin });
     }
 
@@ -106,6 +109,24 @@ export async function getDashboard(request, response) {
         return response.json({ status: user.status, reason: '', address: null });
     }
     response.json(await openDashboard(user, request.body?.page));
+}
+
+/* The admin adds teachers and students in EduEx too. They have no account here, so EduEx checks the password.
+   Gives the address that signs them in there, or null when the password is wrong there too */
+async function signInToDashboard(request, address, user) {
+    const password = request.body?.password;
+    if (!hasDashboard || typeof password !== 'string' || !password || password.length > 255) return null;
+
+    let answer;
+    try {
+        answer = await askDashboard('/api/site/sign-in', { email: address, password });
+    } catch (error) {
+        if (user) return null; // has an account here, and that password is wrong
+        throw error;
+    }
+    if (answer.status === 'pending') throw new ApiError(403, messages.notApproved, { login: messages.notApproved });
+    if (answer.status === 'active') sendSignedIn(request, answer.user);
+    return answer.address ?? null;
 }
 
 /* The admin sees the new student, or the application of the teacher, in EduEx. When EduEx does not answer, the
