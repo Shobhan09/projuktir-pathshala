@@ -7,6 +7,7 @@ use App\Models\Enrollment;
 use App\Models\User;
 use App\Models\UserNotificationSetting;
 use App\Services\NotificationPreferenceService;
+use App\Services\OtpService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,8 @@ use Illuminate\Support\Str;
    1. Its API asks with the secret key and the id of the account (open). A new account gets its user here.
       A new teacher waits in "Pending Instructors", as after a normal application.
    2. It gets an address that works once, for one minute. The browser goes there (enter) and is signed in.
+
+   Who the admin added here has no account on the website: the sign-in page of the website asks signIn for them.
 
    Never the staff: an admin only signs in with the own password, at /ppi-admin. */
 class AccountController
@@ -73,6 +76,37 @@ class AccountController
             'status' => $status,
             'reason' => $status === 'rejected' ? (string) $user->rejection_reason : '',
             'address' => $status === 'active' ? $this->makeAddress($user) : null,
+        ]);
+    }
+
+    /* POST /api/site/sign-in: the email and password of somebody the admin added here.
+       An admin gets the same answer as a wrong password */
+    public function signIn(Request $request, OtpService $code): JsonResponse
+    {
+        $form = $request->validate(['email' => 'required|email|max:255', 'password' => 'required|string|max:255']);
+
+        $user = Auth::validate($form) ? User::where('email', $form['email'])->first() : null;
+        if (! $user || ! isset(self::DASHBOARDS[$user->role])) {
+            return response()->json(['status' => 'wrong']);
+        }
+        if ($user->role === 'instructor' && ! $user->is_approved) {
+            return response()->json(['status' => 'pending']);
+        }
+        // These need one more step, which only the sign-in page here has
+        $needsVerifying = settings('authentication.security.email_verification_required', false) && ! $user->hasVerifiedEmail();
+        if ($code->enabled() || $needsVerifying) {
+            return response()->json(['status' => 'more', 'address' => rtrim(config('app.url'), '/').'/ppi-admin']);
+        }
+
+        return response()->json([
+            'status' => 'active',
+            'address' => $this->makeAddress($user),
+            'user' => [
+                'role' => $user->role === 'instructor' ? 'teacher' : 'student',
+                'name' => $user->name,
+                'email' => $user->email,
+                'subject' => $user->specialization,
+            ],
         ]);
     }
 

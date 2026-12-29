@@ -153,6 +153,30 @@ class AccountTest extends TestCase
         $this->open(['isNew' => false])->assertNotFound(); // the staff only signs in at /ppi-admin
     }
 
+    public function test_who_the_admin_added_signs_in_on_the_website(): void
+    {
+        $this->postJson('/api/site/sign-in', ['email' => 'x@example.com', 'password' => 'secret-1'])->assertUnauthorized();
+        $ask = fn (string $email, string $password = 'secret-1') => $this->withHeader('X-Dashboard-Key', config('website.key'))
+            ->postJson('/api/site/sign-in', ['email' => $email, 'password' => $password]);
+        $admin = User::where('email', 'admin@eduex.com')->first();
+        $this->actingAs($admin)->post('/admin/instructors', [
+            'name' => 'Added', 'email' => 'added@example.com', 'password' => 'secret-1', 'password_confirmation' => 'secret-1',
+        ])->assertSessionHasNoErrors();
+        $user = User::where('email', 'added@example.com')->sole();
+
+        $ask('added@example.com', 'wrong-1')->assertExactJson(['status' => 'wrong']);
+        $ask('nobody@example.com')->assertExactJson(['status' => 'wrong']);
+        $address = $ask('added@example.com')->assertJson(['status' => 'active', 'user' => ['role' => 'teacher']])->json('address');
+        $this->get($address)->assertRedirect(route('instructor.dashboard'));
+        $this->assertAuthenticatedAs($user);
+        $this->get('/instructor/dashboard')->assertOk();
+
+        $user->update(['is_approved' => false]);
+        $ask('added@example.com')->assertExactJson(['status' => 'pending']);
+        $user->forceFill(['is_approved' => true, 'role' => 'admin'])->save();
+        $ask('added@example.com')->assertExactJson(['status' => 'wrong']); // the staff only signs in at /ppi-admin
+    }
+
     public function test_a_deleted_account_does_not_come_back(): void
     {
         $this->open()->assertOk();
