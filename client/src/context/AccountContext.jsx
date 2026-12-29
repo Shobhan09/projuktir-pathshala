@@ -12,6 +12,7 @@ export function AccountProvider({ startUser, children }) {
        wishlist: the course whose heart was clicked before signing in (optional) */
     async function signIn(form, wishlist) {
         const answer = await callApi('POST', '/account/sign-in', form);
+        if (answer.address) return window.location.assign(answer.address); // the account is only in the dashboard
         return start(answer.user, wishlist);
     }
 

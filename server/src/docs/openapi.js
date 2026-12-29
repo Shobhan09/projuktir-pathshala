@@ -280,8 +280,8 @@ export const openApi = {
         '/account/sign-in': {
             post: request('Account', 'Sign in by email or mobile number', {
                 body: json(object({ login: string, password: string, isRemembered: { type: 'boolean' } })),
-                answer: object({ user: use('User') }),
-                errors: [401],
+                answer: object({ user: use('User'), address: string }),
+                errors: [401, 403],
             }),
         },
         '/account': {
