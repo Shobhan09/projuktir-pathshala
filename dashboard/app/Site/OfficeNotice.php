@@ -79,19 +79,20 @@ class OfficeNotice
             'email' => $form['email'] ?? null,
             'link' => "tel:+88{$form['phone']}",
             'rows' => ['Message' => $form['message'], 'Subject' => $form['subject'], 'Name' => $form['name'], 'Mobile' => $form['phone']],
-        ]);
+        ], config('website.contact_email'));
 
         return response()->json([]);
     }
 
-    private static function toOffice(string $notice, array $details): void
+    /* $office is WEBSITE_OFFICE_EMAIL when nothing else is said */
+    private static function toOffice(string $notice, array $details, ?string $office = null): void
     {
-        $office = config('website.office_email');
+        $office ??= config('website.office_email');
         if ($office === '') {
             return;
         }
         try {
-            Mail::to($office)->send(new SiteMail($notice, ['language' => 'en'] + $details));
+            Mail::to($office)->send(new SiteMail($notice, ['language' => 'en', 'office' => $office] + $details));
         } catch (Throwable $error) {
             report($error);
         }

@@ -240,7 +240,7 @@ class MailTest extends TestCase
 
     public function test_the_office_gets_the_messages(): void
     {
-        config(['website.office_email' => 'info@company.com']);
+        config(['website.office_email' => '']); // the contact page has an address of its own
         $message = ['name' => 'Rahim', 'phone' => '01733662435', 'email' => null, 'subject' => 'Admission', 'message' => "First line\n<b>second</b>"];
         $send = fn (array $more = [], ?string $key = null) => $this
             ->withHeader('X-Dashboard-Key', $key ?? config('website.key'))->postJson('/api/site/messages', $more + $message);
@@ -259,7 +259,9 @@ class MailTest extends TestCase
                 $mail->assertSeeInText($text);
             }
 
-            return $mail->kind === 'office-message' && $mail->hasTo('info@company.com');
+            $mail->assertSeeInHtml('info@projuktirpathshalabd.com'); // "sent to"
+
+            return $mail->kind === 'office-message' && $mail->hasTo('info@projuktirpathshalabd.com');
         });
     }
 

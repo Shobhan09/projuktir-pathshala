@@ -164,7 +164,7 @@ class SiteMail extends Mailable
             'ways' => $isOffice ? [] : $this->describeWays($language, $number),
             'pages' => array_diff_key(self::PAGES[$language], array_flip($site->get('hiddenLinks') ?? [])),
             'social' => $this->findSocial($site->get('socialLinks') ?? []),
-            'sentTo' => $isOffice ? config('website.office_email') : $this->details['email'],
+            'sentTo' => $isOffice ? ($this->details['office'] ?? config('website.office_email')) : $this->details['email'],
             'texts' => $texts, 'number' => $number, 'link' => $link, 'language' => $language,
             'steps' => self::STEPS[$this->kind][$language] ?? [],
             'rows' => $rows,
