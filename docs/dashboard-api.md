@@ -223,6 +223,9 @@ Long lists come in pages of 50, the newest first: `{ items, total, page, pages }
 | Request                                          | What it does                                       |
 | ------------------------------------------------ | -------------------------------------------------- |
 | `GET /admin/summary`                             | numbers for the first page: new orders, messages … |
+| `GET /admin/inbox?kind=contact&unread=true`      | every form in one list, 20 on a page. `kind`: `contact`, `seminar`, `newsletter`, `comment`. Also `search` |
+| `GET /admin/inbox/unread`                        | how many are not read, for each kind and `all`     |
+| `GET`, `PUT { isRead }`, `DELETE /admin/inbox/:kind/:id` | one of them                                |
 | `GET /admin/messages?isRead=false`               | from the contact form                              |
 | `PUT /admin/messages/:id`                        | `{ isRead: true }`                                 |
 | `DELETE /admin/messages/:id`                     |                                                    |

@@ -13,6 +13,7 @@ use Illuminate\Mail\Mailable;
    message-received          to who wrote on the contact page: a thank you, with the own message
    order-…                   to the student: ordered, confirmed or cancelled. PersonNotice.php
    teacher-approved          to the teacher, when the admin says yes. PersonNotice.php
+   reply                     an answer to a message, written in "Messages": Reply.php
    office-…                  to the office: somebody signed up or in, ordered a course, or wrote a message. OfficeNotice.php */
 class SiteMail extends Mailable
 {
@@ -114,6 +115,7 @@ class SiteMail extends Mailable
                 'button' => 'Go to my dashboard',
             ],
         ],
+        'reply' => ['en' => ['subject' => ':subject', 'text' => ':text'], 'bn' => ['subject' => ':subject', 'text' => ':text']],
         'office-signed-up' => [
             'en' => ['subject' => 'New sign-up: :name', 'text' => 'Somebody opened a new account.', 'button' => 'Open the dashboard'],
         ],
@@ -194,12 +196,14 @@ class SiteMail extends Mailable
 
     private const HELLO = ['en' => 'Hello :name,', 'bn' => 'প্রিয় :name,'];
 
+    private const QUOTE = ['en' => 'Your message', 'bn' => 'আপনার মেসেজ'];
+
     private const VISIT = [
         'en' => ['name' => 'Name', 'role' => 'Role', 'course' => 'Course', 'account' => 'Account', 'time' => 'Time', 'place' => 'Place', 'device' => 'Device'],
         'bn' => ['course' => 'কোর্স', 'account' => 'অ্যাকাউন্ট', 'time' => 'সময়', 'place' => 'জায়গা', 'device' => 'ডিভাইস'],
     ];
 
-    /** @param array{name: string, email: ?string, language: string, link: string, minutes?: int, visit?: array<string, ?string>, message?: string, rows?: array<string, string>} $details */
+    /** @param array{name: string, email: ?string, language: string, link: string, minutes?: int, visit?: array<string, ?string>, message?: ?string, subject?: string, text?: string, signature?: string, rows?: array<string, string>} $details */
     public function __construct(public string $kind, private array $details)
     {
     }
@@ -211,7 +215,10 @@ class SiteMail extends Mailable
         $number = fn (int $value) => $language === 'bn' ? strtr((string) $value, $bangla) : (string) $value;
         $isOffice = str_starts_with($this->kind, 'office-');
         $texts = array_map(
-            fn (string $text) => strtr($text, [':name' => $name, ':minutes' => $number($this->details['minutes'] ?? 0)]),
+            fn (string $text) => strtr($text, [
+                ':name' => $name, ':minutes' => $number($this->details['minutes'] ?? 0),
+                ':subject' => $this->details['subject'] ?? '', ':text' => $this->details['text'] ?? '',
+            ]),
             self::TEXTS[$this->kind][$language] + self::FRAME[$language]
         );
         // The name stands out, so it is apart from the words around it
@@ -219,13 +226,21 @@ class SiteMail extends Mailable
         $site = app(WebsiteTexts::class);
         $rows = $this->describeVisit($language);
         $data = [
-            'hello' => $isOffice ? ['Hello,', '', ''] : [$before, $name, $after],
+            'hello' => match (true) {
+                $isOffice => ['Hello,', '', ''],
+                $this->kind === 'reply' => ['', '', ''], // it is in the letter
+                default => [$before, $name, $after],
+            },
             'picture' => self::PICTURES[$this->kind] ?? 'signed-in',
             'pictures' => config('website.url').'/images/email',
             'ways' => $isOffice ? [] : $this->describeWays($language, $number),
             'pages' => array_diff_key(self::PAGES[$language], array_flip($site->get('hiddenLinks') ?? [])),
             'social' => $this->findSocial($site->get('socialLinks') ?? []),
             'sentTo' => $isOffice ? ($this->details['office'] ?? config('website.office_email')) : $this->details['email'],
+            // A letter has no picture and button, but the name of who wrote it, and what it answers
+            'letter' => $this->kind === 'reply' ? [
+                'signature' => $this->details['signature'] ?? '', 'quote' => $this->details['message'] ?? '', 'title' => self::QUOTE[$language],
+            ] : null,
             'texts' => $texts, 'number' => $number, 'link' => $link, 'language' => $language,
             'steps' => self::STEPS[$this->kind][$language] ?? [],
             'rows' => $rows,
@@ -233,7 +248,7 @@ class SiteMail extends Mailable
             'website' => config('website.url'),
         ];
 
-        return $this->subject($texts['subject'].' | '.config('mail.from.name'))
+        return $this->subject($this->kind === 'reply' ? $texts['subject'] : $texts['subject'].' | '.config('mail.from.name'))
             ->view('site.mail.html', $data)
             ->text('site.mail.text', $data);
     }
@@ -282,7 +297,7 @@ class SiteMail extends Mailable
     private function describeVisit(string $language): array
     {
         if ($this->kind === 'message-received') {
-            return array_filter([['en' => 'Your message', 'bn' => 'আপনার মেসেজ'][$language] => $this->details['message'] ?? '']);
+            return array_filter([self::QUOTE[$language] => $this->details['message'] ?? '']);
         }
         if (str_starts_with($this->kind, 'order-')) {
             return array_filter($this->details['rows'] ?? []);

@@ -10,6 +10,7 @@ import { User } from '../../models/User.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { checkForm, oneOf, text } from '../../utils/checkForm.js';
 import { getMentors } from '../../utils/lists.js';
+import { readWords } from '../../utils/readWords.js';
 import { toPlain } from '../../utils/toPlain.js';
 
 const PAGE_SIZE = 50;
@@ -78,19 +79,6 @@ function makeList(model, filters = [], { time = 'createdAt', sorts = {}, search 
         ]);
         response.json({ items: items.map(toPlain), total, page, pages: Math.ceil(total / limit) });
     };
-}
-
-/* Every word has to be somewhere in the item: "rahim marketing" finds the marketing course of Rahim.
-   ০১৭… and +88017… are saved as 017… */
-function readWords(search) {
-    if (typeof search !== 'string') return [];
-    return search
-        .slice(0, 100)
-        .replace(/[০-৯]/g, (digit) => '০১২৩৪৫৬৭৮৯'.indexOf(digit))
-        .split(/\s+/)
-        .map((word) => word.replace(/^#/, '').replace(/^\+?88(?=01)/, ''))
-        .filter(Boolean)
-        .map((word) => word.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'));
 }
 
 function makeDelete(model) {

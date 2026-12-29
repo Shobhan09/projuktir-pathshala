@@ -203,6 +203,44 @@ function makeInboxPaths(name, schema, query = {}) {
     };
 }
 
+const inboxKind = { type: 'string', enum: ['contact', 'seminar', 'newsletter', 'comment'] };
+const inboxItem = object({
+    kind: inboxKind,
+    id: objectId,
+    time: { type: 'string', format: 'date-time' },
+    isRead: { type: 'boolean' },
+    ...{ name: string, phone: string, email: string, subject: string, message: string, post: string },
+    seminar: twoLanguages,
+    seminarDate: { type: 'string', format: 'date-time' },
+});
+inboxItem.required = ['kind', 'id', 'time', 'isRead']; // the others depend on the form
+const unread = object({ ...Object.fromEntries([...inboxKind.enum, 'all'].map((kind) => [kind, { type: 'integer' }])) });
+const inboxPath = { kind: inboxKind, id: objectId };
+const inboxOfAll = {
+    '/admin/inbox': {
+        get: request('Inbox', 'What visitors sent with any form, in one list', {
+            query: {
+                kind: inboxKind,
+                unread: { type: 'boolean' },
+                search: string,
+                limit: { type: 'integer', enum: [20, 50, 100], default: 20 },
+                page,
+            },
+            answer: pages(inboxItem),
+        }),
+    },
+    '/admin/inbox/unread': { get: request('Inbox', 'How many are not read yet', { answer: unread }) },
+    '/admin/inbox/{kind}/{id}': {
+        get: request('Inbox', 'One of them', { path: inboxPath, answer: object({ item: inboxItem }), errors: [404] }),
+        put: request('Inbox', 'Mark it as read or not read', {
+            path: inboxPath,
+            body: json(object({ isRead: { type: 'boolean' } }), { isRead: true }),
+            errors: [404],
+        }),
+        delete: request('Inbox', 'Delete it. A comment leaves the website too', { path: inboxPath, errors: [404] }),
+    },
+};
+
 const orderStatus = { type: 'string', enum: ['pending', 'confirmed', 'cancelled'] };
 const orders = {
     '/admin/orders': {
@@ -232,6 +270,7 @@ const orders = {
 };
 
 const inbox = {
+    ...inboxOfAll,
     ...makeInboxPaths('messages', getSchema(Message), { isRead: { type: 'boolean' } }),
     ...makeInboxPaths('registrations', getSchema(Registration), { seminar: string }),
     ...makeInboxPaths('subscribers', getSchema(Subscriber)),

@@ -75,7 +75,7 @@ class OrderController
     }
 
     /* 1 … 4 5 6 … 12: the first, the last and the ones around this page. null is "…" */
-    private static function pageNumbers(int $page, int $pages): array
+    public static function pageNumbers(int $page, int $pages): array
     {
         $numbers = [];
         foreach (range(1, max(1, $pages)) as $number) {

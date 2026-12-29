@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\PaymentGateways\EpsGatewayService;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Route;
@@ -50,7 +51,7 @@ class SiteServiceProvider extends ServiceProvider
             ->where('account', '[a-f0-9]{24}');
         Route::middleware(WebsiteOnly::class)
             ->post('/api/site/mail/{kind}', [MailController::class, 'send'])
-            ->whereIn('kind', array_filter(array_keys(SiteMail::TEXTS), fn ($kind) => ! preg_match('/^(office|order|teacher)-/', $kind)));
+            ->whereIn('kind', array_filter(array_keys(SiteMail::TEXTS), fn ($kind) => ! preg_match('/^(office-|order-|teacher-|reply$)/', $kind)));
         Route::middleware(WebsiteOnly::class)->post('/api/site/sign-in', [AccountController::class, 'signIn']);
         Route::middleware(WebsiteOnly::class)->post('/api/site/orders', [OfficeNotice::class, 'order']);
         Route::middleware(WebsiteOnly::class)->post('/api/site/messages', [OfficeNotice::class, 'message']);
@@ -86,7 +87,8 @@ class SiteServiceProvider extends ServiceProvider
         }
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ImportSite::class, UseBrand::class]);
+            $this->commands([ImportSite::class, UseBrand::class, SendReplies::class]);
+            $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->command(SendReplies::class)->everyMinute());
         }
 
         // The details of an item go with it
@@ -137,10 +139,29 @@ class SiteServiceProvider extends ServiceProvider
                     ->whereIn('status', ['all', ...array_keys(OrderController::STATUSES)])->name('orders');
                 Route::put('/orders/{id}', [OrderController::class, 'update'])->where('id', '[a-f0-9]{24}')->name('orders.update');
 
+                $this->addMessagePages();
                 $this->addEditorPages();
                 $this->addDetailPages();
                 $this->addCoursePages();
             });
+    }
+
+    /* What visitors send with the forms of the website, and the answers */
+    private function addMessagePages(): void
+    {
+        Route::controller(MessageController::class)->prefix('messages')->group(function () {
+            Route::get('/', 'index')->name('messages');
+            Route::get('/{folder}', 'folder')->name('messages.folder')->whereIn('folder', ['drafts', 'scheduled', 'sent']);
+            Route::delete('/replies/{reply}', 'destroyReply')->name('messages.reply.delete')->whereNumber('reply');
+            Route::get('/replies/{reply}/files/{number}', 'file')->name('messages.file')->whereNumber(['reply', 'number']);
+
+            Route::prefix('{kind}/{id}')->where(['kind' => implode('|', array_keys(MessageInbox::KINDS)), 'id' => '[a-f0-9]{24}'])->group(function () {
+                Route::get('/', 'show')->name('messages.show');
+                Route::put('/unread', 'unread')->name('messages.unread');
+                Route::delete('/', 'destroy')->name('messages.delete');
+                Route::post('/reply', 'reply')->name('messages.reply');
+            });
+        });
     }
 
     /* The texts and pictures of the website */

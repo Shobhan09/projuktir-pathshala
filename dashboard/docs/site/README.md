@@ -94,6 +94,22 @@ Both sides need `WEBSITE_KEY` = `DASHBOARD_KEY`, the API of the website needs `E
 be the address the browser uses. These accounts have no password here, so the apps do not work with them until they
 set one with "Forgot password".
 
+## Messages
+
+**Messages** in the menu has everything visitors send with a form of the website: contact, seminar, newsletter and
+blog comments. They stay in the database of the website (`server/src/controllers/admin/messagesController.js`, so the
+website needs its new version first); the number in the menu is how many are not read. The answers are in the table
+`site_replies` here (`app/Site/Reply.php`), their files in `storage/app/private/site-replies`.
+
+- An answer goes by email in the name that is chosen in "Reply as": the team, an admin or an instructor. The address is
+  always `MAIL_FROM_ADDRESS`, another one would be spam. What the person writes back goes to `WEBSITE_REPLY_TO`, or to
+  `WEBSITE_CONTACT_EMAIL` when that is empty: it does not come back into "Messages".
+- A draft, a planned answer and one that failed can still change. A sent one can not.
+- **Planned answers need a timer.** cPanel > Cron Jobs, every minute (`* * * * *`):
+  `cd ~/path-of-the-dashboard && /usr/local/bin/php artisan site:send-replies >/dev/null 2>&1`. Without it they wait, and
+  the page says so. Who runs `artisan schedule:run` every minute has it already.
+- "Delete" of a blog comment takes it off the website too.
+
 ## Repaired without a change in the files of EduEx 3.0.1
 
 | Problem                                              | Repaired in                                       |
