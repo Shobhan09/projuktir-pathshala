@@ -19,6 +19,7 @@ class StudentPaymentController
     private const METHODS = [
         '' => 'All methods',
         Payment::PAYMENT_METHOD_EPS => 'EPS',
+        Payment::PAYMENT_METHOD_BKASH => 'bKash',
         Payment::PAYMENT_METHOD_OFFLINE => 'Cash',
     ];
 

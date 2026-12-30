@@ -168,15 +168,18 @@ The teachers have "Batches" for their own courses, the students see both on thei
 | EPS: "Success" in the address counted as paid        | `EpsReturn.php`                                   |
 | The picture of an admin without a photo was missing  | `public/assets/images/avatar-1.png` (a new file)  |
 
-## EPS: sandbox and live
+## EPS and bKash: on, off, sandbox and live
 
-**Settings > Payment Gateways > EPS** decides how the students pay on the website (`EpsSettings.php`, `AddEpsForm.php`,
+**Settings > Payment Gateways > EPS** and **bKash** decide how the students pay on the website. Each has its own
+switch and its own two accounts (`GatewaySettings.php`, `AddGatewayForms.php`,
 `GatewayController.php`). Both accounts are kept there, encrypted with the `APP_KEY`, and one click changes between them. The
 website asks for them at `/api/site/payment-settings` with the secret key; the `EPS_...` lines of its `.env` do nothing.
 
 - **Sandbox** takes no real money. On the real website only the email addresses under "Who may test" see it.
 - An order keeps the account it was made with, also after a change. A test has a badge in **Orders**, and a note in its payment.
-- "Save and check the connection" only signs in at EPS, it makes no payment.
+- "Save and check the connection" only signs in, it makes no payment. For bKash the website does it
+  (`server/src/utils/bkash.js`): bKash allows two sign ins in an hour, and closes for an hour after more. So a refused
+  account is asked again after 30 minutes, or at once after a field changed.
 - With a new `APP_KEY` both accounts have to be typed again.
 
 ## Settings (.env)
@@ -205,7 +208,7 @@ every sign in (a teacher also sees the course), and the link of
 (`app/Site/SignInEmail.php`). 
 `WEBSITE_OFFICE_EMAIL` of the `.env` is the main address of the office. It gets a notice of its own whenever a student,
 teacher or admin signs up or in (`app/Site/OfficeNotice.php`): name, role, email address, time, place and device. It also gets one for
-every new order of the website: a cash order at once, an EPS order when it is paid.
+every new order of the website: a cash order at once, an EPS or bKash order when it is paid.
 The messages of the contact page go to `WEBSITE_CONTACT_EMAIL`. Without it they go to `info@projuktirpathshala.com` (`config/website.php`).
 Who wrote the message and gave an email address gets a thank you, in the language of the website (`message-received`).
 A student gets an email after ordering, and when the order is confirmed or cancelled, in the language of the website on the day

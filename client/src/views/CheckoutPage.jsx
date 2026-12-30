@@ -34,7 +34,7 @@ const rules = {
 };
 
 /* Only for signed in students, see app/checkout/page.jsx
-   payments: { methods, isTest }, how the student can pay now */
+   payments: { methods, tests }, how the student can pay now */
 export default function CheckoutPage({ payments }) {
     const { t } = useLanguage();
     const { items } = useCart();
@@ -75,7 +75,7 @@ function Checkout({ items, payments }) {
             total,
         });
         if (payUrl) {
-            window.location.assign(payUrl); // EPS. The cart stays until the payment is there: OrdersPage.jsx
+            window.location.assign(payUrl); // EPS or bKash. The cart stays until the payment is there: OrdersPage.jsx
             return;
         }
         navigate('/orders', { state: { newOrder: order.number }, replace: true });
@@ -113,7 +113,7 @@ function Checkout({ items, payments }) {
                 {!isFree && (
                     <div className="order-box">
                         <h2>{t(checkoutPage.paymentTitle)}</h2>
-                        <PaymentChoice methods={methods} method={method} isTest={payments?.isTest} onChange={setMethod} />
+                        <PaymentChoice methods={methods} method={method} tests={payments?.tests} onChange={setMethod} />
                     </div>
                 )}
             </div>

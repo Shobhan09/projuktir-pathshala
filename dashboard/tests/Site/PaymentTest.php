@@ -75,6 +75,22 @@ class PaymentTest extends TestCase
         $this->get("/admin/students/{$this->student->id}")->assertOk()->assertSee('1,400.00');
     }
 
+    public function test_an_order_paid_with_bkash_is_a_payment(): void
+    {
+        $logo = $this->makeCourse('Logo Design');
+        $order = $this->order('PP-8', [[$logo, 1000]], 1000, 'bkash', '20261230053527780972');
+        $order['payment'] += ['paymentId' => 'TR0011', 'trxId' => 'DIK20PG0H4', 'mode' => 'sandbox'];
+        $this->website('/api/site/orders', ['number' => 'PP-8', 'name' => 'Rahim', 'phone' => '01733662435', 'email' => 'rahim@company.com', 'courses' => ['Logo Design'],
+            'total' => 1000, 'method' => 'bkash', 'status' => 'confirmed', 'account' => str_repeat('b', 24), 'courseIds' => [$logo->id], 'paid' => $order])->assertOk();
+
+        $payment = Payment::sole();
+        $this->assertSame(['bkash', 'TR0011', 'DIK20PG0H4', 'DIK20PG0H4', '1000.00'],
+            [$payment->payment_method, $payment->bkash_payment_id, $payment->bkash_trx_id, $payment->transaction_id, $payment->amount]);
+        $this->assertStringContainsString('without real money', $payment->notes);
+        $this->actingAs($this->student)->get('/student/payments?method=bkash')->assertOk()->assertSee('Logo Design')->assertSee('DIK20PG0H4')->assertSee('bKash');
+        $this->actingAs($this->admin)->get("/admin/payments/{$payment->id}")->assertOk()->assertSee('PP-8');
+    }
+
     public function test_only_who_paid_opens_the_receipt(): void
     {
         config(['website.url' => 'http://website.test']);

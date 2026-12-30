@@ -10,8 +10,8 @@ class PersonNotice
     private const LINKS = ['pending' => '/orders', 'confirmed' => '/dashboard?page=my-courses', 'cancelled' => '/contact'];
 
     private const LABELS = [
-        'en' => ['Course', 'Order ID', 'Total', 'Payment', ['cash' => 'Cash at the campus', 'eps' => 'Online (EPS)', 'free' => 'Free course'], 'Batch', 'Roll number'],
-        'bn' => ['কোর্স', 'অর্ডার আইডি', 'মোট', 'পেমেন্ট', ['cash' => 'ক্যাম্পাসে নগদ', 'eps' => 'অনলাইন (EPS)', 'free' => 'ফ্রি কোর্স'], 'ব্যাচ', 'রোল নম্বর'],
+        'en' => ['Course', 'Order ID', 'Total', 'Payment', ['cash' => 'Cash at the campus', 'eps' => 'Online (EPS)', 'bkash' => 'bKash', 'free' => 'Free course'], 'Batch', 'Roll number'],
+        'bn' => ['কোর্স', 'অর্ডার আইডি', 'মোট', 'পেমেন্ট', ['cash' => 'ক্যাম্পাসে নগদ', 'eps' => 'অনলাইন (EPS)', 'bkash' => 'বিকাশ', 'free' => 'ফ্রি কোর্স'], 'ব্যাচ', 'রোল নম্বর'],
     ];
 
     /* $order: { number, name, email, total, method, courses: their names, language, places: [{ courseId, batch }] }
@@ -30,7 +30,7 @@ class PersonNotice
                 $course => implode(', ', $order['courses']),
                 $number => $order['number'],
                 $total => '৳'.number_format($order['total']),
-                $payment => $methods[$order['method']] ?? ucfirst($order['method']), // older orders: bkash, nagad, rocket
+                $payment => $methods[$order['method']] ?? ucfirst($order['method']), // older orders: nagad, rocket
                 $batch => $status === 'cancelled' ? '' : self::batches($order['places'] ?? [], $student, $language),
                 $roll => $student ? Roll::of($student->id) : '',
             ]),

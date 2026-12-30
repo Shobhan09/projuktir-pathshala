@@ -6,6 +6,7 @@ import { addMedia, deleteMedia } from '../controllers/admin/mediaController.js';
 import * as inboxOfAll from '../controllers/admin/messagesController.js';
 import * as sections from '../controllers/admin/sectionController.js';
 import { getWishlist, removeForStudent } from '../controllers/wishlistController.js';
+import { checkBkash } from '../controllers/admin/paymentController.js';
 import { checkId } from '../middleware/checkId.js';
 import { requireAdmin } from '../middleware/requireAdmin.js';
 import { uploadFile } from '../middleware/upload.js';
@@ -40,6 +41,9 @@ adminRoutes.delete('/media/:id', checkId, deleteMedia);
 /* Courses that students bought */
 adminRoutes.get('/orders', inbox.getOrders);
 adminRoutes.put('/orders/:id', checkId, inbox.changeOrder);
+
+/* "Save and check the connection" of bKash in the dashboard */
+adminRoutes.post('/payments/bkash/check', checkBkash);
 
 /* What visitors send with any form, in one list */
 adminRoutes.get('/inbox', inboxOfAll.getInbox);

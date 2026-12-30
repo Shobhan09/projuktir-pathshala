@@ -200,8 +200,8 @@ content.image = item.url; // "/uploads/1a2b3c.webp": save the url as it is
 ## 4. Orders
 
 A course of the type `live` or `offline` is bought online or offline, one of the type `video` or `free` only
-as recorded. The student pays in cash at the campus or online with EPS. Our team
-confirms the cash orders. An EPS order is confirmed by itself.
+as recorded. The student pays in cash at the campus or online with EPS or bKash. Our team
+confirms the cash orders. An online order is confirmed by itself.
 
 | Request                            | What it does                                          |
 | ---------------------------------- | ----------------------------------------------------- |
@@ -213,6 +213,8 @@ confirms the cash orders. An EPS order is confirmed by itself.
   Settings > Payment Gateways.
 - `cash`: `confirmed` when the money is there. `eps`: `payment.paidAt` is there when EPS has the money. An `eps`
   order that stays `pending` was not paid, or EPS did not answer: look for `payment.transactionId` at EPS.
+- `bkash`: the same, with `payment.paymentId` and `payment.trxId` of bKash. Very old `bkash` orders have a `sender` and no
+  `paidAt`: our team looks for that money.
 - Orders can not be deleted. After `cancelled` the student can order the course again.
 - A student orders a course once. Again only after its modules or classes have changed (a new, removed or renamed
   one) and the first order is `confirmed`.

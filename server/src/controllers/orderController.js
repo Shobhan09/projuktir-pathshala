@@ -5,27 +5,32 @@ import { Order } from '../models/Order.js';
 import { ApiError } from '../utils/ApiError.js';
 import { checkForm, oneOf, phone, text } from '../utils/checkForm.js';
 import { readLanguage, sendOrderNotice } from '../utils/emails.js';
-import { makeTransactionId, startPayment } from '../utils/eps.js';
-import { askAboutPayment } from '../utils/epsOrders.js';
-import { findEpsMode } from '../utils/epsSettings.js';
+import { makeTransactionId } from '../utils/eps.js';
 import { oneAtATime } from '../utils/oneAtATime.js';
+import { isOnlinePayment, onlinePayments } from '../utils/onlinePayments.js';
+import { askAboutPayment } from '../utils/paymentOrders.js';
+import { findMode } from '../utils/paymentSettings.js';
 import { readCoupon, readItems } from '../utils/prices.js';
 
-const METHODS = ['cash', 'eps']; // the ids in checkoutPage.paymentMethods
+const METHODS = ['cash', ...Object.keys(onlinePayments)]; // the ids in checkoutPage.paymentMethods
 
 /* GET /api/orders: the orders of the signed in student, the newest first.
    An online payment that did not work is no order for the student */
 export async function getMyOrders(request, response) {
     const orders = await Order.find({ user: request.user._id }).sort({ createdAt: -1 });
-    await Promise.all(orders.filter(isWaitingForEps).map((order) => askAboutPayment(order)));
-    const isShown = ({ status, payment }) => status !== 'cancelled' || payment?.method !== 'eps' || payment.paidAt;
+    await Promise.all(orders.filter(isWaitingOnline).map((order) => askAboutPayment(order)));
+    const isShown = ({ status, payment }) => status !== 'cancelled' || !isOnlinePayment(payment) || payment.sender || payment.paidAt;
     response.json({ orders: orders.filter(isShown).map(toPublic) });
 }
 
-/* GET /api/orders/methods: how this student can pay now. isTest: EPS takes no real money */
+/* GET /api/orders/methods: { methods, tests }, how this student can pay now. tests: the ones without real money */
 export async function getMethods(request, response) {
-    const mode = await findEpsMode(request.user);
-    response.json({ methods: METHODS.filter((method) => method !== 'eps' || mode), isTest: mode === 'sandbox' });
+    const modes = { cash: 'live' };
+    for (const method of Object.keys(onlinePayments)) modes[method] = await findMode(method, request.user);
+    response.json({
+        methods: METHODS.filter((method) => modes[method]),
+        tests: METHODS.filter((method) => modes[method] === 'sandbox'),
+    });
 }
 
 /* POST /api/orders/coupon  { code, items }: what the coupon takes off */
@@ -36,7 +41,7 @@ export async function checkCoupon(request, response) {
 
 /* POST /api/orders  { items, coupon, total, name, phone, method }
    total: what the student saw. When a price has changed since then, nothing is saved.
-   Gives { order }, for EPS also payUrl: the page where the student pays */
+   Gives { order }, for an online payment also payUrl: the page where the student pays */
 export async function addOrder(request, response) {
     await oneAtATime(request.user.id, () => makeOrder(request, response));
 }
@@ -53,14 +58,15 @@ async function makeOrder(request, response) {
         ...(total > 0 && { method: oneOf(METHODS) }),
     });
     if (body.total !== total) throw new ApiError(409, messages.priceChanged);
-    const isEps = method === 'eps';
-    const mode = isEps ? await findEpsMode(user) : null;
-    if (isEps && !mode) throw new ApiError(503, messages.epsOff);
+    const online = total > 0 ? onlinePayments[method] : undefined;
+    const mode = online && (await findMode(method, user));
+    if (online && !mode) throw new ApiError(503, messages.onlineOff);
     await checkNotBought(user, items);
 
-    const transactionId = isEps ? makeTransactionId() : undefined;
-    const payUrl =
-        isEps && (await startPayment({ mode, transactionId, total, name, phone: mobile, email: user.email, items }));
+    const transactionId = online && makeTransactionId();
+    const { payUrl, paymentId } = online
+        ? await online.startPayment({ mode, transactionId, total, name, phone: mobile, email: user.email, items })
+        : {};
 
     const order = await saveOrder({
         user: user._id,
@@ -72,36 +78,59 @@ async function makeOrder(request, response) {
         coupon: coupon?.code,
         discount: coupon?.discount,
         total,
-        payment: total > 0 ? { method, ...(isEps && { transactionId, mode }) } : undefined,
+        payment: total > 0 ? { method, ...(online && { transactionId, mode }), ...(paymentId && { paymentId }) } : undefined,
         status: total > 0 ? 'pending' : 'confirmed', // nothing to check in a free order
     });
-    if (!isEps) sendOrderNotice(order); // for EPS when the money is there: epsOrders.js
+    if (!online) sendOrderNotice(order); // for the others when the money is there: paymentOrders.js
     response.status(201).json({ order: toPublic(order), ...(payUrl && { payUrl }) });
 }
 
 /* /api/orders/eps/<transactionId>, or with /back at the end when the student did not pay: EPS sends the
    student back here. What stands in the address does not count for the money, we ask EPS */
 export async function finishEps(request, response) {
-    const order = await Order.findOne({
-        'payment.method': 'eps',
-        'payment.transactionId': String(request.params.transactionId),
-    });
+    const order = await findPayment('eps', request);
     if (order && !order.payment.paidAt) await askAboutPayment(order, request.params.result === 'back');
+    showResult(order, response);
+}
 
+/* /api/orders/bkash/<transactionId>?paymentID=…&status=success, failure or cancel: bKash sends the student back here.
+   The money only moves when we take it now, so nobody pays for an order that was cancelled in the meantime */
+export async function finishBkash(request, response) {
+    const order = await oneAtATime(`bkash ${request.params.transactionId}`, async () => {
+        const found = await findPayment('bkash', request);
+        if (!found || found.payment.paidAt) return found;
+
+        const { paymentId, mode } = found.payment;
+        if (request.query.paymentID !== paymentId) return found; // not from bKash
+        const isTaken =
+            request.query.status === 'success' &&
+            found.status === 'pending' &&
+            (await onlinePayments.bkash.takePayment({ paymentId, mode }));
+        await askAboutPayment(found, !isTaken);
+        return found;
+    });
+    showResult(order, response);
+}
+
+function findPayment(method, { params }) {
+    return Order.findOne({ 'payment.method': method, 'payment.transactionId': String(params.transactionId) });
+}
+
+function showResult(order, response) {
     const isOpen = order && order.status !== 'cancelled';
     response.redirect(303, `${config.siteUrl}${isOpen ? `/orders?new=${order.number}` : '/checkout?payment=failed'}`);
 }
 
-function isWaitingForEps({ status, payment }) {
-    return status === 'pending' && payment?.method === 'eps';
+function isWaitingOnline({ status, payment }) {
+    return status === 'pending' && isOnlinePayment(payment) && Boolean(payment.transactionId) && !payment.sender;
 }
 
 /* A course is bought once. Again only when its modules or classes have changed since the confirmed order */
 async function checkNotBought(user, items) {
     const orders = await Order.find({ user: user._id });
 
-    // The student left the page of EPS and tries again. The old payment may be there after all
-    for (const order of orders.filter(isWaitingForEps).filter((order) => hasCourse(order, items))) {
+    // The student left the page to pay and tries again. The old payment may be there after all
+    for (const order of orders.filter(isWaitingOnline).filter((order) => hasCourse(order, items))) {
         await askAboutPayment(order, true);
     }
     const active = orders.filter(({ status }) => status !== 'cancelled');

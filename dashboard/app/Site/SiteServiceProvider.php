@@ -54,11 +54,14 @@ class SiteServiceProvider extends ServiceProvider
             ->post('/api/site/accounts/{account}', [AccountController::class, 'open'])
             ->where('account', '[a-f0-9]{24}');
         Route::middleware(WebsiteOnly::class)
+            ->post('/api/site/accounts/{account}/photo', [AccountController::class, 'photo'])
+            ->where('account', '[a-f0-9]{24}');
+        Route::middleware(WebsiteOnly::class)
             ->post('/api/site/mail/{kind}', [MailController::class, 'send'])
             ->whereIn('kind', array_filter(array_keys(SiteMail::TEXTS), fn ($kind) => ! preg_match('/^(office-|order-|teacher-|reply$)/', $kind)));
         Route::middleware(WebsiteOnly::class)->post('/api/site/sign-in', [AccountController::class, 'signIn']);
         Route::middleware(WebsiteOnly::class)->post('/api/site/orders', [OfficeNotice::class, 'order']);
-        Route::middleware(WebsiteOnly::class)->post('/api/site/payment-settings', fn () => response()->json(['eps' => EpsSettings::forWebsite()])
+        Route::middleware(WebsiteOnly::class)->post('/api/site/payment-settings', fn () => response()->json(GatewaySettings::forWebsite())
             ->header('Cache-Control', 'no-store'));
         Route::middleware(WebsiteOnly::class)->post('/api/site/messages', [OfficeNotice::class, 'message']);
         Route::middleware('web')->get('/site-door/{token}', [AccountController::class, 'enter'])
@@ -84,7 +87,7 @@ class SiteServiceProvider extends ServiceProvider
         Route::pushMiddlewareToGroup('web', AddWishlist::class);
         Route::pushMiddlewareToGroup('web', AddBatches::class);
         Route::pushMiddlewareToGroup('web', AddTeacherForm::class);
-        Route::pushMiddlewareToGroup('web', AddEpsForm::class);
+        Route::pushMiddlewareToGroup('web', AddGatewayForms::class);
         Route::pushMiddlewareToGroup('web', LockedTeacher::class);
         Route::pushMiddlewareToGroup('api', LockedTeacher::class);
         $this->addPages();
@@ -96,10 +99,10 @@ class SiteServiceProvider extends ServiceProvider
             }
         });
         $this->callAfterResolving(ExceptionHandler::class, fn (ExceptionHandler $handler) => ErrorPages::listen($handler));
-        // After a mistake in the form the secrets of EPS are not kept in the session
+        // After a mistake in the form the secrets of EPS and bKash are not kept in the session
         $this->callAfterResolving(ExceptionHandler::class, function (ExceptionHandler $handler) {
             if (method_exists($handler, 'dontFlash')) {
-                $handler->dontFlash(['eps.sandbox.password', 'eps.sandbox.hash_key', 'eps.live.password', 'eps.live.hash_key']);
+                $handler->dontFlash(GatewaySettings::secretFields());
             }
         });
 

@@ -58,6 +58,17 @@ class AccountTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_the_website_shows_the_picture_of_the_dashboard(): void
+    {
+        $photo = fn () => $this->withHeader('X-Dashboard-Key', 'only-for-the-tests-only-for-the-tests')->postJson(self::URL.'/photo')->assertOk()->json('photo');
+        $this->postJson(self::URL.'/photo')->assertUnauthorized();
+        $this->assertNull($photo()); // no such account
+        $this->open()->assertOk();
+        $this->assertStringEndsWith('/client-01.png', $photo());
+        User::where('email', 'new@example.com')->update(['profile_photo' => 'profiles/me.png']);
+        $this->assertStringEndsWith('/storage/profiles/me.png', $photo());
+    }
+
     public function test_an_address_can_open_another_page_of_the_dashboard(): void
     {
         $go = function (string $query) {

@@ -13,21 +13,23 @@ const itemSchema = new Schema(
     { _id: false }
 );
 
-/* cash: paid at the campus. eps: paid online, with the number of the payment at EPS.
-   Older orders have bkash, nagad or rocket, with the number of the sender */
+/* cash: paid at the campus. eps, bkash: paid online, see utils/onlinePayments.js.
+   The oldest orders have bkash, nagad or rocket with the number of the sender, and no mode */
 const paymentSchema = new Schema(
     {
         method: required(String), // id in checkoutPage.paymentMethods
         sender: String,
-        transactionId: String,
-        mode: { type: String, enum: ['sandbox', 'live'] }, // of EPS. sandbox: a test, without real money
-        paidAt: Date, // EPS said that the money is there
+        transactionId: String, // ours
+        paymentId: String, // of bKash
+        trxId: String, // of bKash, the student has it in the SMS
+        mode: { type: String, enum: ['sandbox', 'live'] }, // sandbox: a test, without real money
+        paidAt: Date, // EPS or bKash said that the money is there
     },
     { _id: false }
 );
 
 /* A student buys one or more courses.
-   pending    waits for the cash, or for the answer of EPS
+   pending    waits for the cash, or for the answer of EPS or bKash
    confirmed  the payment is there, the student is in the course
    cancelled  not paid */
 const orderSchema = new Schema(

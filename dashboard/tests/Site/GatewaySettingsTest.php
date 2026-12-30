@@ -6,7 +6,7 @@ use App\Models\PaymentGatewaySetting;
 use App\Models\User;
 use App\Services\PaymentGateways\EpsGatewayService;
 use App\Services\PaymentGatewayService;
-use App\Site\EpsSettings;
+use App\Site\GatewaySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\Http;
 use Mhquickdev\LicenseClient\Http\Middleware\LicenseCheckMiddleware;
 use Tests\TestCase;
 
-/* The two accounts of EPS in Settings > Payment Gateways, and how the website gets them */
-class EpsSettingsTest extends TestCase
+/* The two accounts of EPS and of bKash in Settings > Payment Gateways, and how the website gets them */
+class GatewaySettingsTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -26,6 +26,8 @@ class EpsSettingsTest extends TestCase
     private const DEMO = ['merchant_id' => 'demo-m', 'store_id' => 'demo-s', 'username' => 'demo@example.com', 'password' => 'demo-secret', 'hash_key' => 'demo-hash'];
 
     private const SHOP = ['merchant_id' => 'shop-m', 'store_id' => 'shop-s', 'username' => 'shop@example.com', 'password' => 'shop-secret', 'hash_key' => 'shop-hash'];
+
+    private const BKASH = ['app_key' => 'app-k', 'app_secret' => 'app-secret', 'username' => 'bkash-u', 'password' => 'bkash-secret'];
 
     protected function setUp(): void
     {
@@ -38,7 +40,7 @@ class EpsSettingsTest extends TestCase
 
     public function test_the_admin_changes_between_sandbox_and_live(): void
     {
-        $this->send(['mode' => 'sandbox', 'eps' => ['sandbox' => self::DEMO, 'live' => self::SHOP], 'testers' => "One@Example.com,\ntwo@example.com one@example.com"])
+        $this->send(['mode' => 'sandbox', 'gateway' => ['sandbox' => self::DEMO, 'live' => self::SHOP], 'testers' => "One@Example.com,\ntwo@example.com one@example.com"])
             ->assertSessionHasNoErrors()->assertRedirect(route('admin.settings.gateways.index').'#eps-form');
         $eps = $this->website();
         $this->assertSame([true, 'sandbox', ['one@example.com', 'two@example.com']], [$eps['isOn'], $eps['mode'], $eps['testers']]);
@@ -52,7 +54,7 @@ class EpsSettingsTest extends TestCase
             $this->assertStringNotContainsString($secret, $row);
         }
         $empty = ['password' => '', 'hash_key' => ''];
-        $this->send(['mode' => 'live', 'eps' => ['sandbox' => $empty + self::DEMO, 'live' => $empty + self::SHOP]])->assertSessionHasNoErrors();
+        $this->send(['mode' => 'live', 'gateway' => ['sandbox' => $empty + self::DEMO, 'live' => $empty + self::SHOP]])->assertSessionHasNoErrors();
         $eps = $this->website();
         $this->assertSame(['live', 'shop-secret', 'demo-hash'], [$eps['mode'], $eps['accounts']['live']['password'], $eps['accounts']['sandbox']['hashKey']]);
         $this->assertSame('shop-secret', app(EpsGatewayService::class)->credentials()['password']);
@@ -64,12 +66,12 @@ class EpsSettingsTest extends TestCase
 
     public function test_an_account_with_empty_fields_can_not_be_chosen(): void
     {
-        $this->send(['mode' => 'sandbox', 'eps' => ['sandbox' => self::DEMO]])->assertSessionHasNoErrors();
-        $this->send(['mode' => 'live', 'eps' => ['sandbox' => self::DEMO, 'live' => ['hash_key' => ''] + self::SHOP]])->assertSessionHasErrors('mode');
-        $this->assertNull(session()->getOldInput('eps.live.password'));
-        $this->assertSame('shop-m', session()->getOldInput('eps.live.merchant_id'));
+        $this->send(['mode' => 'sandbox', 'gateway' => ['sandbox' => self::DEMO]])->assertSessionHasNoErrors();
+        $this->send(['mode' => 'live', 'gateway' => ['sandbox' => self::DEMO, 'live' => ['hash_key' => ''] + self::SHOP]])->assertSessionHasErrors('mode');
+        $this->assertNull(session()->getOldInput('gateway.live.password'));
+        $this->assertSame('shop-m', session()->getOldInput('gateway.live.merchant_id'));
         $this->send(['mode' => 'other'])->assertSessionHasErrors('mode');
-        $this->send(['mode' => 'sandbox', 'eps' => ['sandbox' => self::DEMO], 'testers' => 'nobody'])->assertSessionHasErrors('testers');
+        $this->send(['mode' => 'sandbox', 'gateway' => ['sandbox' => self::DEMO], 'testers' => 'nobody'])->assertSessionHasErrors('testers');
         $eps = $this->website();
         $this->assertSame('sandbox', $eps['mode']);
         $this->assertNull($eps['accounts']['live']);
@@ -78,12 +80,47 @@ class EpsSettingsTest extends TestCase
     public function test_the_connection_is_checked_with_the_right_account(): void
     {
         Http::fake(['https://pgapi.eps.com.bd/*' => Http::response(['token' => 'token']), 'https://sandboxpgapi.eps.com.bd/*' => Http::response(['token' => null, 'errorMessage' => 'wrong'])]);
-        $form = ['mode' => 'sandbox', 'eps' => ['sandbox' => self::DEMO, 'live' => self::SHOP]];
+        $form = ['mode' => 'sandbox', 'gateway' => ['sandbox' => self::DEMO, 'live' => self::SHOP]];
         $this->send($form + ['check' => 'live'])->assertSessionHasNoErrors();
         Http::assertSent(fn (Request $request) => $request->url() === 'https://pgapi.eps.com.bd/v1/Auth/GetToken' && $request['userName'] === 'shop@example.com');
         $this->send($form + ['check' => 'sandbox'])->assertRedirect(); // says that EPS did not accept it
         Http::assertSentCount(2);
         $this->assertSame('sandbox', $this->website()['mode']);
+    }
+
+    public function test_bkash_is_switched_on_and_off_by_itself(): void
+    {
+        $eps = $this->website();
+        $this->assertFalse($this->website('bkash')['isOn']);
+        $this->send(['mode' => 'sandbox', 'form' => 'bkash'], 'bkash')->assertSessionHasErrors('mode'); // no account yet
+        $this->get(self::PAGE)->assertOk()->assertSee('Please fill in all fields of Sandbox (test) first.')->assertSee('id="bkash-form"', false);
+
+        $this->send(['mode' => 'sandbox', 'gateway' => ['sandbox' => self::BKASH]], 'bkash')
+            ->assertSessionHasNoErrors()->assertRedirect(route('admin.settings.gateways.index').'#bkash-form');
+        $bkash = $this->website('bkash');
+        $this->assertSame([true, 'sandbox', null], [$bkash['isOn'], $bkash['mode'], $bkash['accounts']['live']]);
+        $this->assertSame(['appKey' => 'app-k', 'appSecret' => 'app-secret', 'username' => 'bkash-u', 'password' => 'bkash-secret'], $bkash['accounts']['sandbox']);
+        $this->assertSame($eps, $this->website()); // EPS did not change
+        $this->get(self::PAGE)->assertSee('app-k')->assertDontSee('app-secret')->assertDontSee('bkash-secret');
+        $this->assertStringNotContainsString('bkash-secret', DB::table('payment_gateway_settings')->where('identifier', 'bkash')->value('credentials'));
+
+        $this->send(['is_enabled' => null, 'mode' => 'sandbox', 'gateway' => ['sandbox' => ['app_secret' => '', 'password' => ''] + self::BKASH]], 'bkash')->assertSessionHasNoErrors();
+        $bkash = $this->website('bkash');
+        $this->assertSame([false, 'app-secret'], [$bkash['isOn'], $bkash['accounts']['sandbox']['appSecret']]); // off, and still saved
+    }
+
+    public function test_the_website_checks_the_account_of_bkash(): void
+    {
+        config(['website.url' => 'http://website.test']);
+        Http::fake(['http://website.test/api/admin/payments/bkash/check' => Http::sequence()->push(['problem' => null])->push(['problem' => '9999 Invalid'])->push('', 502)]);
+        $form = ['mode' => 'sandbox', 'check' => 'sandbox', 'gateway' => ['sandbox' => self::BKASH]];
+        foreach (['bKash accepts the account', 'bKash did not accept', 'there was no answer'] as $text) {
+            $this->send($form, 'bkash')->assertSessionHasNoErrors();
+            $this->get(self::PAGE)->assertSee($text);
+        }
+        Http::assertSent(fn (Request $request) => $request['mode'] === 'sandbox' && $request['appSecret'] === 'app-secret' && $request->hasHeader('X-Dashboard-Key'));
+        $this->send(['is_enabled' => null, 'check' => 'live'] + $form, 'bkash');
+        Http::assertSentCount(3); // nothing to check
     }
 
     public function test_what_the_form_of_eduex_saved_still_works(): void
@@ -106,17 +143,17 @@ class EpsSettingsTest extends TestCase
         $this->postJson('/api/site/payment-settings', [], ['X-Dashboard-Key' => 'wrong'])->assertUnauthorized();
         $this->actingAs(User::factory()->create(['role' => 'student']));
         $this->assertNotSame(200, $this->get(self::PAGE)->status());
-        $this->send(['mode' => 'live', 'eps' => ['live' => self::SHOP]]);
-        $this->assertSame([], EpsSettings::get()['accounts']['live']);
+        $this->send(['mode' => 'live', 'gateway' => ['live' => self::SHOP]]);
+        $this->assertSame([], GatewaySettings::get('eps')['accounts']['live']);
     }
 
-    private function send(array $form)
+    private function send(array $form, string $gateway = 'eps')
     {
-        return $this->from(self::PAGE)->put(self::PAGE.'/eps', $form + ['is_enabled' => 1]);
+        return $this->from(self::PAGE)->put(self::PAGE."/$gateway", $form + ['is_enabled' => 1]);
     }
 
-    private function website(): array
+    private function website(string $gateway = 'eps'): array
     {
-        return $this->postJson('/api/site/payment-settings', [], ['X-Dashboard-Key' => 'only-for-the-tests-only-for-the-tests'])->assertOk()->json('eps');
+        return $this->postJson('/api/site/payment-settings', [], ['X-Dashboard-Key' => 'only-for-the-tests-only-for-the-tests'])->assertOk()->json($gateway);
     }
 }

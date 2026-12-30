@@ -2,7 +2,7 @@ import { createHmac, randomInt } from 'node:crypto';
 import { config } from '../config/env.js';
 import { messages } from '../constants/messages.js';
 import { ApiError } from './ApiError.js';
-import { getEpsSettings } from './epsSettings.js';
+import { getAccount } from './paymentSettings.js';
 
 /* EPS (Easy Payment System): cards, bKash, Nagad ... on the page of EPS.
 
@@ -24,10 +24,10 @@ export function makeTransactionId() {
     return `${time}${randomInt(100000, 1000000)}`;
 }
 
-/* Gives the address of the page of EPS. order: { mode, transactionId, total, name, phone, email, items } */
+/* Gives { payUrl }, the page of EPS. order: { mode, transactionId, total, name, phone, email, items } */
 export async function startPayment({ mode, transactionId, total, name, phone, email, items }) {
     const returnUrl = `${config.siteUrl}/api/orders/eps/${transactionId}`;
-    const eps = await getAccount(mode);
+    const eps = await getEps(mode);
     const answer = await askEps(eps, 'POST', '/v1/EPSEngine/InitializeEPS', transactionId, {
         merchantId: eps.merchantId,
         storeId: eps.storeId,
@@ -55,30 +55,30 @@ export async function startPayment({ mode, transactionId, total, name, phone, em
     });
 
     if (!/^https:\/\//.test(answer.RedirectURL ?? '')) fail('InitializeEPS', answer.ErrorMessage);
-    return answer.RedirectURL;
+    return { payUrl: answer.RedirectURL };
 }
 
-/* What EPS knows about the payment: "paid", "waiting", "failed",
+/* What EPS knows about the payment: { answer }, which is "paid", "waiting", "failed",
    or "wrong": there is money, but not the amount of the order. Our team has to look at it */
 export async function readPayment({ mode, transactionId, total }) {
     const path = `/v1/EPSEngine/CheckMerchantTransactionStatus?merchantTransactionId=${transactionId}`;
-    const answer = await askEps(await getAccount(mode), 'GET', path, transactionId);
+    const answer = await askEps(await getEps(mode), 'GET', path, transactionId);
     const status = String(answer.Status ?? '').toLowerCase();
 
     if (status === 'success') {
         const isOurs = answer.MerchantTransactionId === transactionId && Number(answer.TotalAmount) === total;
-        if (isOurs) return 'paid';
+        if (isOurs) return { answer: 'paid' };
         console.error(`EPS: payment ${transactionId} is not the ${total} taka of the order`);
-        return 'wrong';
+        return { answer: 'wrong' };
     }
     // "Cancel" is also the answer while the page of EPS is still open and nobody has paid yet. So it says
-    // nothing by itself: the order ends when the student comes back, or after a day (epsOrders.js)
-    return /^(fail|declin|expire)/.test(status) ? 'failed' : 'waiting';
+    // nothing by itself: the order ends when the student comes back, or after a day (paymentOrders.js)
+    return { answer: /^(fail|declin|expire)/.test(status) ? 'failed' : 'waiting' };
 }
 
-async function getAccount(mode) {
-    const account = (await getEpsSettings()).accounts[mode];
-    if (!account) throw new ApiError(503, messages.epsOff);
+async function getEps(mode) {
+    const account = await getAccount('eps', mode);
+    if (!account) throw new ApiError(503, messages.onlineOff);
     return { ...account, url: config.epsTestUrl || SERVERS[mode] };
 }
 

@@ -68,15 +68,15 @@
             <div>
                 <b>৳{{ number_format($order['total']) }}</b>
                 @if (isset($order['payment']))
-                    <small>{{ ['cash' => AdminLanguage::pick('ক্যাশ পেমেন্ট', 'Cash payment'), 'eps' => 'EPS'][$order['payment']['method']] ?? ucfirst($order['payment']['method']) }} {{ $order['payment']['sender'] ?? '' }}</small>
+                    <small>{{ ['cash' => AdminLanguage::pick('ক্যাশ পেমেন্ট', 'Cash payment'), 'eps' => 'EPS', 'bkash' => 'bKash'][$order['payment']['method']] ?? ucfirst($order['payment']['method']) }} {{ $order['payment']['sender'] ?? '' }}</small>
                     @if (($order['payment']['mode'] ?? '') === 'sandbox')
                         <small><span class="badge badge-warning">{{ AdminLanguage::pick('টেস্ট, আসল টাকা নয়', 'Test, no real money') }}</span></small>
                     @endif
                     @isset($order['payment']['transactionId'])
-                        <small>TrxID: {{ $order['payment']['transactionId'] }}</small>
+                        <small>TrxID: {{ $order['payment']['trxId'] ?? $order['payment']['transactionId'] }}</small>
                     @endisset
                     @isset($order['payment']['paidAt'])
-                        <small>{{ AdminLanguage::pick('EPS টাকা পেয়েছে', 'Paid, checked with EPS') }}: {{ $time($order['payment']['paidAt']) }}</small>
+                        <small>{{ AdminLanguage::pick('টাকা পাওয়া গেছে, যাচাই করা', 'Paid, checked with '.($order['payment']['method'] === 'bkash' ? 'bKash' : 'EPS')) }}: {{ $time($order['payment']['paidAt']) }}</small>
                     @endisset
                 @else
                     <small>{{ AdminLanguage::pick('ফ্রি', 'Free') }}</small>

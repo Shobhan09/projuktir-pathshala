@@ -132,7 +132,7 @@ test('another amount does not pay the order', async () => {
 });
 
 test('who goes back without paying can order again, and a late payment is not lost', async () => {
-    const { checkOpenPayments } = await import('../src/utils/epsOrders.js');
+    const { checkOpenPayments } = await import('../src/utils/paymentOrders.js');
     const student = await openStudent();
     const { id } = await startOrder(student);
     assert.equal(payments.get(id).failUrl, `http://website.test/api/orders/eps/${id}/back`);
@@ -149,7 +149,7 @@ test('who goes back without paying can order again, and a late payment is not lo
 });
 
 test('who pays and closes the browser is found', async () => {
-    const { checkOpenPayments } = await import('../src/utils/epsOrders.js');
+    const { checkOpenPayments } = await import('../src/utils/paymentOrders.js');
     const student = await openStudent();
     const { order, id } = await startOrder(student);
     const readStatus = async () => (await Order.findOne({ number: order.number })).status;
@@ -167,7 +167,7 @@ test('who pays and closes the browser is found', async () => {
 });
 
 test('an order nobody pays waits for a day', async (context) => {
-    const { checkOpenPayments } = await import('../src/utils/epsOrders.js');
+    const { checkOpenPayments } = await import('../src/utils/paymentOrders.js');
     const student = await openStudent();
     const { order } = await startOrder(student);
     const readStatus = async () => (await Order.findOne({ number: order.number })).status;
@@ -186,17 +186,21 @@ test('the checkout has cash and EPS, also when older methods were saved', async 
     const { getFirstContent } = await import('../src/content/sections.js');
     const readMethods = async () =>
         (await openBrowser()('GET', '/content')).data.sections.checkoutPage.paymentMethods.map(({ id }) => id);
-    assert.deepEqual(await readMethods(), ['cash', 'eps']);
+    assert.deepEqual(await readMethods(), ['cash', 'bkash', 'eps']);
 
     const old = { ...getFirstContent('checkoutPage'), paymentMethods: [{ id: 'bkash' }] };
     await Section.create({ _id: 'checkoutPage', content: old });
-    assert.deepEqual(await readMethods(), ['cash', 'eps']);
+    assert.deepEqual(await readMethods(), ['cash', 'bkash', 'eps']);
+    await Section.deleteOne({ _id: 'checkoutPage' });
+    const before = getFirstContent('checkoutPage').paymentMethods.filter(({ id }) => id !== 'bkash');
+    await Section.create({ _id: 'checkoutPage', content: { ...getFirstContent('checkoutPage'), paymentMethods: before } });
+    assert.deepEqual(await readMethods(), ['cash', 'bkash', 'eps']);
     await Section.deleteOne({ _id: 'checkoutPage' });
 });
 
 test('the checkout asks how the student can pay', async () => {
     const { data } = await (await openStudent())('GET', '/orders/methods');
-    assert.deepEqual(data, { methods: ['cash', 'eps'], isTest: true });
+    assert.deepEqual(data, { methods: ['cash', 'eps'], tests: ['eps'] });
     assert.equal((await openBrowser()('GET', '/orders/methods')).status, 401);
 });
 
@@ -235,7 +239,7 @@ test('questions of the same moment use one token, but never an old one', async (
     const { id } = await startOrder(await openStudent());
     const ask = () => readPayment({ mode: 'sandbox', transactionId: id, total: 4990 });
     const before = tokens;
-    for (let i = 0; i < 5; i += 1) assert.equal(await ask(), 'waiting');
+    for (let i = 0; i < 5; i += 1) assert.deepEqual(await ask(), { answer: 'waiting' });
     assert.equal(tokens, before);
 
     context.mock.timers.enable({ apis: ['Date'], now: Date.now() + 48 * 60 * 60 * 1000 });

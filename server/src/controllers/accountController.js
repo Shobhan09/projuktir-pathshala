@@ -16,6 +16,16 @@ export async function getAccount(request, response) {
     response.json({ user: user && user.toPublic() });
 }
 
+/* GET /api/account/photo: { photo }, the address of the picture in the dashboard, or null. The header asks for it
+   after the page is there, so a slow dashboard keeps nobody waiting */
+export async function getPhoto(request, response) {
+    const { user } = request;
+    response.set('Cache-Control', 'no-store');
+    if (!hasDashboard || user.role === 'admin') return response.json({ photo: null });
+    const { photo } = await askDashboard(`/api/site/accounts/${user.id}/photo`, {});
+    response.json({ photo: photo ?? null });
+}
+
 /* POST /api/account/sign-up */
 export async function signUp(request, response) {
     const { role } = checkForm(request.body, { role: oneOf(['student', 'teacher']) });

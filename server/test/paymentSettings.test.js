@@ -75,14 +75,14 @@ test('the admin decides how the students pay', async (context) => {
     const { send } = await openStudent();
     const read = async () => (await send('GET', '/orders/methods')).data;
 
-    assert.deepEqual(await read(), { methods: ['cash', 'eps'], isTest: true });
+    assert.deepEqual(await read(), { methods: ['cash', 'eps'], tests: ['eps'] });
     await change(context, { mode: 'live' });
-    assert.deepEqual(await read(), { methods: ['cash', 'eps'], isTest: false });
+    assert.deepEqual(await read(), { methods: ['cash', 'eps'], tests: [] });
     await change(context, { isOn: false });
-    assert.deepEqual(await read(), { methods: ['cash'], isTest: false });
+    assert.deepEqual(await read(), { methods: ['cash'], tests: [] });
     assert.equal((await send('POST', '/orders', order)).status, 503);
     await change(context, { mode: 'live', accounts: { sandbox: account('demo'), live: null } });
-    assert.deepEqual(await read(), { methods: ['cash'], isTest: false });
+    assert.deepEqual(await read(), { methods: ['cash'], tests: [] });
 });
 
 test('an order keeps the account it was made with', async (context) => {
@@ -110,8 +110,8 @@ test('on the real website only the testers have the sandbox', async (context) =>
     const [tester, other] = [await openStudent(), await openStudent()];
     await change(context, { testers: [tester.email] });
 
-    assert.deepEqual((await tester.send('GET', '/orders/methods')).data, { methods: ['cash', 'eps'], isTest: true });
-    assert.deepEqual((await other.send('GET', '/orders/methods')).data, { methods: ['cash'], isTest: false });
+    assert.deepEqual((await tester.send('GET', '/orders/methods')).data, { methods: ['cash', 'eps'], tests: ['eps'] });
+    assert.deepEqual((await other.send('GET', '/orders/methods')).data, { methods: ['cash'], tests: [] });
     assert.equal((await other.send('POST', '/orders', order)).status, 503);
     assert.equal((await tester.send('POST', '/orders', order)).status, 201);
 });
@@ -122,6 +122,6 @@ test('the last settings stay when the dashboard does not answer', async (context
     await send('GET', '/orders/methods');
     isDown = true;
     await change(context, { isOn: false });
-    assert.deepEqual((await send('GET', '/orders/methods')).data, { methods: ['cash', 'eps'], isTest: false });
+    assert.deepEqual((await send('GET', '/orders/methods')).data, { methods: ['cash', 'eps'], tests: [] });
     isDown = false;
 });

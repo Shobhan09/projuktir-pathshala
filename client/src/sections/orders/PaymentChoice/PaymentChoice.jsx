@@ -2,9 +2,9 @@ import { useLanguage } from '../../../context/LanguageContext';
 import { checkoutPage } from '../../../content/sections';
 import './PaymentChoice.css';
 
-/* The student chooses cash or EPS. Under EPS are the cards and wallets its page can take
-   isTest: EPS takes no real money, the admin chose the sandbox */
-export default function PaymentChoice({ methods, method, isTest, onChange }) {
+/* The student chooses cash, bKash or EPS. Under EPS are the cards and wallets its page can take
+   tests: the ones that take no real money, the admin chose the sandbox */
+export default function PaymentChoice({ methods, method, tests = [], onChange }) {
     const { t } = useLanguage();
 
     return (
@@ -22,7 +22,7 @@ export default function PaymentChoice({ methods, method, isTest, onChange }) {
                             <span>
                                 <b>{t(item.name)}</b>
                                 <small>{t(item.text)}</small>
-                                {isTest && item.id === 'eps' && <em>{t(checkoutPage.testNote)}</em>}
+                                {tests.includes(item.id) && <em>{t(checkoutPage.testNote)}</em>}
                             </span>
                             <img src={item.logo} alt="" />
                         </button>

@@ -28,6 +28,8 @@ class AccountController
 {
     private const DASHBOARDS = ['student' => 'student.dashboard', 'instructor' => 'instructor.dashboard'];
 
+    private const NO_PHOTO = 'assets/front/img/home-1/courses/client-01.png'; // student/partials/header.blade.php
+
     /* …/site-door/{token}?page=settings: the menu of the website goes to these pages (server/src/utils/dashboard.js) */
     private const PAGES = [
         'student' => ['my-courses' => 'student.my-courses', 'certificates' => 'student.certificates', 'settings' => 'student.settings'],
@@ -84,6 +86,17 @@ class AccountController
             'status' => $status,
             'reason' => $status === 'rejected' ? (string) $user->rejection_reason : '',
             'address' => $status === 'active' || $isVerified ? $this->makeAddress($user) : null,
+        ]);
+    }
+
+    /* POST /api/site/accounts/{account}/photo: the picture for the header of the website, the same one as in the header
+       here. Who has none gets the picture that EduEx shows then. null without an account */
+    public function photo(string $account): JsonResponse
+    {
+        $user = $this->findUser($account);
+
+        return response()->json([
+            'photo' => $user ? asset($user->profile_photo ? 'storage/'.$user->profile_photo : self::NO_PHOTO) : null,
         ]);
     }
 

@@ -267,6 +267,18 @@ const orders = {
             errors: [400, 404, 409],
         }),
     },
+    '/admin/payments/bkash/check': {
+        post: request('Orders', 'Signs in at bKash with an account, for "Save and check the connection" in the dashboard', {
+            body: json(
+                object({
+                    mode: { type: 'string', enum: ['sandbox', 'live'] },
+                    ...{ appKey: string, appSecret: string, username: string, password: string },
+                })
+            ),
+            answer: object({ problem: { type: 'string', nullable: true, description: 'null when bKash accepts it' } }),
+            errors: [400],
+        }),
+    },
 };
 
 const inbox = {
@@ -330,6 +342,12 @@ export const openApi = {
         '/account': {
             get: request('Account', 'Who is signed in. "user" is null when nobody is', {
                 answer: object({ user: use('User') }),
+            }),
+        },
+        '/account/photo': {
+            get: request('Account', 'The picture of the person in the dashboard, or null', {
+                answer: object({ photo: { ...string, nullable: true } }),
+                errors: [401],
             }),
         },
         '/account/sign-out': { post: request('Account', 'Sign out') },

@@ -46,6 +46,17 @@ export const checkoutPage = {
             button: { bn: 'অর্ডার সম্পন্ন করুন', en: 'Place Order' },
         },
         {
+            id: 'bkash',
+            name: { bn: 'বিকাশ পেমেন্ট', en: 'bKash Payment' },
+            text: {
+                bn: 'বিকাশের নিরাপদ পেজে আপনার বিকাশ নম্বর থেকে পেমেন্ট করুন। ভর্তি সাথে সাথে নিশ্চিত হবে।',
+                en: 'Pay from your bKash number on the secure page of bKash. Your admission is confirmed at once.',
+            },
+            logo: '/images/payment/bkash.png',
+            color: '#e2136e',
+            button: { bn: 'বিকাশ দিয়ে পেমেন্ট করুন', en: 'Pay with bKash' },
+        },
+        {
             id: 'eps',
             name: { bn: 'অনলাইন পেমেন্ট (EPS)', en: 'Online Payment (EPS)' },
             text: {

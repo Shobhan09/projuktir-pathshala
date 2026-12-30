@@ -52,7 +52,7 @@ export default function OrderCard({ order }) {
                         {method?.logo && <img src={method.logo} alt="" />}
                         <div>
                             <b>{method ? t(method.name) : payment.method}</b>
-                            {payment.transactionId && <small>TrxID: {payment.transactionId}</small>}
+                            {payment.transactionId && <small>TrxID: {payment.trxId ?? payment.transactionId}</small>}
                         </div>
                     </div>
                 )}

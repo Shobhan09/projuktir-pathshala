@@ -25,7 +25,8 @@ export const config = {
     dashboardUrls: dashboardUrls.split(',').map((url) => url.trim().replace(/\/+$/, '')), // may use the API
     isOnline,
     epsTestUrl: isOnline ? '' : process.env.EPS_TEST_URL || '', // a small EPS of our own, for the tests
-    // Only without a dashboard: utils/epsSettings.js
+    bkashTestUrl: isOnline ? '' : process.env.BKASH_TEST_URL || '',
+    // Only without a dashboard: utils/paymentSettings.js
     eps: {
         mode: process.env.EPS_MODE === 'live' ? 'live' : 'sandbox',
         merchantId: process.env.EPS_MERCHANT_ID,

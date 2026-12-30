@@ -25,10 +25,10 @@ class EpsPayments extends EpsGatewayService
         return $this;
     }
 
-    /* Both accounts are in EpsSettings.php */
+    /* Both accounts are in GatewaySettings.php */
     public function credentials(): array
     {
-        $settings = EpsSettings::get();
+        $settings = GatewaySettings::get('eps');
         $mode = $this->mode ?? $settings['mode'];
 
         return ['mode' => $mode] + $settings['accounts'][$mode] + parent::credentials();

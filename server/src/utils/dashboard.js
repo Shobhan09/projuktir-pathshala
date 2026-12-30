@@ -100,7 +100,7 @@ export function describePayment({ number, total, items, payment, updatedAt }) {
         items: items.map(({ courseId, price }) => ({ courseId, price })),
         payment: payment && {
             ...{ method: payment.method, transactionId: payment.transactionId },
-            ...{ mode: payment.mode, paidAt: payment.paidAt },
+            ...{ paymentId: payment.paymentId, trxId: payment.trxId, mode: payment.mode, paidAt: payment.paidAt },
         },
     };
 }

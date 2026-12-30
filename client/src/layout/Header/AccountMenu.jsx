@@ -3,6 +3,7 @@ import { useLocation } from '../../router/router';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAccount } from '../../context/AccountContext';
 import { headerText } from '../../content/sections';
+import { callApi } from '../../services/api';
 import { getFirstLetter } from '../../utils/account';
 import SmartLink from '../../components/SmartLink/SmartLink';
 import './AccountMenu.css';
@@ -16,6 +17,7 @@ export default function AccountMenu({ user }) {
     const { signOut } = useAccount();
     const { pathname } = useLocation();
     const [openedBy, setOpenedBy] = useState(null); // null, "mouse" or "click"
+    const [photo, setPhoto] = useState(null); // the one of the dashboard. Until it is there: the first letter
     const [isLeaving, setIsLeaving] = useState(false);
     const boxRef = useRef(null);
     const buttonRef = useRef(null);
@@ -23,6 +25,14 @@ export default function AccountMenu({ user }) {
     const isOpen = openedBy !== null;
 
     useEffect(() => setOpenedBy(null), [pathname]);
+
+    useEffect(() => {
+        let isOld = false;
+        callApi('GET', '/account/photo')
+            .then((answer) => !isOld && setPhoto(answer.photo))
+            .catch(() => {}); // the letter stays
+        return () => (isOld = true);
+    }, [user.id]);
 
     // Close with a click anywhere else, or with the Esc key
     useEffect(() => {
@@ -83,7 +93,9 @@ export default function AccountMenu({ user }) {
                 aria-expanded={isOpen}
                 onClick={() => setOpenedBy(openedBy === 'click' ? null : 'click')}
             >
-                <span className="account-letter">{getFirstLetter(user.name)}</span>
+                <span className="account-letter">
+                    {photo ? <img src={photo} alt="" onError={() => setPhoto(null)} /> : getFirstLetter(user.name)}
+                </span>
                 <span className="account-first-name">{user.name.split(' ')[0]}</span>
                 <i className="fa-solid fa-chevron-down"></i>
             </button>
