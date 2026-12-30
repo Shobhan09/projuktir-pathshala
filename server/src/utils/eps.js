@@ -66,7 +66,9 @@ export async function readPayment({ transactionId, total }) {
         console.error(`EPS: payment ${transactionId} is not the ${total} taka of the order`);
         return 'wrong';
     }
-    return /^(fail|cancel|declin|expire)/.test(status) ? 'failed' : 'waiting';
+    // "Cancel" is also the answer while the page of EPS is still open and nobody has paid yet. So it says
+    // nothing by itself: the order ends when the student comes back, or after a day (epsOrders.js)
+    return /^(fail|declin|expire)/.test(status) ? 'failed' : 'waiting';
 }
 
 async function askEps(method, path, textToSign, body) {

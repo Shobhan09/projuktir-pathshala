@@ -27,7 +27,8 @@ const epsServer = createServer(async (request, response) => {
     const id = body?.merchantTransactionId ?? searchParams.get('merchantTransactionId');
     if (request.headers.authorization !== 'Bearer token' || request.headers['x-hash'] !== sign(id)) return send(401, {});
     if (pathname === '/v1/EPSEngine/InitializeEPS') {
-        payments.set(id, { Status: 'Pending', TotalAmount: body.totalAmount.toFixed(2), returnUrl: body.successUrl, failUrl: body.failUrl });
+        // The real EPS says "Cancel" as long as nobody has paid
+        payments.set(id, { Status: 'Cancel', TotalAmount: body.totalAmount.toFixed(2), returnUrl: body.successUrl, failUrl: body.failUrl });
         return send(200, { RedirectURL: `https://eps.test/PG?data=${id}`, ErrorMessage: '' });
     }
     return send(200, { MerchantTransactionId: id, ...payments.get(id) });
@@ -129,7 +130,7 @@ test('who goes back without paying can order again, and a late payment is not lo
     const student = await openStudent();
     const { id } = await startOrder(student);
     assert.equal(payments.get(id).failUrl, `http://website.test/api/orders/eps/${id}/back`);
-    assert.equal(await comeBack(`${id}/back`), '/checkout?payment=failed'); // EPS still says "Pending"
+    assert.equal(await comeBack(`${id}/back`), '/checkout?payment=failed'); // the student is back, so it is over
     assert.deepEqual(await getOrders(student), []);
     await checkOpenPayments();
     assert.deepEqual(await getOrders(student), []);
@@ -157,6 +158,21 @@ test('who pays and closes the browser is found', async () => {
     // "Success" in the address of "back" is no harm
     assert.equal(await comeBack(`${id}/back`), `/orders?new=${order.number}`);
     assert.equal(await readStatus(), 'confirmed');
+});
+
+test('an order nobody pays waits for a day', async (context) => {
+    const { checkOpenPayments } = await import('../src/utils/epsOrders.js');
+    const student = await openStudent();
+    const { order } = await startOrder(student);
+    const readStatus = async () => (await Order.findOne({ number: order.number })).status;
+    await checkOpenPayments();
+    assert.equal((await getOrders(student))[0].status, 'pending');
+    assert.equal(await readStatus(), 'pending');
+
+    context.mock.timers.enable({ apis: ['Date'], now: Date.now() + 25 * 60 * 60 * 1000 }); // tomorrow
+    await checkOpenPayments();
+    context.mock.timers.reset();
+    assert.equal(await readStatus(), 'cancelled');
 });
 
 test('the checkout has cash and EPS, also when older methods were saved', async () => {
