@@ -44,7 +44,7 @@ class OfficeNotice
             'courses' => 'required|array|max:100',
             'courses.*' => 'string|max:300',
             'total' => 'required|numeric|min:0',
-            'method' => 'required|in:cash,eps,free',
+            'method' => 'required|in:cash,eps,bkash,free',
             'status' => 'required|in:pending,confirmed',
             'account' => 'nullable|string|regex:/^[a-f0-9]{24}$/D',
             'courseIds' => 'array|max:100',
@@ -59,7 +59,7 @@ class OfficeNotice
         ]);
         $student = $form['status'] === 'confirmed' ? OrderedCourses::findStudent($form['account'] ?? '') : null;
         if ($student) {
-            OrderedCourses::open($student, $form['courseIds'] ?? [], $form['places'] ?? []);
+            OrderSync::without(fn () => OrderedCourses::open($student, $form['courseIds'] ?? [], $form['places'] ?? []));
             if ($form['paid'] ?? null) {
                 OrderPayments::add($student, $form['paid']);
             }
@@ -72,7 +72,7 @@ class OfficeNotice
                 count($form['courses']) === 1 ? 'Course' : 'Courses' => implode(', ', $form['courses']),
                 'Order' => $form['number'],
                 'Total' => '৳'.number_format($form['total']),
-                'Payment' => ['cash' => 'Cash at the campus', 'eps' => 'Online (EPS)', 'free' => 'Free course'][$form['method']],
+                'Payment' => ['cash' => 'Cash at the campus', 'eps' => 'Online (EPS)', 'bkash' => 'bKash', 'free' => 'Free course'][$form['method']],
                 'Status' => $form['status'] === 'pending' ? 'Waiting for the money' : 'Confirmed',
                 'Name' => $form['name'],
                 'Mobile' => $form['phone'],

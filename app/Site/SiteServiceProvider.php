@@ -4,8 +4,10 @@ namespace App\Site;
 
 use App\Models\Enrollment;
 use App\Models\Payment;
+use App\Models\Review;
 use App\Models\User;
 use App\Services\PaymentGateways\EpsGatewayService;
+use Database\Seeders\PlatformSettingSeeder;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
@@ -22,6 +24,7 @@ class SiteServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(PlatformSettingSeeder::class, PlatformSettings::class);
         if (! $this->app->runningInConsole()) {
             OneDomain::useSharedAddress($this->app->make('request'));
         }
@@ -38,6 +41,14 @@ class SiteServiceProvider extends ServiceProvider
             }
         });
 
+        User::updating(fn (User $user) => AccountSync::updating($user));
+        User::deleting(fn (User $user) => AccountSync::deleting($user));
+        Enrollment::updating(fn (Enrollment $enrollment) => OrderSync::enrolling($enrollment));
+        Enrollment::updated(fn (Enrollment $enrollment) => OrderSync::saved($enrollment));
+        Payment::updating(fn (Payment $payment) => OrderSync::paying($payment));
+        Payment::updated(fn (Payment $payment) => TeacherShare::changed($payment));
+        Payment::updated(fn (Payment $payment) => OrderSync::saved($payment));
+        Review::saving(fn (Review $review) => StudentReviewController::saving($review));
         User::updated(fn (User $user) => PersonNotice::reviewed($user));
         User::deleting(fn (User $user) => TeacherForm::where('user_id', $user->id)->first()?->delete());
         Enrollment::saved(fn (Enrollment $enrollment) => Batch::enrolled($enrollment));
@@ -54,14 +65,22 @@ class SiteServiceProvider extends ServiceProvider
             ->post('/api/site/accounts/{account}', [AccountController::class, 'open'])
             ->where('account', '[a-f0-9]{24}');
         Route::middleware(WebsiteOnly::class)
+            ->post('/api/site/accounts/{account}/photo', [AccountController::class, 'photo'])
+            ->where('account', '[a-f0-9]{24}');
+        Route::middleware(WebsiteOnly::class)
             ->post('/api/site/mail/{kind}', [MailController::class, 'send'])
             ->whereIn('kind', array_filter(array_keys(SiteMail::TEXTS), fn ($kind) => ! preg_match('/^(office-|order-|teacher-|reply$)/', $kind)));
         Route::middleware(WebsiteOnly::class)->post('/api/site/sign-in', [AccountController::class, 'signIn']);
         Route::middleware(WebsiteOnly::class)->post('/api/site/orders', [OfficeNotice::class, 'order']);
+        Route::middleware(WebsiteOnly::class)->post('/api/site/payment-settings', fn () => response()->json(GatewaySettings::forWebsite())
+            ->header('Cache-Control', 'no-store'));
+        Route::middleware(WebsiteOnly::class)->post('/api/site/coupon', CouponAnswer::class);
         Route::middleware(WebsiteOnly::class)->post('/api/site/messages', [OfficeNotice::class, 'message']);
         Route::middleware('web')->get('/site-door/{token}', [AccountController::class, 'enter'])
             ->whereAlphaNumeric('token')->name('site.door');
 
+        Route::pushMiddlewareToGroup('api', WebsiteApi::class);
+        Route::pushMiddlewareToGroup('web', WebsiteApi::class);
         Route::pushMiddlewareToGroup('api', SafeVideoPath::class);
         Route::pushMiddlewareToGroup('api', EpsReturn::class);
         Route::pushMiddlewareToGroup('web', EpsReturn::class);
@@ -82,6 +101,9 @@ class SiteServiceProvider extends ServiceProvider
         Route::pushMiddlewareToGroup('web', AddWishlist::class);
         Route::pushMiddlewareToGroup('web', AddBatches::class);
         Route::pushMiddlewareToGroup('web', AddTeacherForm::class);
+        Route::pushMiddlewareToGroup('web', AddPendingOrders::class);
+        Route::pushMiddlewareToGroup('web', HideUnused::class); // before the next one: it ends later
+        Route::pushMiddlewareToGroup('web', AddGatewayForms::class);
         Route::pushMiddlewareToGroup('web', LockedTeacher::class);
         Route::pushMiddlewareToGroup('api', LockedTeacher::class);
         $this->addPages();
@@ -93,6 +115,12 @@ class SiteServiceProvider extends ServiceProvider
             }
         });
         $this->callAfterResolving(ExceptionHandler::class, fn (ExceptionHandler $handler) => ErrorPages::listen($handler));
+        // After a mistake in the form the secrets of EPS and bKash are not kept in the session
+        $this->callAfterResolving(ExceptionHandler::class, function (ExceptionHandler $handler) {
+            if (method_exists($handler, 'dontFlash')) {
+                $handler->dontFlash(GatewaySettings::secretFields());
+            }
+        });
 
         // The pages to sign in look like the website: our views are found before the ones of the dashboard
         if (config('website.url') !== '') {
@@ -133,6 +161,9 @@ class SiteServiceProvider extends ServiceProvider
                 if ($route->uri() === 'admin/instructors/{id}') {
                     $route->whereNumber('id');
                 }
+                if ($route->uri() === 'admin/settings/gateways/{identifier}') {
+                    $route->uses([GatewayController::class, 'update']);
+                }
                 if ($route->uri() === 'student/payments') {
                     $route->uses([StudentPaymentController::class, 'index']);
                 }
@@ -143,6 +174,7 @@ class SiteServiceProvider extends ServiceProvider
     private function addPages(): void
     {
         Route::middleware(['web', 'auth', 'role:student', 'license'])->group(function () {
+            Route::get('/student/reviews', [StudentReviewController::class, 'index'])->name('student.reviews');
             Route::get('/student/wishlist', [WishlistController::class, 'index'])->name('student.wishlist');
             Route::delete('/student/wishlist/{course}', [WishlistController::class, 'remove'])->whereNumber('course')->name('student.wishlist.remove');
             Route::get('/student/payments/{payment}/receipt', [StudentPaymentController::class, 'receipt'])->whereNumber('payment')->name('student.payments.receipt');

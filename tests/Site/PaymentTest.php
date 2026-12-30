@@ -62,8 +62,8 @@ class PaymentTest extends TestCase
         $this->assertSame(['67.00', '33.00'], $payments->pluck('discount_amount')->all());
         $this->assertSame(['eps'], $payments->pluck('payment_method')->unique()->all());
         $this->assertSame('2026-12-30 05:36:09', $payments[0]->created_at->format('Y-m-d H:i:s'));
-        $this->assertSame([0.0, 1400.0], [(float) $payments->sum('instructor_earning'), (float) $payments->sum('platform_commission')]);
-        $this->assertEquals($balance, $this->teacher->fresh()->balance); // no share for the teacher
+        $this->assertSame([210.0, 1190.0], [(float) $payments->sum('instructor_earning'), (float) $payments->sum('platform_commission')]);
+        $this->assertEquals($balance + 210, $this->teacher->fresh()->balance); // 15%, once
 
         $this->actingAs($this->student)->get('/student/payments')->assertOk()
             ->assertSee('Logo Design')->assertSee('SEO')->assertSee('20261230053527780971')->assertSee('EPS')->assertSee('11:36 AM')->assertSee('1,400');
@@ -73,6 +73,55 @@ class PaymentTest extends TestCase
         $this->actingAs($this->admin)->get('/admin/payments')->assertOk()->assertSee('Logo Design');
         $this->get("/admin/payments/{$payments[0]->id}")->assertOk()->assertSee('PP-7');
         $this->get("/admin/students/{$this->student->id}")->assertOk()->assertSee('1,400.00');
+    }
+
+    public function test_the_share_of_the_teacher_follows_the_payment(): void
+    {
+        $balance = fn () => (float) $this->teacher->fresh()->balance;
+        $start = $balance();
+        $logo = $this->makeCourse('Logo Design');
+        $this->change('pending', 'confirmed', $logo, [$logo->id]);
+        $payment = Payment::sole();
+        $this->assertSame(['748.50', '4241.50'], [$payment->instructor_earning, $payment->platform_commission]);
+        $this->assertSame($start + 748.5, $balance());
+        $this->actingAs($this->teacher)->get('/instructor/earnings')->assertOk()->assertSee('748.50');
+
+        // Another teacher later: the money goes back from the one who got it
+        $logo->update(['instructor_id' => $this->admin->id]);
+        $this->change('confirmed', 'cancelled', $logo, []);
+        $this->assertSame($start, $balance());
+        $this->change('cancelled', 'confirmed', $logo, [$logo->id]);
+        $this->assertSame($start + 748.5, $balance());
+
+        // Another part for the institute counts from now on
+        $this->actingAs($this->admin)->put('/admin/settings/revenue', ['mode' => 'percentage', 'value' => 80])->assertRedirect();
+        $seo = $this->makeCourse('SEO');
+        $order = fn (string $number, Course $course, string $mode) => array_replace_recursive($this->order($number, [[$course, 1000]], 1000, 'eps', $number), ['payment' => ['mode' => $mode]]);
+        $this->visit([$logo->id, $seo->id], [$order('PP-20', $seo, 'live')]);
+        $this->assertSame($start + 948.5, $balance());
+
+        // No share for a test, and none for a course of the institute itself
+        [$test, $own] = [$this->makeCourse('Test'), $this->makeCourse('Own')];
+        $own->update(['instructor_id' => $this->admin->id]);
+        $this->visit([$logo->id, $seo->id, $test->id, $own->id], [$order('PP-21', $test, 'sandbox'), $order('PP-22', $own, 'live')]);
+        $this->assertSame(4, Payment::count());
+        $this->assertSame($start + 948.5, $balance());
+    }
+
+    public function test_an_order_paid_with_bkash_is_a_payment(): void
+    {
+        $logo = $this->makeCourse('Logo Design');
+        $order = $this->order('PP-8', [[$logo, 1000]], 1000, 'bkash', '20261230053527780972');
+        $order['payment'] += ['paymentId' => 'TR0011', 'trxId' => 'DIK20PG0H4', 'mode' => 'sandbox'];
+        $this->website('/api/site/orders', ['number' => 'PP-8', 'name' => 'Rahim', 'phone' => '01733662435', 'email' => 'rahim@company.com', 'courses' => ['Logo Design'],
+            'total' => 1000, 'method' => 'bkash', 'status' => 'confirmed', 'account' => str_repeat('b', 24), 'courseIds' => [$logo->id], 'paid' => $order])->assertOk();
+
+        $payment = Payment::sole();
+        $this->assertSame(['bkash', 'TR0011', 'DIK20PG0H4', 'DIK20PG0H4', '1000.00'],
+            [$payment->payment_method, $payment->bkash_payment_id, $payment->bkash_trx_id, $payment->transaction_id, $payment->amount]);
+        $this->assertStringContainsString('without real money', $payment->notes);
+        $this->actingAs($this->student)->get('/student/payments?method=bkash')->assertOk()->assertSee('Logo Design')->assertSee('DIK20PG0H4')->assertSee('bKash');
+        $this->actingAs($this->admin)->get("/admin/payments/{$payment->id}")->assertOk()->assertSee('PP-8');
     }
 
     public function test_only_who_paid_opens_the_receipt(): void

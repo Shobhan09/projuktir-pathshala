@@ -16,6 +16,8 @@ use Illuminate\Support\Str;
    server/src/models in the project of the website. */
 class SiteContent
 {
+    private const MOST_REVIEWS = 9; // of a course
+
     public function get(): array
     {
         $courseCategories = $this->courseCategories();
@@ -117,7 +119,7 @@ class SiteContent
         $batches = Batch::forWebsite();
 
         $courses = self::publicCourses()
-            ->with(['category', 'instructor', 'topics.lessons'])
+            ->with(['category', 'instructor', 'topics.lessons', 'reviews' => fn ($query) => $query->whereNotNull('comment')->with('user:id,name')->limit(self::MOST_REVIEWS)])
             ->withCount([
                 'reviews',
                 'enrollments' => fn ($query) => $query->whereIn('status', ['approved', 'completed']),
@@ -160,6 +162,9 @@ class SiteContent
             'mentor' => $this->both($course->instructor->name, $mentor['name_en'] ?? null),
             'rating' => $this->rating($course, (float) ($more['start_rating'] ?? 5), $startReviews),
             'reviews' => $startReviews + $course->reviews_count,
+            'studentReviews' => $course->reviews->filter(fn ($review) => $review->user && trim($review->comment) !== '')->map(fn ($review) => [
+                'name' => $review->user->name, 'text' => $review->comment, 'rating' => $review->rating, 'date' => $review->created_at->toIso8601String(),
+            ])->values()->all(),
             'students' => (int) ($more['start_students'] ?? 0) + $course->enrollments_count,
             'classes' => (int) ($more['classes'] ?? $lessons),
             'months' => (int) ($more['months'] ?? 1),

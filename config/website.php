@@ -18,5 +18,8 @@ return [
     'phone' => '01733-662435',
     'address' => ['en' => "Sector 06, Uttara, Dhaka\u{00A0}1230", 'bn' => "সেক্টর ০৬, উত্তরা, ঢাকা\u{00A0}১২৩০"],
 
+    // Parts of EduEx that do nothing on the website are not in the menus: app/Site/HideUnused.php
+    'show_unused' => (bool) env('WEBSITE_SHOW_UNUSED', false),
+
     'timezone' => 'Asia/Dhaka', // of the times that are typed in the dashboard
 ];
