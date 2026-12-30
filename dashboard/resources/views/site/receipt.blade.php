@@ -11,9 +11,15 @@
         * { box-sizing: border-box; margin: 0; }
         body { background: #eef2f7; color: #0f172a; font: 15px/1.5 Taka, Inter, "Segoe UI", Arial, sans-serif; padding: 32px 16px; }
         .tools { max-width: 720px; margin: 0 auto 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-        .back-link { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 18px; font-weight: 600; text-decoration: none; }
-        .back-link:hover { border-color: #0d5cb6; color: #0d5cb6; }
-        button { background: #0d5cb6; color: #fff; border: 0; border-radius: 8px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+        .tools > * { display: inline-flex; align-items: center; gap: 10px; height: 44px; border-radius: 99px; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; transition: .2s; }
+        .tools > :focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+        .tools svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+        .back-link { background: #fff; color: #0f172a; padding: 0 20px 0 6px; box-shadow: 0 1px 2px #0f172a14, 0 4px 14px #0f172a14; }
+        .back-link span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #e7f0fb; color: #0d5cb6; transition: .2s; }
+        .back-link:hover { color: #0d5cb6; box-shadow: 0 2px 4px #0f172a14, 0 8px 22px #0d5cb62e; }
+        .back-link:hover span { background: #0d5cb6; color: #fff; transform: translateX(-2px); }
+        button { background: #0d5cb6; color: #fff; border: 0; padding: 0 22px; box-shadow: 0 4px 14px #0d5cb640; }
+        button:hover { background: #0a4a94; }
         .paper { max-width: 720px; margin: auto; background: #fff; border-radius: 12px; border-top: 6px solid #0d5cb6; padding: 40px; }
         header, .two { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
         .brand { display: flex; align-items: center; gap: 14px; }
@@ -42,7 +48,16 @@
     </style>
 </head>
 <body>
-    <div class="tools"><a class="back-link" href="{{ route('student.payments') }}">&larr; Back</a><button type="button" onclick="window.print()">Print or save as PDF</button></div>
+    <div class="tools">
+        <a class="back-link" href="{{ route('student.payments') }}">
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></span>
+            Back
+        </a>
+        <button type="button" onclick="window.print()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 18H4v-8h16v8h-3M7 14h10v7H7z"/></svg>
+            Print or save as PDF
+        </button>
+    </div>
     <main class="paper">
         <header>
             <div class="brand">
