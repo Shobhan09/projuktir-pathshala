@@ -90,13 +90,14 @@ class AccountController
     }
 
     /* POST /api/site/accounts/{account}/photo: the picture for the header of the website, the same one as in the header
-       here. Who has none gets the picture that EduEx shows then. null without an account */
+       here. Who has none gets the picture that EduEx shows then. null without an account.
+       Not asset(): the website asks at the address of this server, which no visitor can open (OneDomain.php) */
     public function photo(string $account): JsonResponse
     {
         $user = $this->findUser($account);
 
         return response()->json([
-            'photo' => $user ? asset($user->profile_photo ? 'storage/'.$user->profile_photo : self::NO_PHOTO) : null,
+            'photo' => $user ? rtrim(config('app.url'), '/').'/'.($user->profile_photo ? 'storage/'.$user->profile_photo : self::NO_PHOTO) : null,
         ]);
     }
 
