@@ -114,6 +114,7 @@ class SiteContent
     {
         $details = SiteDetail::allOf('course');
         $mentorDetails = SiteDetail::allOf('mentor');
+        $batches = Batch::forWebsite();
 
         $courses = self::publicCourses()
             ->with(['category', 'instructor', 'topics.lessons'])
@@ -130,18 +131,13 @@ class SiteContent
             $details[$course->id] ?? [],
             $mentorDetails[$course->instructor_id] ?? [],
             $categories
-        ));
+        ) + (CourseGroups::of($course, $details[$course->id] ?? []) === 'batch' && isset($batches[$course->id])
+            ? ['batches' => $batches[$course->id]] : []));
     }
 
     private function course(Course $course, array $more, array $mentor, Collection $categories): array
     {
         $isFree = $course->pricing_model === 'free';
-        $type = $more['type'] ?? ($course->is_live_course ? 'live' : 'video');
-        if ($isFree) {
-            $type = 'free';
-        } elseif ($type === 'free') {
-            $type = 'video';
-        }
 
         $oldPrice = $isFree ? 0 : (float) $course->regular_price;
         $lessons = $course->topics->sum(fn ($topic) => $topic->lessons->count());
@@ -157,7 +153,7 @@ class SiteContent
             'shortTitle' => $more['short_title'] ?? $course->title,
             // With "category" EduEx has a text field and a relation of the same name
             'category' => $course->getRelation('category')?->slug ?? $categories->first()['id'],
-            'type' => $type,
+            'type' => CourseGroups::type($course, $more),
             'label' => $more['label'] ?? null,
             'image' => $this->file($course->featured_image)
                 ?? asset('assets/front/img/home-1/courses/courses-01.jpg'),
@@ -167,6 +163,7 @@ class SiteContent
             'students' => (int) ($more['start_students'] ?? 0) + $course->enrollments_count,
             'classes' => (int) ($more['classes'] ?? $lessons),
             'months' => (int) ($more['months'] ?? 1),
+            'days' => (int) ($more['days'] ?? 0) ?: null, // shorter than a month
             'price' => $isFree ? 0 : (float) ($course->sale_price ?? $oldPrice),
             'oldPrice' => $oldPrice,
             'addedOrder' => $course->created_at->timestamp,

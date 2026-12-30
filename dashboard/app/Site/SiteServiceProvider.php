@@ -2,8 +2,13 @@
 
 namespace App\Site;
 
+use App\Models\Enrollment;
+use App\Models\Payment;
+use App\Models\User;
+use App\Services\PaymentGateways\EpsGatewayService;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Route;
@@ -19,11 +24,22 @@ class SiteServiceProvider extends ServiceProvider
         if (! $this->app->runningInConsole()) {
             OneDomain::useSharedAddress($this->app->make('request'));
         }
+        $this->app->bind(EpsGatewayService::class, EpsPayments::class);
     }
 
     public function boot(): void
     {
         $this->app->make(Kernel::class)->prependMiddleware(OneDomain::class);
+
+        Payment::creating(function (Payment $payment) {
+            if ($payment->eps_merchant_transaction_id) {
+                $payment->eps_merchant_transaction_id = EpsPayments::makeNumber($payment->eps_merchant_transaction_id);
+            }
+        });
+
+        User::updated(fn (User $user) => PersonNotice::reviewed($user));
+        User::deleting(fn (User $user) => TeacherForm::where('user_id', $user->id)->first()?->delete());
+        Enrollment::saved(fn (Enrollment $enrollment) => Batch::enrolled($enrollment));
 
         if (config('website.reply_to') !== '') {
             config(['mail.reply_to' => ['address' => config('website.reply_to'), 'name' => config('mail.from.name')]]);
@@ -38,22 +54,35 @@ class SiteServiceProvider extends ServiceProvider
             ->where('account', '[a-f0-9]{24}');
         Route::middleware(WebsiteOnly::class)
             ->post('/api/site/mail/{kind}', [MailController::class, 'send'])
-            ->whereIn('kind', array_filter(array_keys(SiteMail::TEXTS), fn ($kind) => ! str_starts_with($kind, 'office-')));
+            ->whereIn('kind', array_filter(array_keys(SiteMail::TEXTS), fn ($kind) => ! preg_match('/^(office-|order-|teacher-|reply$)/', $kind)));
+        Route::middleware(WebsiteOnly::class)->post('/api/site/sign-in', [AccountController::class, 'signIn']);
         Route::middleware(WebsiteOnly::class)->post('/api/site/orders', [OfficeNotice::class, 'order']);
         Route::middleware(WebsiteOnly::class)->post('/api/site/messages', [OfficeNotice::class, 'message']);
         Route::middleware('web')->get('/site-door/{token}', [AccountController::class, 'enter'])
             ->whereAlphaNumeric('token')->name('site.door');
 
         Route::pushMiddlewareToGroup('api', SafeVideoPath::class);
+        Route::pushMiddlewareToGroup('api', EpsReturn::class);
+        Route::pushMiddlewareToGroup('web', EpsReturn::class);
         Route::pushMiddlewareToGroup('api', RealAccounts::class);
         Route::pushMiddlewareToGroup('web', RealAccounts::class);
         Route::pushMiddlewareToGroup('api', SignInEmail::class);
         Route::pushMiddlewareToGroup('web', SignInEmail::class);
         Route::pushMiddlewareToGroup('web', RepairPages::class);
+        Route::pushMiddlewareToGroup('api', ClassOrder::class);
+        Route::pushMiddlewareToGroup('web', ClassOrder::class);
+        ClassOrder::listen();
+        Route::pushMiddlewareToGroup('web', CourseGroups::class);
+        CourseGroups::listen();
         Route::pushMiddlewareToGroup('web', ToWebsite::class);
         Route::pushMiddlewareToGroup('web', SignInLanguage::class);
         Route::pushMiddlewareToGroup('web', AddMenuItem::class);
         Route::pushMiddlewareToGroup('web', AddBackButton::class);
+        Route::pushMiddlewareToGroup('web', AddWishlist::class);
+        Route::pushMiddlewareToGroup('web', AddBatches::class);
+        Route::pushMiddlewareToGroup('web', AddTeacherForm::class);
+        Route::pushMiddlewareToGroup('web', LockedTeacher::class);
+        Route::pushMiddlewareToGroup('api', LockedTeacher::class);
         $this->addPages();
         $this->addAdminAddress();
 
@@ -67,7 +96,8 @@ class SiteServiceProvider extends ServiceProvider
         }
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ImportSite::class, UseBrand::class]);
+            $this->commands([ImportSite::class, UseBrand::class, SendReplies::class]);
+            $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->command(SendReplies::class)->everyMinute());
         }
 
         // The details of an item go with it
@@ -101,6 +131,29 @@ class SiteServiceProvider extends ServiceProvider
 
     private function addPages(): void
     {
+        Route::middleware(['web', 'auth', 'role:student', 'license'])->group(function () {
+            Route::get('/student/wishlist', [WishlistController::class, 'index'])->name('student.wishlist');
+            Route::delete('/student/wishlist/{course}', [WishlistController::class, 'remove'])->whereNumber('course')->name('student.wishlist.remove');
+        });
+
+        Route::middleware(['web', 'auth', 'role:instructor', 'license'])
+            ->group(function () {
+                Route::get('/instructor/batches', [BatchController::class, 'teacher'])->name('instructor.batches');
+                // The only page of a teacher who is not approved yet
+                Route::get('/instructor/application', [TeacherFormController::class, 'show'])->name('instructor.application');
+                Route::post('/instructor/application', [TeacherFormController::class, 'send'])->name('instructor.application.send');
+            });
+
+        Route::middleware(['web', 'auth', 'role:admin', 'license', 'permission:instructors.approve'])
+            ->prefix('admin/instructor-form')
+            ->name('admin.instructor-form.')
+            ->controller(TeacherFormController::class)
+            ->group(function () {
+                Route::get('/', 'edit')->name('edit');
+                Route::put('/', 'update')->name('update');
+                Route::get('/{form}/files/{number}', 'file')->name('file')->whereNumber(['form', 'number']);
+            });
+
         Route::middleware(['web', 'auth', 'role:admin', 'license', 'permission:frontend.pages'])
             ->prefix('admin/website')
             ->name('admin.website.')
@@ -110,13 +163,50 @@ class SiteServiceProvider extends ServiceProvider
                     ->name('language');
 
                 Route::get('/orders/{status?}', [OrderController::class, 'index'])
-                    ->whereIn('status', array_keys(OrderController::STATUSES))->name('orders');
+                    ->whereIn('status', ['all', ...array_keys(OrderController::STATUSES)])->name('orders');
                 Route::put('/orders/{id}', [OrderController::class, 'update'])->where('id', '[a-f0-9]{24}')->name('orders.update');
 
+                $this->addBatchPages();
+                $this->addMessagePages();
                 $this->addEditorPages();
                 $this->addDetailPages();
                 $this->addCoursePages();
             });
+    }
+
+    /* The batches of the courses, and the roll numbers of the students */
+    private function addBatchPages(): void
+    {
+        Route::controller(BatchController::class)->prefix('batches')->whereNumber(['batch', 'course', 'user'])->group(function () {
+            Route::get('/{state?}', 'index')->name('batches')->whereIn('state', ['all', ...array_keys(Batch::STATES)]);
+            Route::post('/', 'store')->name('batches.store');
+            Route::get('/create', 'create')->name('batches.create');
+            Route::get('/students', 'studentList')->name('batches.students');
+            Route::put('/students/{user}/{course}', 'move')->name('batches.move');
+            Route::put('/codes/{course}', 'code')->name('batches.code');
+            Route::get('/{batch}', 'show')->name('batches.show');
+            Route::get('/{batch}/edit', 'edit')->name('batches.edit');
+            Route::put('/{batch}', 'update')->name('batches.update');
+            Route::delete('/{batch}', 'destroy')->name('batches.destroy');
+        });
+    }
+
+    /* What visitors send with the forms of the website, and the answers */
+    private function addMessagePages(): void
+    {
+        Route::controller(MessageController::class)->prefix('messages')->group(function () {
+            Route::get('/', 'index')->name('messages');
+            Route::get('/{folder}', 'folder')->name('messages.folder')->whereIn('folder', ['drafts', 'scheduled', 'sent']);
+            Route::delete('/replies/{reply}', 'destroyReply')->name('messages.reply.delete')->whereNumber('reply');
+            Route::get('/replies/{reply}/files/{number}', 'file')->name('messages.file')->whereNumber(['reply', 'number']);
+
+            Route::prefix('{kind}/{id}')->where(['kind' => implode('|', array_keys(MessageInbox::KINDS)), 'id' => '[a-f0-9]{24}'])->group(function () {
+                Route::get('/', 'show')->name('messages.show');
+                Route::put('/unread', 'unread')->name('messages.unread');
+                Route::delete('/', 'destroy')->name('messages.delete');
+                Route::post('/reply', 'reply')->name('messages.reply');
+            });
+        });
     }
 
     /* The texts and pictures of the website */

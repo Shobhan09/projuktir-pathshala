@@ -54,9 +54,13 @@ export const messages = {
         bn: 'দাম বদলে গেছে। পেজটি রিফ্রেশ করে নতুন দাম দেখে নিন',
         en: 'The price has changed. Please reload the page to see the new one',
     },
+    batchClosed: {
+        bn: '{title}: এই ব্যাচে ভর্তি বন্ধ হয়ে গেছে। পেজটি রিফ্রেশ করে অন্য ব্যাচ দেখুন',
+        en: '{title}: the admission of this batch is closed. Please reload the page to see the other batches',
+    },
     alreadyBought: {
-        bn: 'কার্টের একটি কোর্স আপনি আগেই নিয়েছেন। "আমার কোর্স" পেজে দেখুন',
-        en: 'You already have one of these courses. See "My courses"',
+        bn: 'আপনি আগেই অর্ডার করেছেন: {titles}। কার্ট থেকে এটি সরিয়ে দিন, আর "আমার কোর্স" পেজে দেখুন',
+        en: 'You have already ordered: {titles}. Remove it from the cart, and see "My courses"',
     },
 
     // Dashboard
@@ -112,6 +116,10 @@ export const messages = {
         bn: 'ফাইলটি বেশি বড়: ছবি ৫ MB, ভিডিও ১০০ MB পর্যন্ত',
         en: 'The file is too big: up to 5 MB for a picture and 100 MB for a video',
     },
+
+    // Wishlist
+    onlyStudents: { bn: 'উইশলিস্ট শুধু শিক্ষার্থী অ্যাকাউন্টের জন্য', en: 'The wishlist is only for student accounts' },
+    fullWishlist: { bn: 'উইশলিস্ট ভরে গেছে, আগে কিছু কোর্স সরান', en: 'Your wishlist is full, please remove some courses first' },
 
     // Everything else
     notFound: { bn: 'খুঁজে পাওয়া যায়নি', en: 'Not found' },

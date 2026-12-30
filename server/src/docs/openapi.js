@@ -203,11 +203,55 @@ function makeInboxPaths(name, schema, query = {}) {
     };
 }
 
+const inboxKind = { type: 'string', enum: ['contact', 'seminar', 'newsletter', 'comment'] };
+const inboxItem = object({
+    kind: inboxKind,
+    id: objectId,
+    time: { type: 'string', format: 'date-time' },
+    isRead: { type: 'boolean' },
+    ...{ name: string, phone: string, email: string, subject: string, message: string, post: string },
+    seminar: twoLanguages,
+    seminarDate: { type: 'string', format: 'date-time' },
+});
+inboxItem.required = ['kind', 'id', 'time', 'isRead']; // the others depend on the form
+const unread = object({ ...Object.fromEntries([...inboxKind.enum, 'all'].map((kind) => [kind, { type: 'integer' }])) });
+const inboxPath = { kind: inboxKind, id: objectId };
+const inboxOfAll = {
+    '/admin/inbox': {
+        get: request('Inbox', 'What visitors sent with any form, in one list', {
+            query: {
+                kind: inboxKind,
+                unread: { type: 'boolean' },
+                search: string,
+                limit: { type: 'integer', enum: [20, 50, 100], default: 20 },
+                page,
+            },
+            answer: pages(inboxItem),
+        }),
+    },
+    '/admin/inbox/unread': { get: request('Inbox', 'How many are not read yet', { answer: unread }) },
+    '/admin/inbox/{kind}/{id}': {
+        get: request('Inbox', 'One of them', { path: inboxPath, answer: object({ item: inboxItem }), errors: [404] }),
+        put: request('Inbox', 'Mark it as read or not read', {
+            path: inboxPath,
+            body: json(object({ isRead: { type: 'boolean' } }), { isRead: true }),
+            errors: [404],
+        }),
+        delete: request('Inbox', 'Delete it. A comment leaves the website too', { path: inboxPath, errors: [404] }),
+    },
+};
+
 const orderStatus = { type: 'string', enum: ['pending', 'confirmed', 'cancelled'] };
 const orders = {
     '/admin/orders': {
         get: request('Orders', 'All orders', {
-            query: { status: orderStatus, page },
+            query: {
+                status: orderStatus,
+                search: { type: 'string', description: 'Order ID, name, phone, email or course' },
+                sort: { type: 'string', enum: ['newest', 'oldest', 'total'] },
+                limit: { type: 'integer', enum: [20, 50, 100], default: 50 },
+                page,
+            },
             answer: pages(getSchema(Order)),
         }),
     },
@@ -215,13 +259,18 @@ const orders = {
         put: request('Orders', '"confirmed" when the payment is there, "cancelled" when it is not', {
             path: { id: objectId },
             body: json(object({ status: orderStatus }), { status: 'confirmed' }),
-            answer: object({ item: getSchema(Order) }),
+            answer: object({
+                item: getSchema(Order),
+                before: orderStatus,
+                courses: { type: 'array', items: { type: 'integer' } },
+            }),
             errors: [400, 404, 409],
         }),
     },
 };
 
 const inbox = {
+    ...inboxOfAll,
     ...makeInboxPaths('messages', getSchema(Message), { isRead: { type: 'boolean' } }),
     ...makeInboxPaths('registrations', getSchema(Registration), { seminar: string }),
     ...makeInboxPaths('subscribers', getSchema(Subscriber)),
@@ -266,6 +315,7 @@ export const openApi = {
                 role: { type: 'string', enum: ['student', 'teacher', 'admin'] },
                 status: { type: 'string', enum: ['active', 'pending', 'rejected'] },
                 subject: string,
+                wishlist: { type: 'array', items: { type: 'integer' } },
             }),
         },
     },
@@ -273,8 +323,8 @@ export const openApi = {
         '/account/sign-in': {
             post: request('Account', 'Sign in by email or mobile number', {
                 body: json(object({ login: string, password: string, isRemembered: { type: 'boolean' } })),
-                answer: object({ user: use('User') }),
-                errors: [401],
+                answer: object({ user: use('User'), address: string }),
+                errors: [401, 403],
             }),
         },
         '/account': {
@@ -283,6 +333,18 @@ export const openApi = {
             }),
         },
         '/account/sign-out': { post: request('Account', 'Sign out') },
+        '/account/wishlist/{courseId}': {
+            put: request('Account', 'Add a course to the wishlist of the student', {
+                path: { courseId: { type: 'integer' } },
+                answer: object({ user: use('User') }),
+                errors: [401, 403, 404],
+            }),
+            delete: request('Account', 'Take a course out of the wishlist', {
+                path: { courseId: { type: 'integer' } },
+                answer: object({ user: use('User') }),
+                errors: [401, 404],
+            }),
+        },
 
         '/admin/sections': {
             get: request('Sections', 'All pages with their sections: the menu of the dashboard', {
@@ -409,6 +471,15 @@ export const openApi = {
                 body: json(object({ status: { type: 'string', enum: ['active', 'pending'] } })),
                 answer: object({ item: use('User') }),
                 errors: [400, 404],
+            }),
+        },
+        '/admin/users/{id}/wishlist': {
+            get: request('Inbox', 'The courses a student likes', { path: { id: objectId }, errors: [404] }),
+        },
+        '/admin/users/{id}/wishlist/{courseId}': {
+            delete: request('Inbox', 'Take a course out of the wishlist of a student', {
+                path: { id: objectId, courseId: { type: 'integer' } },
+                errors: [404],
             }),
         },
 

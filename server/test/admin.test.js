@@ -427,6 +427,52 @@ test('messages, registrations, subscribers, comments and teachers', async () => 
     assert.equal(accepted.data.item.status, 'active');
 });
 
+test('the inbox has every form in one list', async () => {
+    const visitor = openBrowser();
+    const get = async (query = '') => (await admin('GET', `/admin/inbox${query}`)).data;
+    const old = await get();
+    const form = { name: 'Salma Khatun', phone: '01733333334', email: 'salma.k@gmail.com' };
+    const { items: seminars } = (await admin('GET', '/admin/seminars')).data;
+    const seminar = seminars.find(({ date }) => new Date(date) > new Date());
+
+    assert.equal((await visitor('POST', '/messages', { ...form, subject: 'Course', message: 'What is the price?' })).status, 201);
+    assert.equal((await visitor('POST', '/subscribers', { email: 'salma.k@gmail.com' })).status, 201);
+    const comment = { post: 'remote-job', name: form.name, email: form.email, message: 'A nice (post)' };
+    assert.equal((await visitor('POST', '/comments', comment)).status, 201);
+    if (seminar) assert.equal((await visitor('POST', '/registrations', { ...form, seminar: seminar.id })).status, 201);
+    const added = seminar ? 4 : 3;
+
+    const all = await get('?search=salma.k');
+    assert.equal(all.total, added);
+    assert.equal(all.unread.all, old.unread.all + added);
+    assert.deepEqual((await admin('GET', '/admin/inbox/unread')).data, all.unread);
+    const times = all.items.map(({ time }) => time);
+    assert.deepEqual(times, [...times].sort().reverse());
+    assert.equal(JSON.stringify(all).includes('visitor'), false);
+
+    const found = await get('?kind=comment&search=salma+(post)');
+    assert.deepEqual([found.total, found.items[0].name, found.items[0].message], [1, 'Salma Khatun', 'A nice (post)']);
+    assert.equal((await get('?search=০১৭৩৩৩৩৩৩৩৪&kind=contact')).total, 1);
+    assert.equal((await admin('GET', '/admin/inbox?kind=other')).status, 400);
+    if (seminar) assert.deepEqual((await get('?kind=seminar&search=salma')).items[0].seminar, seminar.title);
+
+    const [{ id }] = (await get('?kind=contact&search=salma')).items;
+    const path = `/admin/inbox/contact/${id}`;
+    assert.equal((await admin('GET', path)).data.item.subject, 'Course');
+    assert.equal((await admin('PUT', path, { isRead: true })).status, 200);
+    assert.equal((await get('?kind=contact&unread=true&search=salma')).total, 0);
+    assert.equal((await admin('GET', path)).data.item.isRead, true);
+    assert.equal((await admin('GET', `/admin/inbox/seminar/${id}`)).status, 404);
+    assert.equal((await admin('GET', `/admin/inbox/other/${id}`)).status, 404);
+    assert.equal((await visitor('GET', '/admin/inbox')).status, 401);
+
+    for (const item of all.items) {
+        assert.equal((await admin('DELETE', `/admin/inbox/${item.kind}/${item.id}`)).status, 200);
+        assert.equal((await admin('DELETE', `/admin/inbox/${item.kind}/${item.id}`)).status, 404);
+    }
+    assert.equal((await get()).total, old.total);
+});
+
 test('only the dashboard may use the API from another website', async () => {
     const ask = (origin) =>
         fetch(`${address}/api/admin/courses/1`, { method: 'OPTIONS', headers: { origin } });
@@ -451,7 +497,7 @@ test('the API page has every address of the dashboard', async () => {
         .flatMap(({ route }) =>
             Object.keys(route.methods)
                 .filter((method) => method !== '_all')
-                .map((method) => toText(method, `/admin${route.path.replace(':id', '{id}')}`))
+                .map((method) => toText(method, `/admin${route.path.replace(/:(id|courseId|kind)\b/g, '{$1}')}`))
         )
         .flatMap((text) =>
             text.includes(':list') ? lists.map((list) => text.replace(':list', list)) : text
@@ -473,4 +519,43 @@ test('the examples of the API page work', async () => {
         assert.equal((await admin('PUT', path, getExample(`/admin/${list}/{id}`, 'put'))).status, 200, list);
         assert.equal((await admin('DELETE', path)).status, 200, list);
     }
+});
+
+test('the admin finds, sorts and pages the orders', async () => {
+    const { Order } = mongoose.models;
+    const user = new mongoose.Types.ObjectId();
+    const make = (place, changes) => ({
+        number: `PP-7${String(place).padStart(5, '0')}`, user, name: 'Somebody', phone: '01500000000',
+        email: 'somebody@example.com', total: place, status: 'cancelled', createdAt: new Date(2026, 0, 1, 0, place),
+        items: [{ courseId: 1, title: 'Basic Office', mode: 'online', price: place }],
+        ...changes,
+    });
+    const logo = [{ courseId: 2, title: 'Logo "Pro" (100%)', mode: 'online', price: 9000 }];
+    await Order.create([
+        ...Array.from({ length: 24 }, (_, place) => make(place + 1)),
+        make(98, { name: 'রহিম Uddin', phone: '01799887766', total: 9000, items: logo, status: 'pending' }),
+        make(99, { name: 'Karim', email: 'karim.k@example.com', items: logo, status: 'confirmed' }),
+    ]);
+    const get = async (query) => {
+        const { status, data } = await admin('GET', `/admin/orders?${new URLSearchParams(query)}`);
+        assert.equal(status, 200);
+        return data;
+    };
+    const find = async (search, more) => (await get({ search, ...more })).items.map(({ number }) => number).sort();
+
+    for (const search of ['LOGO', 'logo "pro"', '(100%)', 'pp-7000 logo']) {
+        assert.deepEqual(await find(search), ['PP-700098', 'PP-700099'], search);
+    }
+    for (const search of ['#PP-700098', 'রহিম', 'uddin logo', '99887766', '+8801799887766', '০১৭৯৯৮৮৭৭৬৬']) {
+        assert.deepEqual(await find(search), ['PP-700098'], search);
+    }
+    assert.deepEqual(await find('karim.k@'), ['PP-700099']);
+    assert.deepEqual(await find('logo', { status: 'confirmed' }), ['PP-700099']);
+    for (const search of ['.*', "' OR 1=1 --", 'online', 'title', 'karim uddin']) assert.deepEqual(await find(search), [], search);
+
+    const second = await get({ search: 'PP-7', limit: 20, page: 2, sort: 'oldest' });
+    assert.deepEqual([second.total, second.pages, second.items.length], [26, 2, 6]);
+    assert.equal(second.items[0].number, 'PP-700021');
+    assert.equal((await get({ search: 'PP-7', sort: 'total' })).items[0].number, 'PP-700098');
+    assert.equal((await get({ search: 'PP-7', sort: 'constructor', limit: 7 })).items[0].number, 'PP-700099');
 });

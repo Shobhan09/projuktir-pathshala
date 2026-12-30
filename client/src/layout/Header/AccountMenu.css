@@ -1,0 +1,171 @@
+/* =========================================================
+   Header: the visitor who is signed in, with a menu
+   ========================================================= */
+
+.account-menu {
+    position: relative;
+}
+
+.account-menu-button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 12px 0 6px;
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 15px;
+    transition: 0.2s;
+}
+
+.account-menu-button:hover,
+.account-menu.open .account-menu-button {
+    border-color: var(--blue);
+    color: var(--blue);
+}
+
+.account-menu-button .fa-chevron-down {
+    font-size: 10px;
+    transition: transform 0.2s;
+}
+
+.account-menu.open .account-menu-button .fa-chevron-down {
+    transform: rotate(180deg);
+}
+
+.account-letter {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, var(--blue), var(--sky));
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.account-menu-box {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 260px;
+    padding: 8px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: var(--shadow-lg);
+    z-index: 120;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(8px);
+    transition: 0.2s;
+}
+
+.account-menu.open .account-menu-box {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+}
+
+.account-menu-person {
+    display: block;
+    padding: 12px 14px;
+    border-radius: 11px;
+}
+
+.account-menu-person strong,
+.account-menu-person small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.account-menu-person strong {
+    color: var(--ink);
+    font-size: 16px;
+}
+
+.account-menu-person small {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.account-menu-box ul {
+    margin: 6px 0;
+    padding: 6px 0;
+    border: solid var(--line);
+    border-width: 1px 0;
+    list-style: none;
+}
+
+.account-menu-box li a,
+.account-menu-out {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 11px;
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 600;
+    text-align: left;
+    transition: background 0.2s;
+}
+
+.account-menu-box li i,
+.account-menu-out i {
+    width: 18px;
+    text-align: center;
+}
+
+.account-menu-person:hover,
+.account-menu-box li a:hover {
+    background: var(--light);
+}
+
+.account-menu-box li a:hover {
+    color: var(--blue);
+}
+
+.account-menu-out {
+    color: var(--red);
+}
+
+.account-menu-out:hover {
+    background: rgba(226, 32, 44, 0.07);
+}
+
+.account-menu-out:disabled {
+    opacity: 0.6;
+}
+
+/* Phones (720px and below): only the round letter */
+@media (max-width: 720px) {
+    .account-menu-button {
+        padding: 0;
+        border: 0;
+        background: transparent;
+    }
+    .account-menu-button .account-first-name,
+    .account-menu-button .fa-chevron-down {
+        display: none;
+    }
+    .account-menu-button .account-letter {
+        width: 34px;
+        height: 34px;
+    }
+}
+
+/* Small phones (420px and below) */
+@media (max-width: 420px) {
+    .account-menu-button .account-letter {
+        width: 30px;
+        height: 30px;
+    }
+}

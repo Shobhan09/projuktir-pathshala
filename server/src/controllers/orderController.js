@@ -4,9 +4,10 @@ import { config } from '../config/env.js';
 import { Order } from '../models/Order.js';
 import { ApiError } from '../utils/ApiError.js';
 import { checkForm, oneOf, phone, text } from '../utils/checkForm.js';
-import { sendOrderNotice } from '../utils/emails.js';
+import { readLanguage, sendOrderNotice } from '../utils/emails.js';
 import { hasEps, makeTransactionId, startPayment } from '../utils/eps.js';
 import { askAboutPayment } from '../utils/epsOrders.js';
+import { oneAtATime } from '../utils/oneAtATime.js';
 import { readCoupon, readItems } from '../utils/prices.js';
 
 const METHODS = ['cash', 'eps']; // the ids in checkoutPage.paymentMethods
@@ -30,6 +31,10 @@ export async function checkCoupon(request, response) {
    total: what the student saw. When a price has changed since then, nothing is saved.
    Gives { order }, for EPS also payUrl: the page where the student pays */
 export async function addOrder(request, response) {
+    await oneAtATime(request.user.id, () => makeOrder(request, response));
+}
+
+async function makeOrder(request, response) {
     const { user, body } = request;
     const items = await readItems(body?.items);
     const coupon = body.coupon ? await readCoupon(body.coupon, items) : null;
@@ -54,6 +59,7 @@ export async function addOrder(request, response) {
         name,
         phone: mobile,
         email: user.email,
+        language: readLanguage(request),
         items,
         coupon: coupon?.code,
         discount: coupon?.discount,
@@ -82,6 +88,7 @@ function isWaitingForEps({ status, payment }) {
     return status === 'pending' && payment?.method === 'eps';
 }
 
+/* A course is bought once. Again only when its modules or classes have changed since the confirmed order */
 async function checkNotBought(user, items) {
     const orders = await Order.find({ user: user._id });
 
@@ -89,13 +96,35 @@ async function checkNotBought(user, items) {
     for (const order of orders.filter(isWaitingForEps).filter((order) => hasCourse(order, items))) {
         await askAboutPayment(order, true);
     }
-    const ids = orders
-        .filter(({ status }) => status !== 'cancelled')
-        .flatMap((order) => order.items.map(({ courseId }) => courseId));
+    const active = orders.filter(({ status }) => status !== 'cancelled');
+    const titles = [];
 
-    if (items.some(({ courseId }) => ids.includes(courseId))) {
-        throw new ApiError(409, messages.alreadyBought);
+    for (const { courseId, title, version } of items) {
+        const isSame = active
+            .flatMap((order) => order.items.filter((item) => item.courseId === courseId).map((item) => ({ order, item })))
+            // Not paid yet, bought in this version, or from the time before the versions
+            .some(({ order, item }) => order.status === 'pending' || !item.version || item.version === version);
+        if (isSame) titles.push(title);
     }
+    if (titles.length === 0) return;
+
+    await rememberVersions(active, items);
+    throw new ApiError(409, fillTitles(messages.alreadyBought, titles.join(', ')));
+}
+
+/* An older order without a version gets the one of today, so the next change counts */
+async function rememberVersions(orders, items) {
+    for (const order of orders.filter((order) => order.items.some(({ version }) => !version) && hasCourse(order, items))) {
+        order.items = order.items.map((item) => {
+            const now = items.find(({ courseId }) => courseId === item.courseId);
+            return { ...item.toObject(), version: item.version ?? now?.version };
+        });
+        await order.save();
+    }
+}
+
+function fillTitles({ bn, en }, titles) {
+    return { bn: bn.replace('{titles}', () => titles), en: en.replace('{titles}', () => titles) };
 }
 
 function hasCourse(order, items) {

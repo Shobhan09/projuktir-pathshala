@@ -1,12 +1,12 @@
 import { useLanguage } from '../../../context/LanguageContext';
-import { cartPage } from '../../../content/sections';
+import { batches, cartPage } from '../../../content/sections';
 import { findCategory, findCourse, findMode } from '../../../utils/courses';
 import SmartLink from '../../../components/SmartLink/SmartLink';
 
 /* One course of an order, with its photo */
 export default function OrderItem({ item }) {
     const { t, formatNumber } = useLanguage();
-    const { courseId, title, mode, price } = item;
+    const { courseId, title, mode, batch, price } = item;
     const course = findCourse(courseId);
     const link = `/courses/${courseId}`;
 
@@ -22,6 +22,11 @@ export default function OrderItem({ item }) {
                     <SmartLink link={link}>{title}</SmartLink>
                 </h4>
                 <span className={`order-mode ${mode}`}>{t(findMode(mode).name)}</span>
+                {batch && (
+                    <span className="order-batch">
+                        {t(batches.batchText)} {batch}
+                    </span>
+                )}
             </div>
 
             <b>{price === 0 ? t(cartPage.free) : `৳${formatNumber(price)}`}</b>

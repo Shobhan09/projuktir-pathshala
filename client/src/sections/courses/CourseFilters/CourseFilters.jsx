@@ -11,8 +11,9 @@ export default function CourseFilters({ browser, isOpen, onClose }) {
     const { filters, changeFilters, toggleInFilter, resetFilters } = browser;
     const text = coursesPage.filters;
 
-    // Free courses are chosen with the price, not with the type
-    const types = courseTypes.filter((type) => type.id !== 'free');
+    // Online or offline is a question only for the courses with batches, free or paid only for the recorded ones
+    const isRecorded = filters.group === 'recorded';
+    const types = courseTypes.filter((type) => type.id !== 'free' && type.id !== 'video');
 
     return (
         <>
@@ -34,7 +35,7 @@ export default function CourseFilters({ browser, isOpen, onClose }) {
                     </button>
                 </div>
 
-                <div className="filter-group">
+                <div className="filter-group" hidden={isRecorded}>
                     <h4>{t(text.type)}</h4>
                     <div className="filter-options">
                         {types.map((type) => (
@@ -42,7 +43,7 @@ export default function CourseFilters({ browser, isOpen, onClose }) {
                                 key={type.id}
                                 text={t(type.name)}
                                 dotColor={type.color}
-                                count={formatNumber(countCourses('type', type.id))}
+                                count={formatNumber(countCourses(filters.group, 'type', type.id))}
                                 isChecked={filters.types.includes(type.id)}
                                 onChange={() => toggleInFilter('types', type.id)}
                             />
@@ -50,7 +51,7 @@ export default function CourseFilters({ browser, isOpen, onClose }) {
                     </div>
                 </div>
 
-                <div className="filter-group">
+                <div className="filter-group" hidden={!isRecorded}>
                     <h4>{t(text.price)}</h4>
                     <div className="price-buttons">
                         {text.prices.map((price) => (
@@ -92,7 +93,7 @@ export default function CourseFilters({ browser, isOpen, onClose }) {
                             <CheckOption
                                 key={category.id}
                                 text={t(category.name)}
-                                count={formatNumber(countCourses('category', category.id))}
+                                count={formatNumber(countCourses(filters.group, 'category', category.id))}
                                 isChecked={filters.categories.includes(category.id)}
                                 onChange={() => toggleInFilter('categories', category.id)}
                             />

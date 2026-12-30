@@ -18,7 +18,7 @@
     pointer-events: none;
 }
 
-.checkbox span {
+.checkbox > span {
     flex-shrink: 0;
     width: 20px;
     height: 20px;
@@ -31,7 +31,7 @@
         border-color 0.2s;
 }
 
-.checkbox span::after {
+.checkbox > span::after {
     content: "\f00c";
     font-family: "Font Awesome 6 Free";
     font-weight: 900;
@@ -54,6 +54,6 @@
     box-shadow: 0 0 0 4px rgba(15, 95, 180, 0.15);
 }
 
-.checkbox.wrong span {
+.checkbox.wrong > span {
     border-color: var(--red);
 }

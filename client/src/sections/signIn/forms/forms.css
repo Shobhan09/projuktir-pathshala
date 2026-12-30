@@ -100,3 +100,8 @@
 .terms-field {
     margin-bottom: 18px;
 }
+
+.terms-field a {
+    color: var(--blue);
+    text-decoration: underline;
+}

@@ -29,9 +29,14 @@ export function categoryLink(category) {
     return `/courses?cat=${category.id}`;
 }
 
-/* countCourses('category', 'web') or countCourses('type', 'live') */
-export function countCourses(field, id) {
-    return courses.filter((course) => course[field] === id).length;
+/* The two parts of the all courses page: "batch" (online and offline) and "recorded" (videos and free) */
+export function getGroup(course) {
+    return isSelfPaced(course) ? 'recorded' : 'batch';
+}
+
+/* countCourses('batch', 'category', 'web') or countCourses('batch', 'type', 'live') */
+export function countCourses(group, field, id) {
+    return courses.filter((course) => getGroup(course) === group && course[field] === id).length;
 }
 
 /* Discount in percent, 0 when there is none */
@@ -47,13 +52,13 @@ export function isSelfPaced(course) {
     return course.type === 'video' || course.type === 'free';
 }
 
-/* The ways to learn: { id, name, start } */
+/* The ways to learn: { id, name } */
 const modes = [];
 whenFilled(() => {
     modes.splice(
         0,
         modes.length,
-        ...batches.list.map(({ id, name, startDate }) => ({ id, name, start: startDate })),
+        ...batches.list.map(({ id, name }) => ({ id, name })),
         { id: 'recorded', name: batches.recorded.name, start: batches.selfPaced.start }
     );
 });
@@ -62,9 +67,38 @@ export function findMode(id) {
     return modes.find((mode) => mode.id === id);
 }
 
-/* Online, offline and recorded, or only recorded for a course without batches */
+/* The ways the course can be bought now: online and offline, or only recorded for a course without batches.
+   Empty while no batch of the course is open */
 export function getModes(course) {
-    return isSelfPaced(course) ? [findMode('recorded')] : modes;
+    if (isSelfPaced(course)) return [findMode('recorded')];
+    return getBatches(course)
+        .filter(({ status }) => status === 'open')
+        .map(({ id, name, startDate }) => ({ id, name, start: startDate }));
+}
+
+/* { ...the texts of online or offline, number, startDate, time, seats, seatsLeft, status }
+   status  "open", "upcoming" or "full"
+   number  WEB-05. A course without numbered batches has the dates of the section "batches"
+
+   Two open batches of the same kind come one after the other. The server takes the same one (utils/prices.js) */
+export function getBatches(course) {
+    if (!course.batches) {
+        return batches.list.map((batch) => ({ ...batch, status: 'open' }));
+    }
+    const firstOpen = (mode) => course.batches.find((batch) => batch.mode === mode && batch.status === 'open');
+
+    return course.batches
+        .filter((batch) => batch.status !== 'open' || batch === firstOpen(batch.mode))
+        .map(({ name: number, mode, status, startDate, time, seats, seatsLeft }) => {
+            const { id, type, name, title, extraPrice } = batches.list.find((item) => item.id === mode);
+            return { id, type, name, title, extraPrice, number, status, startDate, time, seats, seatsLeft };
+        });
+}
+
+/* { count: 7, unit: 'days' }, "months" or "month" */
+export function getLength({ days, months }) {
+    if (days) return { count: days, unit: 'days' };
+    return { count: months, unit: months === 1 ? 'month' : 'months' };
 }
 
 /* The price in this mode. The server counts the same (server/src/utils/prices.js) */
@@ -72,13 +106,21 @@ export function getPrices(course, mode) {
     const { price, oldPrice } = course;
 
     if (isSelfPaced(course)) return { price, oldPrice };
-    if (mode === 'recorded') {
-        const reduce = (amount) => Math.round((amount * (100 - batches.recorded.discount)) / 1000) * 10;
-        return { price: reduce(price), oldPrice: reduce(oldPrice) };
-    }
 
     const { extraPrice } = batches.list.find(({ id }) => id === mode);
     return { price: price + extraPrice, oldPrice: oldPrice + extraPrice };
+}
+
+/* The batches that still have seats, the newest course first: [{ course, batch, price }] */
+export function getOpenBatches() {
+    return courses
+        .filter((course) => !isSelfPaced(course))
+        .sort((a, b) => (b.addedOrder ?? 0) - (a.addedOrder ?? 0))
+        .flatMap((course) =>
+            getBatches(course)
+                .filter(({ status, seatsLeft }) => status === 'open' && seatsLeft !== 0)
+                .map((batch) => ({ course, batch, price: getPrices(course, batch.id).price }))
+        );
 }
 
 /* Three more courses: first from the same category, then the most popular ones */

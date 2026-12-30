@@ -105,3 +105,44 @@
         animation: none;
     }
 }
+
+/* The email address is not confirmed yet: CheckEmail.jsx */
+.teacher-status > i.is-good {
+    color: var(--blue);
+}
+
+.teacher-status b {
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
+
+.teacher-status > .teacher-hint {
+    margin-top: -14px;
+    color: var(--muted);
+    font-size: 15px;
+}
+
+.teacher-link {
+    display: block;
+    margin: 18px auto 0;
+    color: var(--blue);
+    font-size: 15px;
+}
+
+.teacher-link:hover {
+    text-decoration: underline;
+}
+
+.teacher-email {
+    max-width: 420px;
+    margin: 0 auto;
+    padding: 24px;
+    border-radius: 20px;
+    background: #fff;
+    text-align: left;
+}
+
+.teacher-email .button {
+    width: 100%;
+    margin-top: 16px;
+}

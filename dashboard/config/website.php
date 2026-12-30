@@ -11,6 +11,9 @@ return [
     // The office: gets an email whenever somebody signs up or in (app/Site/OfficeNotice.php)
     'office_email' => env('WEBSITE_OFFICE_EMAIL', ''),
 
+    // Who gets the messages of the contact page. It has a value here, so they are not lost when the .env has none
+    'contact_email' => env('WEBSITE_CONTACT_EMAIL') ?: 'info@projuktirpathshala.com',
+
     // In the emails: how to reach us. The number is also the one of WhatsApp
     'phone' => '01733-662435',
     'address' => ['en' => "Sector 06, Uttara, Dhaka\u{00A0}1230", 'bn' => "সেক্টর ০৬, উত্তরা, ঢাকা\u{00A0}১২৩০"],

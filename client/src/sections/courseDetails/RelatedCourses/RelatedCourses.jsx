@@ -8,8 +8,8 @@ import './RelatedCourses.css';
 export default function RelatedCourses({ course, showToast }) {
     const { t } = useLanguage();
 
-    function showWishlistMessage(isSaved) {
-        showToast(t(isSaved ? pageText.wishlistAdded : pageText.wishlistRemoved));
+    function showWishlistMessage(isSaved, error) {
+        showToast(t(error?.text ?? (isSaved ? pageText.wishlistAdded : pageText.wishlistRemoved)));
     }
 
     return (

@@ -7,11 +7,12 @@ import EmptyMessage from '../../../components/EmptyMessage/EmptyMessage';
 import './CourseResults.css';
 
 export default function CourseResults({ browser }) {
-    const { t } = useLanguage();
+    const { t, formatNumber } = useLanguage();
     const [toast, showToast] = useToast();
+    const otherGroup = coursesPage.groups.find(({ id }) => id !== browser.filters.group && browser.countInGroup(id) > 0);
 
-    function showWishlistMessage(isSaved) {
-        showToast(t(isSaved ? coursesPage.addedToWishlist : coursesPage.removedFromWishlist));
+    function showWishlistMessage(isSaved, error) {
+        showToast(t(error?.text ?? (isSaved ? coursesPage.addedToWishlist : coursesPage.removedFromWishlist)));
     }
 
     return (
@@ -33,7 +34,14 @@ export default function CourseResults({ browser }) {
                     title={t(coursesPage.nothingFound.title)}
                     text={t(coursesPage.nothingFound.text)}
                 >
-                    <Button onClick={browser.resetFilters}>{t(coursesPage.nothingFound.button)}</Button>
+                    {otherGroup && (
+                        <Button iconFirst={otherGroup.icon} onClick={() => browser.chooseGroup(otherGroup.id)}>
+                            {t(otherGroup.name)} ({formatNumber(browser.countInGroup(otherGroup.id))})
+                        </Button>
+                    )}
+                    <Button color={otherGroup ? 'outline' : 'primary'} onClick={browser.resetFilters}>
+                        {t(coursesPage.nothingFound.button)}
+                    </Button>
                 </EmptyMessage>
             )}
 

@@ -7,11 +7,21 @@ import { startServer } from './helpers/startServer.js';
 /* Students and teachers sign in here and go on to their dashboard in EduEx. This small server answers in its place */
 const KEY = 'only-for-the-tests-0123456789abcdef';
 const both = (text) => ({ bn: text, en: text });
-const eduex = { isWorking: true, accounts: {}, asked: [], emails: [], orders: [], messages: [] };
+const eduex = { isWorking: true, accounts: {}, asked: [], emails: [], orders: [], messages: [], added: {} };
 const content = {
     courseCategories: [{ id: 'design', icon: 'fa-solid fa-pen', name: both('Graphic Design') }],
     blogCategories: [],
-    courses: [{ id: 26, title: 'Logo Design', category: 'design', type: 'live', price: 700, oldPrice: 900 }],
+    courses: [
+        { id: 26, title: 'Logo Design', category: 'design', type: 'live', price: 700, oldPrice: 900 },
+        {
+            ...{ id: 27, title: 'Web Design', category: 'design', type: 'live', price: 800, oldPrice: 900 },
+            batches: [
+                { name: 'WEB-04', mode: 'online', status: 'full', seats: 9, seatsLeft: 0 },
+                { name: 'WEB-05', mode: 'online', status: 'open', seats: 9, seatsLeft: 9 },
+                { name: 'WEB-06', mode: 'offline', status: 'upcoming' },
+            ],
+        },
+    ],
     mentors: [{ id: 'm', name: both('M') }],
     posts: [{ id: 'p', category: 'x', author: 'm', courseId: 26 }],
 };
@@ -26,6 +36,10 @@ const eduexServer = createServer(async (request, response) => {
     const body = JSON.parse(Buffer.concat(chunks));
     const kind = request.url.match(/^\/api\/site\/mail\/([\w-]+)$/)?.[1];
     if (kind) return answer(200, eduex.emails.push({ kind, ...body }) && {});
+    if (request.url === '/api/site/sign-in') {
+        const { password, answer: found } = eduex.added[body.email] ?? {};
+        return answer(200, password && password === body.password ? found : { status: 'wrong' });
+    }
     if (request.url === '/api/site/orders') return answer(200, eduex.orders.push(body) && {});
     if (request.url === '/api/site/messages') return answer(200, eduex.messages.push(body) && {});
     const id = request.url.split('/').at(-1);
@@ -70,6 +84,10 @@ test('a student goes on to the dashboard, with the courses that are paid', async
 
     const answer = await student('POST', '/account/dashboard');
     assert.equal(answer.data.address, `https://dashboard.test/${data.user.id}`);
+    const settings = await student('POST', '/account/dashboard', { page: 'settings' });
+    assert.equal(settings.data.address, `https://dashboard.test/${data.user.id}?page=settings`);
+    const unknown = await student('POST', '/account/dashboard', { page: 'https://other.test' });
+    assert.equal(unknown.data.address, `https://dashboard.test/${data.user.id}`);
     const { password, passwordHash, ...sent } = eduex.asked.at(-1);
     assert.equal(password ?? passwordHash, undefined);
     assert.deepEqual([sent.role, sent.isNew, sent.courses], ['student', false, [26]]);
@@ -77,11 +95,67 @@ test('a student goes on to the dashboard, with the courses that are paid', async
     assert.equal(eduex.asked.at(-1).isNew, false);
 });
 
+/* The newest link in the emails to a new teacher. The answer to the browser does not wait for the email */
+async function findLink(email, count = 1) {
+    const find = () => eduex.emails.filter((item) => item.kind === 'verify-email' && item.email === email);
+    for (let i = 0; i < 40 && find().length < count; i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.equal(find().length, count);
+    return find().at(-1).link;
+}
+
+async function openEmail(browser, email) {
+    const secret = (await findLink(email)).split('#')[1];
+    const answer = await browser('POST', '/account/verify-email', { secret });
+    assert.equal(answer.status, 200, JSON.stringify(answer.data));
+    return answer.data.user;
+}
+
+test('a new teacher first opens the link in our email', async () => {
+    const teacher = openBrowser();
+    const form = account('teacher', 'wrong.address@gmail.com');
+    const { data } = await teacher('POST', '/account/sign-up', form);
+    const first = await findLink(form.email);
+    assert.match(first, /^https?:\/\/[^/]+\/sign-in\?mode=verify#[\w-]{43}$/);
+    const asked = eduex.asked.length;
+    assert.deepEqual((await teacher('POST', '/account/dashboard')).data, { status: 'unverified', reason: '', address: null });
+    assert.equal(eduex.asked.length, asked);
+    assert.equal((await openBrowser()('POST', '/account/sign-in', { login: form.email, password: form.password })).data.user.status, 'unverified');
+
+    // The address was wrong: the link goes to the right one, and the first link does not work any more
+    const send = (email) => teacher('POST', '/account/verify-email/send', { email });
+    assert.equal((await openBrowser()('POST', '/account/verify-email/send', { email: form.email })).status, 401);
+    assert.equal((await send('no email')).status, 400);
+    assert.equal((await send('teacher.taken@gmail.com')).status, 200);
+    for (const used of ['student.one@gmail.com', 'used.email@gmail.com']) {
+        const answer = await send(used);
+        assert.equal(answer.status, 409);
+        assert.ok(answer.data.fields.email);
+    }
+    assert.equal((await teacher('GET', '/account')).data.user.email, 'teacher.taken@gmail.com');
+    assert.deepEqual([eduex.accounts[data.user.id].status, eduex.emails.some(({ kind, email }) => kind === 'welcome-teacher' && email === form.email)], ['pending', false]);
+    const verify = (secret) => openBrowser()('POST', '/account/verify-email', { secret });
+    for (const wrong of [first.split('#')[1], undefined, { $ne: null }, 'x'.repeat(43)]) assert.equal((await verify(wrong)).status, 410);
+
+    const link = await findLink('teacher.taken@gmail.com');
+    await mongoose.models.User.updateOne({ email: 'teacher.taken@gmail.com' }, { verifyUntil: new Date(Date.now() - 1000) });
+    assert.equal((await verify(link.split('#')[1])).status, 410);
+    await send('teacher.taken@gmail.com');
+    const secret = (await findLink('teacher.taken@gmail.com', 2)).split('#')[1];
+    assert.equal((await verify(secret)).data.user.status, 'pending');
+    assert.equal((await verify(secret)).status, 410); // used
+    await teacher('POST', '/account/dashboard');
+    assert.deepEqual([eduex.asked.at(-1).isVerified, eduex.asked.at(-1).email], [true, 'teacher.taken@gmail.com']);
+
+    // After that the address stays
+    assert.equal((await send('another.one@gmail.com')).data.user.email, 'teacher.taken@gmail.com');
+});
+
 test('a teacher waits until the admin approves', async () => {
     const teacher = openBrowser();
     const { data } = await teacher('POST', '/account/sign-up', account('teacher', 'teacher.one@gmail.com'));
-    assert.equal(data.user.status, 'pending');
-    assert.equal(eduex.asked.at(-1).subject, 'Graphic Design');
+    assert.equal(data.user.status, 'unverified');
+    assert.deepEqual([eduex.asked.at(-1).subject, eduex.asked.at(-1).isVerified], ['Graphic Design', false]);
+    await openEmail(teacher, data.user.email);
     assert.deepEqual((await teacher('POST', '/account/dashboard')).data, { status: 'pending', reason: '', address: null });
 
     eduex.accounts[data.user.id].status = 'active';
@@ -106,8 +180,10 @@ test('an application is sent later when the dashboard was off', async () => {
     eduex.isWorking = false;
     const { status, data } = await late('POST', '/account/sign-up', account('teacher', 'late.teacher@gmail.com'));
     assert.equal(status, 201);
-    assert.equal((await late('POST', '/account/dashboard')).status, 503);
+    await new Promise((resolve) => setTimeout(resolve, 500)); // the email of the sign-up fails too
     eduex.isWorking = true;
+    await late('POST', '/account/verify-email/send', { email: 'late.teacher@gmail.com' });
+    await openEmail(late, 'late.teacher@gmail.com');
     assert.equal((await late('POST', '/account/dashboard')).data.status, 'pending');
     assert.ok(eduex.accounts[data.user.id]);
 });
@@ -160,6 +236,36 @@ test('a forgotten password: a link by email, once and only for an hour', async (
     assert.equal((await change(late.secret)).status, 410);
 });
 
+test('the wishlist is in the account of the student', async () => {
+    const student = openBrowser();
+    assert.equal((await student('PUT', '/account/wishlist/26')).status, 401);
+    const { data } = await student('POST', '/account/sign-up', account('student', 'wishlist@gmail.com'));
+    assert.deepEqual(data.user.wishlist, []);
+
+    assert.deepEqual((await student('PUT', '/account/wishlist/26')).data.user.wishlist, [26]);
+    assert.deepEqual((await student('PUT', '/account/wishlist/26')).data.user.wishlist, [26]); // not twice
+    assert.deepEqual((await student('GET', '/account')).data.user.wishlist, [26]);
+    for (const wrong of ['999', 'abc', '-1', '26.5']) {
+        assert.equal((await student('PUT', `/account/wishlist/${wrong}`)).status, 404, wrong);
+    }
+
+    // The dashboard asks with its key
+    const list = `${address}/api/admin/users/${data.user.id}/wishlist`;
+    const headers = { 'X-Dashboard-Key': KEY };
+    assert.equal((await fetch(list)).status, 401);
+    const { items } = await (await fetch(list, { headers })).json();
+    assert.deepEqual(items.map(({ id, title, price }) => [id, title, price]), [[26, 'Logo Design', 700]]);
+    assert.equal((await fetch(`${list}/26`, { method: 'DELETE', headers })).status, 200);
+    assert.deepEqual((await student('GET', '/account')).data.user.wishlist, []);
+
+    await student('PUT', '/account/wishlist/26');
+    assert.deepEqual((await student('DELETE', '/account/wishlist/26')).data.user.wishlist, []);
+
+    const teacher = openBrowser();
+    await teacher('POST', '/account/sign-up', account('teacher', 'wishlist.teacher@gmail.com'));
+    assert.equal((await teacher('PUT', '/account/wishlist/26')).status, 403);
+});
+
 test('a visitor hears it when the email can not be sent', async () => {
     eduex.isWorking = false;
     const { status } = await openBrowser()('POST', '/account/forgot-password', { email: 'forgot@company.com' });
@@ -205,9 +311,12 @@ test('an email after signing up and after every sign in', async () => {
 
     const teacher = account('teacher', 'emails.teacher@gmail.com');
     assert.equal((await post('sign-up', teacher)).status, 201);
-    assert.equal((await waitFor(teacher.email, 1))[0].kind, 'welcome-teacher');
+    const [check] = await waitFor(teacher.email, 1);
+    assert.deepEqual([check.kind, check.language, check.minutes], ['verify-email', 'bn', 1440]);
+    assert.equal((await post('verify-email', { secret: check.link.split('#')[1] })).status, 200);
+    assert.equal((await waitFor(teacher.email, 2))[1].kind, 'welcome-teacher');
     assert.equal((await post('sign-in', { login: teacher.email, password: teacher.password })).status, 200);
-    const [, teacherEmail] = await waitFor(teacher.email, 2);
+    const [, , teacherEmail] = await waitFor(teacher.email, 3);
     assert.deepEqual([teacherEmail.kind, teacherEmail.visit.course], ['signed-in-teacher', 'Graphic Design']);
 
     // Without the dashboard there is no email, but everybody gets in
@@ -221,7 +330,7 @@ test('the office hears about a new order', async () => {
     const student = openBrowser();
     const buyer = account('student', 'orders.student@company.com');
     assert.equal((await student('POST', '/account/sign-up', buyer)).status, 201);
-    const course = { courseId: 26, mode: 'recorded' };
+    const course = { courseId: 26, mode: 'online' };
     const { data } = await student('POST', '/orders/coupon', { code: 'NOTHING', items: [course] });
     assert.ok(data.message); // a coupon is no order
     assert.equal(eduex.orders.length, 0);
@@ -230,9 +339,7 @@ test('the office hears about a new order', async () => {
     assert.equal((await student('POST', '/orders', { ...order, total: 1 })).status, 409);
     assert.equal(eduex.orders.length, 0); // not saved, no email
 
-    const { batches } = (await student('GET', '/content')).data.sections;
-    const total = Math.round((700 * (100 - batches.recorded.discount)) / 1000) * 10;
-    const answer = await student('POST', '/orders', { ...order, total });
+    const answer = await student('POST', '/orders', { ...order, total: 700 });
     assert.equal(answer.status, 201, JSON.stringify(answer.data));
     for (let i = 0; i < 40 && eduex.orders.length === 0; i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
     assert.deepEqual(eduex.orders, [
@@ -241,12 +348,38 @@ test('the office hears about a new order', async () => {
             name: buyer.name,
             phone: buyer.phone,
             email: buyer.email,
-            courses: ['Logo Design (recorded)'],
-            total,
+            courses: ['Logo Design (online)'],
+            total: 700,
             method: 'cash',
             status: 'pending',
+            account: (await mongoose.models.User.findOne({ email: buyer.email })).id,
+            courseIds: [26],
+            places: [{ courseId: 26, mode: 'online' }],
+            language: 'en',
         },
     ]);
+});
+
+test('a course with numbered batches is only sold while one is open', async () => {
+    const student = openBrowser();
+    const buyer = account('student', 'batches.student@company.com');
+    assert.equal((await student('POST', '/account/sign-up', buyer)).status, 201);
+    const send = (mode, total) =>
+        student('POST', '/orders', { name: buyer.name, phone: buyer.phone, method: 'cash', items: [{ courseId: 27, mode, batch: 'WEB-04' }], total });
+
+    const closed = await send('offline', 1800);
+    assert.equal(closed.status, 409);
+    assert.match(closed.data.message.en, /^Web Design: the admission/);
+
+    const sentBefore = eduex.orders.length;
+    const { status, data } = await send('online', 800);
+    assert.equal(status, 201, JSON.stringify(data));
+    assert.equal(data.order.items[0].batch, 'WEB-05'); // the server chooses, not the browser
+    assert.equal((await student('GET', '/orders')).data.orders[0].items[0].batch, 'WEB-05');
+    for (let i = 0; i < 40 && eduex.orders.length === sentBefore; i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
+    const { courses, places } = eduex.orders.at(-1);
+    assert.deepEqual(courses, ['Web Design (online, WEB-05)']);
+    assert.deepEqual(places, [{ courseId: 27, mode: 'online', batch: 'WEB-05' }]);
 });
 
 test('the office gets the message of the contact page', async () => {
@@ -255,11 +388,31 @@ test('the office gets the message of the contact page', async () => {
     assert.equal((await visitor('POST', '/messages', { ...message, phone: '123' })).status, 400);
     assert.equal((await visitor('POST', '/messages', message)).status, 201);
     for (let i = 0; i < 40 && eduex.messages.length === 0; i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
-    assert.deepEqual(eduex.messages, [{ ...message, email: null }]);
+    assert.deepEqual(eduex.messages, [{ ...message, email: null, language: 'en' }]);
 
     // It is saved also when the email can not be sent
     eduex.isWorking = false;
     assert.equal((await visitor('POST', '/messages', { ...message, subject: 'Again' })).status, 201);
     eduex.isWorking = true;
     assert.equal(await mongoose.models.Message.countDocuments({ subject: 'Again' }), 1);
+});
+
+test('who the admin added in the dashboard signs in here too', async () => {
+    const email = 'added.teacher@gmail.com';
+    const user = { role: 'teacher', name: 'Added', email, subject: null };
+    eduex.added[email] = { password: 'secret-1', answer: { status: 'active', address: 'https://dashboard.test/door', user } };
+    const signIn = (login, password) => openBrowser()('POST', '/account/sign-in', { login, password });
+
+    assert.deepEqual((await signIn(email, 'secret-1')).data, { user: null, address: 'https://dashboard.test/door' });
+    const hasEmail = () => eduex.emails.some(({ kind, email: to }) => kind === 'signed-in-teacher' && to === email);
+    for (let i = 0; i < 40 && !hasEmail(); i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.ok(hasEmail());
+    assert.equal((await signIn(email, 'wrong-1')).status, 401);
+    assert.equal((await signIn(email, { $ne: 1 })).status, 401);
+
+    await openBrowser()('POST', '/account/sign-up', account('student', 'both.places@gmail.com'));
+    eduex.isWorking = false;
+    assert.equal((await signIn('both.places@gmail.com', 'wrong-1')).status, 401);
+    assert.equal((await signIn(email, 'secret-1')).status, 503);
+    eduex.isWorking = true;
 });

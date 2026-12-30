@@ -22,6 +22,10 @@ Everything else is in new files. After an update of EduEx only this line has to 
 | `tests/Site/`                                     | tests: `php vendor/bin/phpunit -c tests/Site/phpunit.xml` |
 | `php-local/`, `serve-dashboard.cmd`               | only for this computer, not for the hosting               |
 
+Courses are in two parts, on the website and here: **Online & Offline** (bought for a batch) and **Recorded**
+(videos and free courses). The field **Course type** of a course decides, see `CourseGroups.php`. It also puts
+the tabs above the list in **Courses**.
+
 The course form in "ওয়েবসাইট এডিট" is the form of the instructors. If an update changes that form, the page
 says so and nothing is saved in a wrong place: see `AdminCourseController.php`.
 
@@ -82,16 +86,64 @@ They sign up and sign in on the website. After that they are in their own dashbo
 students in `/student/dashboard`, teachers in `/instructor/dashboard` (`app/Site/AccountController.php`). Signing out
 here signs out on the website too.
 
-1. A new teacher is in **Instructors > Pending Instructors**. "Approve" opens the dashboard, "Reject" shows the
-   reason on the website.
+1. A new teacher first opens the link in our email (`server/src/utils/emailCheck.js`), and is then signed in here. The
+   dashboard is locked until the approval (`app/Site/LockedTeacher.php`, also for the API of the apps): there is only
+   "under review" and a form with the full name, NID number and documents (`app/Site/TeacherFormController.php`).
+   **Instructors > Application Form** turns the form on or off and has the names of the documents. The form is on the
+   page of the teacher, and **Pending Instructors** shows who has sent it. "Approve" unlocks the dashboard. "Reject" shows the
+   reason, and the teacher can send the form again. Both send an email. The number is encrypted with `APP_KEY`, and the files are
+   in `storage/app/private/site-teacher-forms`: only who may approve instructors can open them.
 2. Teachers add their courses in their dashboard here. A new course is in **Courses > Pending Courses** until the
    admin approves it.
-3. **Edit website > Orders** has the orders of the website. After "Confirm" the course is in the dashboard of the
-   student at the next sign in. A later "Cancel" does not take it away: do that in **Enrollments**.
+3. **Edit website > Orders** has the orders of the website. "Confirm" opens the course in the dashboard of the
+   student at once, and a later "Cancel" closes it again. What the student did there is kept (`app/Site/OrderedCourses.php`).
+   A course the admin closed in **Enrollments** stays closed until an order for it is confirmed again.
 
 Both sides need `WEBSITE_KEY` = `DASHBOARD_KEY`, the API of the website needs `EDUEX_URL`, and `APP_URL` here has to
 be the address the browser uses. These accounts have no password here, so the apps do not work with them until they
 set one with "Forgot password".
+
+## Messages
+
+**Messages** in the menu has everything visitors send with a form of the website: contact, seminar, newsletter and
+blog comments. They stay in the database of the website (`server/src/controllers/admin/messagesController.js`, so the
+website needs its new version first); the number in the menu is how many are not read. The answers are in the table
+`site_replies` here (`app/Site/Reply.php`), their files in `storage/app/private/site-replies`.
+
+- An answer goes by email in the name that is chosen in "Reply as": the team, an admin or an instructor. The address is
+  always `MAIL_FROM_ADDRESS`, another one would be spam. What the person writes back goes to `WEBSITE_REPLY_TO`, or to
+  `WEBSITE_CONTACT_EMAIL` when that is empty: it does not come back into "Messages".
+- A draft, a planned answer and one that failed can still change. A sent one can not.
+- **Planned answers need a timer.** cPanel > Cron Jobs, every minute (`* * * * *`):
+  `cd ~/path-of-the-dashboard && /usr/local/bin/php artisan site:send-replies >/dev/null 2>&1`. Without it they wait, and
+  the page says so. Who runs `artisan schedule:run` every minute has it already.
+- "Delete" of a blog comment takes it off the website too.
+
+## Batches and roll numbers
+
+**Batches** in the menu has the batches of the online and offline courses. Recorded and free courses have none.
+
+- A course gets a short code once, for example `WEB`. Its batches are then `WEB-01`, `WEB-02` …, online and offline
+  counted together. The students the course has already go into the first batch. A number never changes.
+- The admin gives the days, times and seats, and chooses draft, upcoming or open. The dates do the rest: classes
+  running from the first day, finished after the last one. The last day comes from the length of the course (the fields
+  "Length in months" or "Length in days") and can be changed.
+- When a batch is full or its classes start, the admission closes and a draft of the next batch is made with the same
+  times and seats.
+- A student goes into the batch of the order, or the next open one of the same kind. When there is none, the student is
+  under "Without batch" and the admin chooses. Cancelling the order gives the seat back.
+
+The website shows the numbered batches that are open or upcoming, and sells one online and one offline batch of a course
+at a time: the lowest number that is open. While none is open, the course can not be ordered. The order and its emails
+have the batch, and after the payment also the roll number. A course without a code keeps the dates of "Upcoming
+batches" in "Edit website", which are the same for all courses.
+
+**Roll numbers** look like `PPI-12260026`: PPI, the month and year, and a serial number that never starts again. A
+student gets one with the first paid course, for all courses. A number is never used twice, also when the student is
+deleted. Paid means a course that is not free: `Roll.php`.
+
+The teachers have "Batches" for their own courses, the students see both on their first page and in "My Courses"
+(`AddBatches.php`). The rules are in `Batch.php`, the pages in `BatchController.php`, the tests in `BatchTest.php`.
 
 ## Repaired without a change in the files of EduEx 3.0.1
 
@@ -102,6 +154,9 @@ set one with "Forgot password".
 | Support tickets: error 500, and not in the menu      | `2026_12_24_000001_add_missing_permissions.php`   |
 | `/admin/courses/pending` and `/admin/users`: no page | `RepairPages.php`                                 |
 | "Go to Website" of students and teachers was wrong    | `RepairPages.php`                                 |
+| EPS: `customerState` missing, numbers with letters   | `EpsPayments.php`                                 |
+| EPS: another amount counted as paid                  | `EpsPayments.php`                                 |
+| EPS: "Success" in the address counted as paid        | `EpsReturn.php`                                   |
 | The picture of an admin without a photo was missing  | `public/assets/images/avatar-1.png` (a new file)  |
 
 ## Settings (.env)
@@ -130,7 +185,11 @@ every sign in (a teacher also sees the course), and the link of
 (`app/Site/SignInEmail.php`). 
 `WEBSITE_OFFICE_EMAIL` of the `.env` is the main address of the office. It gets a notice of its own whenever a student,
 teacher or admin signs up or in (`app/Site/OfficeNotice.php`): name, role, email address, time, place and device. It also gets one for
-every new order of the website: a cash order at once, an EPS order when it is paid, and for every message of the contact page.
+every new order of the website: a cash order at once, an EPS order when it is paid.
+The messages of the contact page go to `WEBSITE_CONTACT_EMAIL`. Without it they go to `info@projuktirpathshala.com` (`config/website.php`).
+Who wrote the message and gave an email address gets a thank you, in the language of the website (`message-received`).
+A student gets an email after ordering, and when the order is confirmed or cancelled, in the language of the website on the day
+of the order. A teacher gets one after the approval, in English (`app/Site/PersonNotice.php`).
 After a change in the `.env`: `php artisan config:cache`.
 
 The pictures of the emails are on the website (`client/public/images/email`), so the website needs its new version first.

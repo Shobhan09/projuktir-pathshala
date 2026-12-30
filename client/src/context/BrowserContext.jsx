@@ -4,7 +4,7 @@ import { SAVED_KEYS } from '../utils/savedKeys';
 /* The server draws every page first, then the browser takes it over.
    Both must draw the same page, so the first draw in the browser uses what the server knew:
 
-   - what the visitor chose before (language, cart, wishlist …). The browser keeps it in
+   - what the visitor chose before (language, cart …). The browser keeps it in
      localStorage, and a copy in a cookie, so the server can read it too.
    - the time of the visit.
 

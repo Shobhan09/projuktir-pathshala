@@ -199,19 +199,25 @@ content.image = item.url; // "/uploads/1a2b3c.webp": save the url as it is
 
 ## 4. Orders
 
-A student chooses online, offline or recorded, and pays in cash at the campus or online with EPS. Our team
+A course of the type `live` or `offline` is bought online or offline, one of the type `video` or `free` only
+as recorded. The student pays in cash at the campus or online with EPS. Our team
 confirms the cash orders. An EPS order is confirmed by itself.
 
 | Request                            | What it does                                          |
 | ---------------------------------- | ----------------------------------------------------- |
 | `GET /admin/orders?status=pending` | orders with the student, courses, total and `payment` |
+| `GET /admin/orders?search=rahim+marketing&sort=oldest&limit=20` | `search`: order ID, name, phone, email or course. `sort`: `newest`, `oldest`, `total`. `limit`: 20, 50, 100 |
 | `PUT /admin/orders/:id`            | `{ status }`: `confirmed`, `cancelled` or `pending`   |
 
 - `cash`: `confirmed` when the money is there. `eps`: `payment.paidAt` is there when EPS has the money. An `eps`
   order that stays `pending` was not paid, or EPS did not answer: look for `payment.transactionId` at EPS.
 - Orders can not be deleted. After `cancelled` the student can order the course again.
-- The prices come from the course: online and offline add `extraPrice` of the section `batches`,
-  recorded is `batches.recorded.discount` percent cheaper.
+- A student orders a course once. Again only after its modules or classes have changed (a new, removed or renamed
+  one) and the first order is `confirmed`.
+- A course from EduEx can have numbered batches (`batches: [{ name: 'WEB-05', mode, status, startDate, time, seats, seatsLeft }]`,
+  `status`: `open`, `upcoming` or `full`). Then it is only sold while a batch of that kind is `open`, and the item of the
+  order has `batch`. A course without `batches` uses the dates of the section `batches`.
+- The prices come from the course: online and offline add `extraPrice` of the section `batches`.
 
 ## 5. What visitors send
 
@@ -220,6 +226,9 @@ Long lists come in pages of 50, the newest first: `{ items, total, page, pages }
 | Request                                          | What it does                                       |
 | ------------------------------------------------ | -------------------------------------------------- |
 | `GET /admin/summary`                             | numbers for the first page: new orders, messages … |
+| `GET /admin/inbox?kind=contact&unread=true`      | every form in one list, 20 on a page. `kind`: `contact`, `seminar`, `newsletter`, `comment`. Also `search` |
+| `GET /admin/inbox/unread`                        | how many are not read, for each kind and `all`     |
+| `GET`, `PUT { isRead }`, `DELETE /admin/inbox/:kind/:id` | one of them                                |
 | `GET /admin/messages?isRead=false`               | from the contact form                              |
 | `PUT /admin/messages/:id`                        | `{ isRead: true }`                                 |
 | `DELETE /admin/messages/:id`                     |                                                    |
@@ -231,6 +240,8 @@ Long lists come in pages of 50, the newest first: `{ items, total, page, pages }
 | `DELETE /admin/comments/:id`                     | with its replies                                   |
 | `GET /admin/users?role=teacher&status=pending`   | accounts. Both filters are optional                |
 | `PUT /admin/users/:id`                           | `{ status: 'active' }` accepts a teacher           |
+| `GET /admin/users/:id/wishlist`                  | courses the student likes                          |
+| `DELETE /admin/users/:id/wishlist/:courseId`     |                                                    |
 
 ## Not in the dashboard
 

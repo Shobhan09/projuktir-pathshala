@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { messages } from '../constants/messages.js';
 import { getSection } from '../content/sections.js';
 import { Offer } from '../models/Offer.js';
@@ -9,27 +10,29 @@ import { getCourses } from './lists.js';
 
 const MAX_ITEMS = 20;
 
-/* Recorded and free courses have no batches */
+/* The batch a student gets now, online or offline: the first one that is open. EduEx decides which ones are. A course
+   without "batches" has no numbered ones, and is always open (the same in client/src/utils/courses.js) */
+function findBatch(course, mode) {
+    return course.batches?.find((batch) => batch.mode === mode && batch.status === 'open');
+}
+
+/* A course is either in batches, online and offline, or recorded. Free courses are recorded */
 function getModes(course) {
     const isSelfPaced = course.type === 'video' || course.type === 'free';
-    return isSelfPaced ? ['recorded'] : ['online', 'offline', 'recorded'];
+    return isSelfPaced ? ['recorded'] : ['online', 'offline'];
 }
 
 /* price: what the student pays, oldPrice: the regular price */
 function getPrices(course, mode, batches) {
-    const { price, oldPrice, type } = course;
+    const { price, oldPrice } = course;
 
-    if (price === 0 || type === 'video') return { price, oldPrice };
-    if (mode === 'recorded') {
-        const reduce = (amount) => Math.round((amount * (100 - batches.recorded.discount)) / 1000) * 10;
-        return { price: reduce(price), oldPrice: reduce(oldPrice) };
-    }
+    if (price === 0 || mode === 'recorded') return { price, oldPrice };
 
     const { extraPrice } = batches.list.find(({ id }) => id === mode);
     return { price: price + extraPrice, oldPrice: oldPrice + extraPrice };
 }
 
-/* sent: [{ courseId: 3, mode: 'online' }]. Gives the same with { title, price, oldPrice } */
+/* sent: [{ courseId: 3, mode: 'online' }]. Gives the same with { title, price, oldPrice, version } */
 export async function readItems(sent) {
     const items = Array.isArray(sent) ? sent : [];
     const ids = items.map((item) => item?.courseId);
@@ -43,8 +46,22 @@ export async function readItems(sent) {
     return items.map(({ courseId, mode }) => {
         const course = courses.find(({ id }) => id === courseId);
         if (!course || !getModes(course).includes(mode)) throw new ApiError(400, messages.wrongCart);
-        return { courseId, title: course.title, mode, ...getPrices(course, mode, batches) };
+        const batch = findBatch(course, mode)?.name;
+        if (course.batches && mode !== 'recorded' && !batch) throw new ApiError(409, fillTitle(messages.batchClosed, course));
+        return { courseId, title: course.title, mode, ...(batch && { batch }), ...getPrices(course, mode, batches), version: getVersion(course) };
     });
+}
+
+function fillTitle({ bn, en }, { title }) {
+    return { bn: bn.replace('{title}', () => title), en: en.replace('{title}', () => title) };
+}
+
+/* Another one when a module or a class is new, gone or has another name. Another order of them is no change */
+function getVersion(course) {
+    const modules = (course.details?.modules ?? []).map(({ title, lessons = [] }) =>
+        JSON.stringify([title, lessons.map((lesson) => JSON.stringify(lesson)).sort()])
+    );
+    return createHash('sha256').update(JSON.stringify(modules.sort())).digest('hex').slice(0, 16);
 }
 
 /* The coupon counts from the regular price. A price that is already lower stays.

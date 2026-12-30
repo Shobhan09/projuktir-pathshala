@@ -21,7 +21,7 @@ export default function ModeChoice({ course, mode, onChange, isSmall = false }) 
                     onClick={() => onChange(item.id)}
                 >
                     <b>{t(item.name)}</b>
-                    {!isSmall && <small>{t(item.start)}</small>}
+                    {!isSmall && item.start && <small>{t(item.start)}</small>}
                 </button>
             ))}
         </div>

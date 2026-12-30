@@ -16,6 +16,7 @@ import LoginForm from '../sections/signIn/forms/LoginForm';
 import SignUpForm from '../sections/signIn/forms/SignUpForm';
 import ForgotPasswordForm from '../sections/signIn/forms/ForgotPasswordForm';
 import ResetPasswordForm from '../sections/signIn/forms/ResetPasswordForm';
+import VerifyEmail from '../sections/signIn/VerifyEmail/VerifyEmail';
 import SignedIn from '../sections/signIn/SignedIn/SignedIn';
 import './SignInPage.css';
 
@@ -24,10 +25,12 @@ import './SignInPage.css';
    /sign-in?mode=signup&role=teacher  open an account as a teacher
    /sign-in?mode=forgot               forgot password
    /sign-in?mode=reset#secret         a new password, from the link in the email
+   /sign-in?mode=verify#secret        the email address of a new teacher is real: goes to the dashboard
    /sign-in?mode=out                  signed out in the dashboard: here too, then the home page
 
    After signing in everybody goes to the own dashboard (/dashboard).
-   A link with state={{ next: '/checkout' }} goes to that page. */
+   A link with state={{ next: '/checkout' }} goes to that page.
+   With wishlist: 3 in the state, course 3 is in the wishlist then: hooks/useWishlist.js */
 export default function SignInPage() {
     const { t } = useLanguage();
     const { user, signIn, signUp, resetPassword, signOut } = useAccount();
@@ -38,7 +41,7 @@ export default function SignInPage() {
     const [toast, showToast] = useToast();
     usePageTitle(signInPage.pageTitle, getDescription('signIn'));
 
-    const mode = address.get('mode') || 'login'; // "login", "signup", "forgot" or "reset"
+    const mode = address.get('mode') || 'login'; // "login", "signup", "forgot", "reset" or "verify"
 
     useEffect(() => {
         if (mode !== 'out') return;
@@ -53,12 +56,12 @@ export default function SignInPage() {
 
     async function logIn(form) {
         setIsLeaving(true);
-        await signIn(form);
+        await signIn(form, state?.wishlist);
     }
 
     async function openAccount(form) {
         setIsLeaving(true);
-        await signUp(form);
+        await signUp(form, state?.wishlist);
     }
 
     async function logOut() {
@@ -102,7 +105,7 @@ export default function SignInPage() {
                     <WelcomePanel />
 
                     <div className="sign-in-main">
-                        {user && !['forgot', 'reset'].includes(mode) && <SignedIn user={user} message={signedIn.loggedIn} onLogOut={logOut} />}
+                        {user && !['forgot', 'reset', 'verify'].includes(mode) && <SignedIn user={user} message={signedIn.loggedIn} onLogOut={logOut} />}
 
                         {!user && ['login', 'signup'].includes(mode) && <SignInTabs mode={mode} onModeChange={showMode} />}
                         {!user && mode === 'login' && <LoginForm {...formProps} onLogIn={logIn} />}
@@ -115,6 +118,7 @@ export default function SignInPage() {
                         )}
                         {/* Also signed in: the button "It was not me" of an email comes here */}
                         {mode === 'forgot' && <ForgotPasswordForm {...formProps} onSend={sendResetLink} />}
+                        {mode === 'verify' && <VerifyEmail />}
                         {mode === 'reset' && <ResetPasswordForm {...formProps} onReset={choosePassword} />}
                     </div>
                 </div>
