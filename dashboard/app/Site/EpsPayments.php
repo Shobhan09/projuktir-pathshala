@@ -15,6 +15,25 @@ class EpsPayments extends EpsGatewayService
 {
     public const SUCCESS = 'Success';
 
+    private ?string $mode = null;
+
+    /* Another account than the chosen one, "sandbox" or "live" */
+    public function use(string $mode): static
+    {
+        $this->mode = $mode;
+
+        return $this;
+    }
+
+    /* Both accounts are in EpsSettings.php */
+    public function credentials(): array
+    {
+        $settings = EpsSettings::get();
+        $mode = $this->mode ?? $settings['mode'];
+
+        return ['mode' => $mode] + $settings['accounts'][$mode] + parent::credentials();
+    }
+
     public function createPaymentSession(...$fields): array
     {
         [$amount, $invoice, $user, $title, $callback, $cancel, $fail, $more] = $fields + array_fill(0, 8, null);

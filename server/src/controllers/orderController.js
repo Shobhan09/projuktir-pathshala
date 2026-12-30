@@ -5,8 +5,9 @@ import { Order } from '../models/Order.js';
 import { ApiError } from '../utils/ApiError.js';
 import { checkForm, oneOf, phone, text } from '../utils/checkForm.js';
 import { readLanguage, sendOrderNotice } from '../utils/emails.js';
-import { hasEps, makeTransactionId, startPayment } from '../utils/eps.js';
+import { makeTransactionId, startPayment } from '../utils/eps.js';
 import { askAboutPayment } from '../utils/epsOrders.js';
+import { findEpsMode } from '../utils/epsSettings.js';
 import { oneAtATime } from '../utils/oneAtATime.js';
 import { readCoupon, readItems } from '../utils/prices.js';
 
@@ -19,6 +20,12 @@ export async function getMyOrders(request, response) {
     await Promise.all(orders.filter(isWaitingForEps).map((order) => askAboutPayment(order)));
     const isShown = ({ status, payment }) => status !== 'cancelled' || payment?.method !== 'eps' || payment.paidAt;
     response.json({ orders: orders.filter(isShown).map(toPublic) });
+}
+
+/* GET /api/orders/methods: how this student can pay now. isTest: EPS takes no real money */
+export async function getMethods(request, response) {
+    const mode = await findEpsMode(request.user);
+    response.json({ methods: METHODS.filter((method) => method !== 'eps' || mode), isTest: mode === 'sandbox' });
 }
 
 /* POST /api/orders/coupon  { code, items }: what the coupon takes off */
@@ -47,12 +54,13 @@ async function makeOrder(request, response) {
     });
     if (body.total !== total) throw new ApiError(409, messages.priceChanged);
     const isEps = method === 'eps';
-    if (isEps && !hasEps) throw new ApiError(503, messages.epsOff);
+    const mode = isEps ? await findEpsMode(user) : null;
+    if (isEps && !mode) throw new ApiError(503, messages.epsOff);
     await checkNotBought(user, items);
 
     const transactionId = isEps ? makeTransactionId() : undefined;
     const payUrl =
-        isEps && (await startPayment({ transactionId, total, name, phone: mobile, email: user.email, items }));
+        isEps && (await startPayment({ mode, transactionId, total, name, phone: mobile, email: user.email, items }));
 
     const order = await saveOrder({
         user: user._id,
@@ -64,7 +72,7 @@ async function makeOrder(request, response) {
         coupon: coupon?.code,
         discount: coupon?.discount,
         total,
-        payment: total > 0 ? { method, ...(isEps && { transactionId }) } : undefined,
+        payment: total > 0 ? { method, ...(isEps && { transactionId, mode }) } : undefined,
         status: total > 0 ? 'pending' : 'confirmed', // nothing to check in a free order
     });
     if (!isEps) sendOrderNotice(order); // for EPS when the money is there: epsOrders.js

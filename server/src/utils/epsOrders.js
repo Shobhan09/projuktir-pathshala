@@ -1,7 +1,7 @@
 import mongoose from '../database/index.js';
 import { Order } from '../models/Order.js';
 import { sendOrderNotice } from './emails.js';
-import { hasEps, readPayment } from './eps.js';
+import { readPayment } from './eps.js';
 
 /* The orders paid with EPS. Only the answer of EPS changes them, never what stands in an address */
 
@@ -14,15 +14,15 @@ const LOOK_BACK = 3 * DAY; // a payment is not there later than that
    does not answer. A payment that failed cancels the order, and with isOver also one that still waits: the
    student left the page of EPS. When the money comes after all, watchPayments finds it */
 export async function askAboutPayment(order, isOver = false) {
+    const { method, transactionId, mode = 'sandbox' } = order.payment; // before the switch there was only the sandbox
     let answer;
     try {
-        answer = await readPayment({ transactionId: order.payment.transactionId, total: order.total });
+        answer = await readPayment({ mode, transactionId, total: order.total });
     } catch {
         return null;
     }
     if (answer === 'paid') {
-        const { method, transactionId } = order.payment;
-        order.set('payment', { method, transactionId, paidAt: new Date() }); // our database only saves whole fields
+        order.set('payment', { method, transactionId, mode, paidAt: new Date() }); // our database only saves whole fields
         order.status = 'confirmed';
     } else if (order.status === 'pending' && (answer === 'failed' || (isOver && answer === 'waiting'))) {
         order.status = 'cancelled';
@@ -58,7 +58,6 @@ export async function checkOpenPayments(lastAsked = new Map()) {
 }
 
 export function watchPayments() {
-    if (!hasEps) return;
     const lastAsked = new Map();
     let isBusy = false;
 

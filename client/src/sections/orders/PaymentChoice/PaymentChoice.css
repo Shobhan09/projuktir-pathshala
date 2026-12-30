@@ -58,6 +58,18 @@
     color: var(--muted);
 }
 
+.payment-method em {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 3px 10px;
+    border-radius: 6px;
+    background: #fff3cd;
+    font-size: 13px;
+    font-style: normal;
+    font-weight: 600;
+    color: #7a5600;
+}
+
 .payment-method button > img {
     width: 84px;
     height: 40px;

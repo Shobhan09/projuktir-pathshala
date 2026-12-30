@@ -168,6 +168,17 @@ The teachers have "Batches" for their own courses, the students see both on thei
 | EPS: "Success" in the address counted as paid        | `EpsReturn.php`                                   |
 | The picture of an admin without a photo was missing  | `public/assets/images/avatar-1.png` (a new file)  |
 
+## EPS: sandbox and live
+
+**Settings > Payment Gateways > EPS** decides how the students pay on the website (`EpsSettings.php`, `AddEpsForm.php`,
+`GatewayController.php`). Both accounts are kept there, encrypted with the `APP_KEY`, and one click changes between them. The
+website asks for them at `/api/site/payment-settings` with the secret key; the `EPS_...` lines of its `.env` do nothing.
+
+- **Sandbox** takes no real money. On the real website only the email addresses under "Who may test" see it.
+- An order keeps the account it was made with, also after a change. A test has a badge in **Orders**, and a note in its payment.
+- "Save and check the connection" only signs in at EPS, it makes no payment.
+- With a new `APP_KEY` both accounts have to be typed again.
+
 ## Settings (.env)
 
 | Setting       | Value                                                                       |

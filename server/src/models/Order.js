@@ -20,6 +20,7 @@ const paymentSchema = new Schema(
         method: required(String), // id in checkoutPage.paymentMethods
         sender: String,
         transactionId: String,
+        mode: { type: String, enum: ['sandbox', 'live'] }, // of EPS. sandbox: a test, without real money
         paidAt: Date, // EPS said that the money is there
     },
     { _id: false }

@@ -69,6 +69,9 @@
                 <b>৳{{ number_format($order['total']) }}</b>
                 @if (isset($order['payment']))
                     <small>{{ ['cash' => AdminLanguage::pick('ক্যাশ পেমেন্ট', 'Cash payment'), 'eps' => 'EPS'][$order['payment']['method']] ?? ucfirst($order['payment']['method']) }} {{ $order['payment']['sender'] ?? '' }}</small>
+                    @if (($order['payment']['mode'] ?? '') === 'sandbox')
+                        <small><span class="badge badge-warning">{{ AdminLanguage::pick('টেস্ট, আসল টাকা নয়', 'Test, no real money') }}</span></small>
+                    @endif
                     @isset($order['payment']['transactionId'])
                         <small>TrxID: {{ $order['payment']['transactionId'] }}</small>
                     @endisset

@@ -98,6 +98,9 @@ export function describePayment({ number, total, items, payment, updatedAt }) {
     return {
         ...{ number, total, updatedAt },
         items: items.map(({ courseId, price }) => ({ courseId, price })),
-        payment: payment && { method: payment.method, transactionId: payment.transactionId, paidAt: payment.paidAt },
+        payment: payment && {
+            ...{ method: payment.method, transactionId: payment.transactionId },
+            ...{ mode: payment.mode, paidAt: payment.paidAt },
+        },
     };
 }

@@ -194,6 +194,12 @@ test('the checkout has cash and EPS, also when older methods were saved', async 
     await Section.deleteOne({ _id: 'checkoutPage' });
 });
 
+test('the checkout asks how the student can pay', async () => {
+    const { data } = await (await openStudent())('GET', '/orders/methods');
+    assert.deepEqual(data, { methods: ['cash', 'eps'], isTest: true });
+    assert.equal((await openBrowser()('GET', '/orders/methods')).status, 401);
+});
+
 test('who left the page of EPS can try again', async () => {
     const student = await openStudent();
     const first = await startOrder(student);
@@ -227,7 +233,7 @@ test('a paid order that an admin cancelled stays cancelled', async () => {
 test('questions of the same moment use one token, but never an old one', async (context) => {
     const { readPayment } = await import('../src/utils/eps.js');
     const { id } = await startOrder(await openStudent());
-    const ask = () => readPayment({ transactionId: id, total: 4990 });
+    const ask = () => readPayment({ mode: 'sandbox', transactionId: id, total: 4990 });
     const before = tokens;
     for (let i = 0; i < 5; i += 1) assert.equal(await ask(), 'waiting');
     assert.equal(tokens, before);

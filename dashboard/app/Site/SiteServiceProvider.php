@@ -58,6 +58,8 @@ class SiteServiceProvider extends ServiceProvider
             ->whereIn('kind', array_filter(array_keys(SiteMail::TEXTS), fn ($kind) => ! preg_match('/^(office-|order-|teacher-|reply$)/', $kind)));
         Route::middleware(WebsiteOnly::class)->post('/api/site/sign-in', [AccountController::class, 'signIn']);
         Route::middleware(WebsiteOnly::class)->post('/api/site/orders', [OfficeNotice::class, 'order']);
+        Route::middleware(WebsiteOnly::class)->post('/api/site/payment-settings', fn () => response()->json(['eps' => EpsSettings::forWebsite()])
+            ->header('Cache-Control', 'no-store'));
         Route::middleware(WebsiteOnly::class)->post('/api/site/messages', [OfficeNotice::class, 'message']);
         Route::middleware('web')->get('/site-door/{token}', [AccountController::class, 'enter'])
             ->whereAlphaNumeric('token')->name('site.door');
@@ -82,6 +84,7 @@ class SiteServiceProvider extends ServiceProvider
         Route::pushMiddlewareToGroup('web', AddWishlist::class);
         Route::pushMiddlewareToGroup('web', AddBatches::class);
         Route::pushMiddlewareToGroup('web', AddTeacherForm::class);
+        Route::pushMiddlewareToGroup('web', AddEpsForm::class);
         Route::pushMiddlewareToGroup('web', LockedTeacher::class);
         Route::pushMiddlewareToGroup('api', LockedTeacher::class);
         $this->addPages();
@@ -93,6 +96,12 @@ class SiteServiceProvider extends ServiceProvider
             }
         });
         $this->callAfterResolving(ExceptionHandler::class, fn (ExceptionHandler $handler) => ErrorPages::listen($handler));
+        // After a mistake in the form the secrets of EPS are not kept in the session
+        $this->callAfterResolving(ExceptionHandler::class, function (ExceptionHandler $handler) {
+            if (method_exists($handler, 'dontFlash')) {
+                $handler->dontFlash(['eps.sandbox.password', 'eps.sandbox.hash_key', 'eps.live.password', 'eps.live.hash_key']);
+            }
+        });
 
         // The pages to sign in look like the website: our views are found before the ones of the dashboard
         if (config('website.url') !== '') {
@@ -132,6 +141,9 @@ class SiteServiceProvider extends ServiceProvider
             foreach (Route::getRoutes()->getRoutes() as $route) {
                 if ($route->uri() === 'admin/instructors/{id}') {
                     $route->whereNumber('id');
+                }
+                if ($route->uri() === 'admin/settings/gateways/{identifier}') {
+                    $route->uses([GatewayController::class, 'update']);
                 }
                 if ($route->uri() === 'student/payments') {
                     $route->uses([StudentPaymentController::class, 'index']);

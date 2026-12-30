@@ -209,6 +209,8 @@ confirms the cash orders. An EPS order is confirmed by itself.
 | `GET /admin/orders?search=rahim+marketing&sort=oldest&limit=20` | `search`: order ID, name, phone, email or course. `sort`: `newest`, `oldest`, `total`. `limit`: 20, 50, 100 |
 | `PUT /admin/orders/:id`            | `{ status }`: `confirmed`, `cancelled` or `pending`   |
 
+- `payment.mode`: `sandbox` is a test without real money, `live` is real. The admin chooses it in the dashboard:
+  Settings > Payment Gateways.
 - `cash`: `confirmed` when the money is there. `eps`: `payment.paidAt` is there when EPS has the money. An `eps`
   order that stays `pending` was not paid, or EPS did not answer: look for `payment.transactionId` at EPS.
 - Orders can not be deleted. After `cancelled` the student can order the course again.

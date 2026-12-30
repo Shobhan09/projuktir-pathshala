@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
    All money belongs to the institute: the teacher gets no share of it, whatever "Revenue Settings" says.
 
    $order comes from the website (describePayment in server/src/utils/dashboard.js):
-   { number, total, items: [{ courseId, price }], payment: { method, transactionId, paidAt }, updatedAt } */
+   { number, total, items: [{ courseId, price }], payment: { method, transactionId, mode, paidAt }, updatedAt } */
 class OrderPayments
 {
     /* For validate(). $name is the field with the order */
@@ -29,6 +29,7 @@ class OrderPayments
             "$name.items.*.price" => 'required|numeric|min:0',
             "$name.payment.method" => 'nullable|string|max:20',
             "$name.payment.transactionId" => 'nullable|string|max:100',
+            "$name.payment.mode" => 'nullable|in:sandbox,live',
             "$name.payment.paidAt" => 'nullable|date',
             "$name.updatedAt" => 'nullable|date',
         ];
@@ -112,7 +113,7 @@ class OrderPayments
                 'commission_processed' => true, // or EduEx would give the teacher a share later
                 'status' => Payment::STATUS_COMPLETED,
                 'transaction_id' => $order['payment']['transactionId'] ?? $order['number'],
-                'notes' => "Order {$order['number']} of the website",
+                'notes' => "Order {$order['number']} of the website".(($order['payment']['mode'] ?? '') === 'sandbox' ? ', a test without real money' : ''),
                 'created_at' => $time,
                 'updated_at' => $time,
             ]);

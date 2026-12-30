@@ -72,6 +72,10 @@ export const checkoutPage = {
             ],
         },
     ],
+    testNote: {
+        bn: 'টেস্ট মোড: এখানে আসল টাকা কাটা হবে না।',
+        en: 'Test mode: no real money is taken.',
+    },
     servicesTitle: { bn: 'EPS এ যেগুলো দিয়ে পেমেন্ট করা যায়', en: 'You can pay on EPS with' },
     paymentFailed: {
         bn: 'পেমেন্টটি সম্পন্ন হয়নি। আবার চেষ্টা করুন, অথবা ক্যাশ পেমেন্ট বেছে নিন।',

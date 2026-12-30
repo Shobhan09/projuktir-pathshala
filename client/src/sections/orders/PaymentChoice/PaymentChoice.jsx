@@ -2,15 +2,16 @@ import { useLanguage } from '../../../context/LanguageContext';
 import { checkoutPage } from '../../../content/sections';
 import './PaymentChoice.css';
 
-/* The student chooses cash or EPS. Under EPS are the cards and wallets its page can take */
-export default function PaymentChoice({ method, onChange }) {
+/* The student chooses cash or EPS. Under EPS are the cards and wallets its page can take
+   isTest: EPS takes no real money, the admin chose the sandbox */
+export default function PaymentChoice({ methods, method, isTest, onChange }) {
     const { t } = useLanguage();
 
     return (
         <div>
             <p className="payment-question">{t(checkoutPage.chooseMethod)}</p>
             <div className="payment-choice">
-                {checkoutPage.paymentMethods.map((item) => (
+                {methods.map((item) => (
                     <div
                         key={item.id}
                         className={item.id === method.id ? 'payment-method active' : 'payment-method'}
@@ -21,6 +22,7 @@ export default function PaymentChoice({ method, onChange }) {
                             <span>
                                 <b>{t(item.name)}</b>
                                 <small>{t(item.text)}</small>
+                                {isTest && item.id === 'eps' && <em>{t(checkoutPage.testNote)}</em>}
                             </span>
                             <img src={item.logo} alt="" />
                         </button>
