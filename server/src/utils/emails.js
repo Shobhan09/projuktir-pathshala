@@ -1,5 +1,5 @@
 import { config } from '../config/env.js';
-import { askDashboard, getSubjectName, hasDashboard } from './dashboard.js';
+import { askDashboard, describePayment, getSubjectName, hasDashboard } from './dashboard.js';
 import { readVisit } from './visit.js';
 
 /* The emails to students and teachers. EduEx writes and sends them: dashboard/app/Site/SiteMail.php */
@@ -32,7 +32,8 @@ export async function sendSignedIn(request, user) {
 
 /* To the office and the student: a new cash order or free order, or an EPS order as soon as it is paid. EduEx
    knows the address of the office, and opens a confirmed course */
-export function sendOrderNotice({ number, user, name, phone, email, language, items, total, payment, status }) {
+export function sendOrderNotice(order) {
+    const { number, user, name, phone, email, language, items, total, payment, status } = order;
     if (!hasDashboard) return;
     const courses = items.map(({ title, mode, batch }) => `${title} (${batch ? `${mode}, ${batch}` : mode})`);
     const method = payment?.method ?? 'free';
@@ -42,6 +43,7 @@ export function sendOrderNotice({ number, user, name, phone, email, language, it
         courseIds: items.map(({ courseId }) => courseId),
         places: items.map(({ courseId, mode, batch }) => ({ courseId, mode, batch })),
         language: language ?? 'en',
+        ...(status === 'confirmed' && { paid: describePayment(order) }),
     }).catch((error) => console.error(`There was no email about the order ${number}:`, error.message));
 }
 

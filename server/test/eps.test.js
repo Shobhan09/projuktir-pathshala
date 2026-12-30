@@ -9,6 +9,10 @@ import { startServer } from './helpers/startServer.js';
 const HASH_KEY = 'hash key of the tests';
 const payments = new Map(); // what our EPS knows: { transactionId: { Status, TotalAmount } }
 let isDown = false;
+let tokens = 0; // how many our EPS gave
+const makeToken = (seconds) => `head.${Buffer.from(JSON.stringify({ exp: Date.now() / 1000 + seconds })).toString('base64url')}.sign`;
+let lifetime = 60;
+let lastToken = '';
 
 const sign = (text) => createHmac('sha512', HASH_KEY).update(text).digest('base64');
 
@@ -22,10 +26,12 @@ const epsServer = createServer(async (request, response) => {
     if (isDown) return send(500, {});
     if (pathname === '/v1/Auth/GetToken') {
         const isRight = body.password === 'secret' && request.headers['x-hash'] === sign('shop');
-        return send(200, { token: isRight ? 'token' : null, errorMessage: isRight ? null : 'wrong' });
+        tokens += 1;
+        lastToken = makeToken(lifetime);
+        return send(200, { token: isRight ? lastToken : null, errorMessage: isRight ? null : 'wrong' });
     }
     const id = body?.merchantTransactionId ?? searchParams.get('merchantTransactionId');
-    if (request.headers.authorization !== 'Bearer token' || request.headers['x-hash'] !== sign(id)) return send(401, {});
+    if (request.headers.authorization !== `Bearer ${lastToken}` || request.headers['x-hash'] !== sign(id)) return send(401, {});
     if (pathname === '/v1/EPSEngine/InitializeEPS') {
         // The real EPS says "Cancel" as long as nobody has paid
         payments.set(id, { Status: 'Cancel', TotalAmount: body.totalAmount.toFixed(2), returnUrl: body.successUrl, failUrl: body.failUrl });
@@ -216,6 +222,23 @@ test('a paid order that an admin cancelled stays cancelled', async () => {
     await Order.updateOne({ 'payment.transactionId': id }, { status: 'cancelled' });
     await comeBack(id);
     assert.equal((await getOrders(student))[0].status, 'cancelled');
+});
+
+test('questions of the same moment use one token, but never an old one', async (context) => {
+    const { readPayment } = await import('../src/utils/eps.js');
+    const { id } = await startOrder(await openStudent());
+    const ask = () => readPayment({ transactionId: id, total: 4990 });
+    const before = tokens;
+    for (let i = 0; i < 5; i += 1) assert.equal(await ask(), 'waiting');
+    assert.equal(tokens, before);
+
+    context.mock.timers.enable({ apis: ['Date'], now: Date.now() + 48 * 60 * 60 * 1000 });
+    lifetime = 3; // almost over: only for one question
+    await ask();
+    await ask();
+    lifetime = 60;
+    assert.equal(tokens, before + 2);
+    context.mock.timers.reset();
 });
 
 test('EPS does not answer', async () => {

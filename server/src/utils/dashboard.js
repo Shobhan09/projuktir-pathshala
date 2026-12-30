@@ -88,7 +88,16 @@ async function describe({ id, isInDashboard, role, name, email, phone, subject, 
     }
 
     // The courses the student bought here are in the dashboard too
-    const orders = await Order.find({ user: id, status: 'confirmed' }).select('items').lean();
+    const orders = await Order.find({ user: id, status: 'confirmed' }).lean();
     const courses = orders.flatMap(({ items }) => items.map(({ courseId }) => courseId));
-    return { ...account, courses: [...new Set(courses)] };
+    return { ...account, courses: [...new Set(courses)], orders: orders.map(describePayment) };
+}
+
+/* What was paid for the courses of an order: EduEx makes its payments from it (app/Site/OrderPayments.php) */
+export function describePayment({ number, total, items, payment, updatedAt }) {
+    return {
+        ...{ number, total, updatedAt },
+        items: items.map(({ courseId, price }) => ({ courseId, price })),
+        payment: payment && { method: payment.method, transactionId: payment.transactionId, paidAt: payment.paidAt },
+    };
 }

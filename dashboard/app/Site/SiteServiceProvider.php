@@ -96,7 +96,7 @@ class SiteServiceProvider extends ServiceProvider
         }
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ImportSite::class, UseBrand::class, SendReplies::class]);
+            $this->commands([ImportSite::class, UseBrand::class, SendReplies::class, AddPayments::class]);
             $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->command(SendReplies::class)->everyMinute());
         }
 
@@ -124,6 +124,9 @@ class SiteServiceProvider extends ServiceProvider
             foreach (Route::getRoutes()->getRoutes() as $route) {
                 if ($route->uri() === 'admin/instructors/{id}') {
                     $route->whereNumber('id');
+                }
+                if ($route->uri() === 'student/payments') {
+                    $route->uses([StudentPaymentController::class, 'index']);
                 }
             }
         });

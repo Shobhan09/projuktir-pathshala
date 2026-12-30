@@ -54,10 +54,15 @@ class OfficeNotice
             'places.*.mode' => 'nullable|string|max:20',
             'places.*.batch' => 'nullable|string|max:20',
             'language' => 'nullable|in:en,bn',
+            'paid' => 'array', // the order as OrderPayments.php needs it
+            ...OrderPayments::rules('paid'),
         ]);
         $student = $form['status'] === 'confirmed' ? OrderedCourses::findStudent($form['account'] ?? '') : null;
         if ($student) {
             OrderedCourses::open($student, $form['courseIds'] ?? [], $form['places'] ?? []);
+            if ($form['paid'] ?? null) {
+                OrderPayments::add($student, $form['paid']);
+            }
         }
         self::toOffice('office-order', [
             'name' => $form['name'],

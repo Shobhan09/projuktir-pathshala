@@ -48,6 +48,8 @@ class AccountController
             'isVerified' => 'boolean', // a teacher has opened the link in our email
             'courses' => 'array|max:500',
             'courses.*' => 'integer',
+            'orders' => 'array|max:500', // the same orders, with what was paid
+            ...OrderPayments::rules('orders.*'),
         ]);
 
         $user = $this->findUser($account);
@@ -68,6 +70,9 @@ class AccountController
         $isTeacher = $user->role === 'instructor';
         if (! $isTeacher) {
             OrderedCourses::add($user, $form['courses'] ?? []); // the orders with a confirmed payment
+            foreach ($form['orders'] ?? [] as $order) {
+                OrderPayments::add($user, $order);
+            }
         }
         $status = match (true) {
             ! $isTeacher, (bool) $user->is_approved => 'active',

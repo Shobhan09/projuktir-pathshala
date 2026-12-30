@@ -91,6 +91,9 @@ test('a student goes on to the dashboard, with the courses that are paid', async
     const { password, passwordHash, ...sent } = eduex.asked.at(-1);
     assert.equal(password ?? passwordHash, undefined);
     assert.deepEqual([sent.role, sent.isNew, sent.courses], ['student', false, [26]]);
+    // What was paid, for the payments there: only the confirmed orders
+    assert.deepEqual(sent.orders.map(({ number }) => number).sort(), ['1', '3']);
+    assert.deepEqual(sent.orders[0].items, [{ courseId: 26, price: 0 }]);
     await student('POST', '/account/dashboard');
     assert.equal(eduex.asked.at(-1).isNew, false);
 });
