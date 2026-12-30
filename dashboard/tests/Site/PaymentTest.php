@@ -84,7 +84,7 @@ class PaymentTest extends TestCase
 
         $this->actingAs($this->student)->get('/student/payments')->assertOk()->assertSee($address)->assertSee('Order PP-1');
         $this->get($address)->assertOk()->assertSee('Logo Design')->assertSee('4,990')->assertSee('PP-1')->assertSee('Cash')
-            ->assertSee($this->student->name)->assertSee('Paid')->assertSee('30 December 2026, 11:36 AM');
+            ->assertSee($this->student->name)->assertSee('Paid')->assertSee('href="'.route('student.payments').'"', false)->assertSee('30 December 2026, 11:36 AM');
         $this->actingAs(User::factory()->create(['role' => 'student']))->get($address)->assertNotFound();
 
         $this->change('confirmed', 'cancelled', $logo, []);

@@ -247,7 +247,7 @@
                                 </td>
                                 <td class="text-end">
                                     @if ($payment->receipt_link)
-                                        <a href="{{ $payment->receipt_link }}" target="_blank" rel="noopener" class="eduex-btn-view-ticket" title="Open the receipt" aria-label="Receipt of {{ $payment->course_title }}">
+                                        <a href="{{ $payment->receipt_link }}" @if ($payment->receipt_url) target="_blank" rel="noopener" @endif class="eduex-btn-view-ticket" title="Open the receipt" aria-label="Receipt of {{ $payment->course_title }}">
                                             <i class="hgi-stroke hgi-invoice-01"></i>
                                             <span>View</span>
                                         </a>

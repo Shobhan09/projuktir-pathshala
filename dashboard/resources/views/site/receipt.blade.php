@@ -7,9 +7,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Receipt {{ $number }} | Projuktir Pathshala Institute</title>
     <style>
+        @font-face { font-family: Taka; src: url("{{ asset('assets/site/fonts/ekush.woff2') }}") format("woff2"); font-weight: 400 700; unicode-range: U+9F3; } /* only ৳ */
         * { box-sizing: border-box; margin: 0; }
-        body { background: #eef2f7; color: #0f172a; font: 15px/1.5 Inter, "Segoe UI", Arial, sans-serif; padding: 32px 16px; }
-        .tools { max-width: 720px; margin: 0 auto 16px; display: flex; justify-content: flex-end; }
+        body { background: #eef2f7; color: #0f172a; font: 15px/1.5 Taka, Inter, "Segoe UI", Arial, sans-serif; padding: 32px 16px; }
+        .tools { max-width: 720px; margin: 0 auto 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+        .back-link { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 18px; font-weight: 600; text-decoration: none; }
+        .back-link:hover { border-color: #0d5cb6; color: #0d5cb6; }
         button { background: #0d5cb6; color: #fff; border: 0; border-radius: 8px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer; }
         .paper { max-width: 720px; margin: auto; background: #fff; border-radius: 12px; border-top: 6px solid #0d5cb6; padding: 40px; }
         header, .two { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
@@ -39,7 +42,7 @@
     </style>
 </head>
 <body>
-    <div class="tools"><button type="button" onclick="window.print()">Print or save as PDF</button></div>
+    <div class="tools"><a class="back-link" href="{{ route('student.payments') }}">&larr; Back</a><button type="button" onclick="window.print()">Print or save as PDF</button></div>
     <main class="paper">
         <header>
             <div class="brand">
