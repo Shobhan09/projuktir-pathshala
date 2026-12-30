@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
    "Transaction", and the admin in Payments, Revenue and Reports. The table site_order_payments has which payment is
    for which order, so nothing is counted twice.
 
-   All money belongs to the institute: the teacher gets no share of it, whatever "Revenue Settings" says.
+   The teacher of the course gets a share of it: TeacherShare.php.
 
    $order comes from the website (describePayment in server/src/utils/dashboard.js):
    { number, total, items: [{ courseId, price }], payment: { method, transactionId, paymentId, trxId, mode, paidAt }, updatedAt } */
@@ -135,6 +135,8 @@ class OrderPayments
             $method = $order['payment']['method'] ?? 'cash';
             $time = Carbon::parse($order['payment']['paidAt'] ?? $order['updatedAt'] ?? now())->timezone(config('app.timezone'));
 
+            [$ours, $share, $teacher] = TeacherShare::of($enrollment, $paid, ($order['payment']['mode'] ?? '') === 'sandbox');
+
             $payment = Payment::forceCreate([
                 'user_id' => $enrollment->user_id,
                 'enrollment_id' => $enrollment->id,
@@ -149,16 +151,17 @@ class OrderPayments
                 'subtotal' => $paid,
                 'discount_amount' => max(0, $price - $paid),
                 'coupon_id' => $coupon,
-                'platform_commission' => $paid,
-                'instructor_earning' => 0,
-                'commission_processed' => true, // or EduEx would give the teacher a share later
+                'platform_commission' => $ours,
+                'instructor_earning' => $share,
+                'commission_processed' => true, // or EduEx would give the share a second time
                 'status' => Payment::STATUS_COMPLETED,
                 'transaction_id' => $order['payment']['trxId'] ?? $order['payment']['transactionId'] ?? $order['number'],
                 'notes' => "Order {$order['number']} of the website".(($order['payment']['mode'] ?? '') === 'sandbox' ? ', a test without real money' : ''),
                 'created_at' => $time,
                 'updated_at' => $time,
             ]);
-            DB::table('site_order_payments')->where($key)->update(['payment_id' => $payment->id]);
+            DB::table('site_order_payments')->where($key)->update(['payment_id' => $payment->id, 'teacher_id' => $teacher]);
+            TeacherShare::pay($teacher, $share);
             if (! $enrollment->payment_id || self::ids()->where('payment_id', $enrollment->payment_id)->exists()) {
                 $enrollment->forceFill(['payment_id' => $payment->id])->saveQuietly();
             }

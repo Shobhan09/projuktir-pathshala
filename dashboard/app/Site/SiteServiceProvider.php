@@ -7,6 +7,7 @@ use App\Models\Payment;
 use App\Models\Review;
 use App\Models\User;
 use App\Services\PaymentGateways\EpsGatewayService;
+use Database\Seeders\PlatformSettingSeeder;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
@@ -23,6 +24,7 @@ class SiteServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(PlatformSettingSeeder::class, PlatformSettings::class);
         if (! $this->app->runningInConsole()) {
             OneDomain::useSharedAddress($this->app->make('request'));
         }
@@ -44,6 +46,7 @@ class SiteServiceProvider extends ServiceProvider
         Enrollment::updating(fn (Enrollment $enrollment) => OrderSync::enrolling($enrollment));
         Enrollment::updated(fn (Enrollment $enrollment) => OrderSync::saved($enrollment));
         Payment::updating(fn (Payment $payment) => OrderSync::paying($payment));
+        Payment::updated(fn (Payment $payment) => TeacherShare::changed($payment));
         Payment::updated(fn (Payment $payment) => OrderSync::saved($payment));
         Review::saving(fn (Review $review) => StudentReviewController::saving($review));
         User::updated(fn (User $user) => PersonNotice::reviewed($user));
