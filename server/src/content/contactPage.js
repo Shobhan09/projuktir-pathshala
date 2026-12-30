@@ -81,9 +81,9 @@ export const quickContact = {
             color: 'red',
             icon: 'fa-solid fa-envelope-open-text',
             title: { bn: 'ইমেইল করুন', en: 'Email' },
-            value: 'enroll@projuktirpathshalabd.com',
+            value: 'info@projuktirpathshala.com',
             isLong: true,
-            link: 'mailto:enroll@projuktirpathshalabd.com',
+            link: 'mailto:info@projuktirpathshala.com',
             text: { bn: '২৪ ঘণ্টার মধ্যে উত্তর দেওয়া হয়', en: 'We reply within 24 hours' },
         },
         {
