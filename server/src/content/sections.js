@@ -34,5 +34,7 @@ function addMissingFields(id, content) {
     if (id === 'checkoutPage' && !full.paymentMethods.some((method) => method.id === 'eps')) {
         full.paymentMethods = defaults[id].paymentMethods;
     }
+    // Saved while the online and offline courses were also sold as videos, for less
+    if (id === 'batches') full.recorded = { name: full.recorded.name };
     return full;
 }

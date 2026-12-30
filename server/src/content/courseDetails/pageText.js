@@ -8,6 +8,8 @@ export const pageText = {
     students: { bn: 'শিক্ষার্থী', en: 'students' },
     classes: { bn: 'টি ক্লাস', en: ' classes' },
     months: { bn: 'মাস', en: 'months' },
+    month: { bn: 'মাস', en: 'month' },
+    days: { bn: 'দিন', en: 'days' },
     language: { bn: 'বাংলা', en: 'Bangla' },
     updated: { bn: 'আপডেট: ডিসেম্বর ২০২৬', en: 'Updated: December 2026' },
     mentor: { bn: 'মেন্টর', en: 'Mentor' },
@@ -54,6 +56,7 @@ export const enrollCard = {
     includedClasses: { bn: 'টি লাইভ ক্লাস', en: ' Live Classes' },
     includedRecordings: { bn: 'টি ক্লাস', en: ' Classes' },
     includedMonths: { bn: ' মাসের কোর্স', en: '-Month Course' },
+    includedDays: { bn: ' দিনের কোর্স', en: '-Day Course' },
     includes: [
         {
             icon: 'fa-solid fa-circle-play',
@@ -137,8 +140,10 @@ export const curriculum = {
     },
 };
 
-/* extraPrice is added to the price of the course (campus facilities).
-   recorded.discount: how many percent the videos alone cost less than the online classes */
+/* A course with numbered batches (WEB-05) has its own dates, times and seats from "Batches" in the dashboard. The ones
+   of this list are for the courses without.
+   extraPrice is added to the price of the course (campus facilities).
+   recorded: the name of the way to learn of the recorded and free courses */
 export const batches = {
     title: { bn: 'আপকামিং ব্যাচ', en: 'Upcoming Batches' },
     text: {
@@ -149,6 +154,17 @@ export const batches = {
     seatsLeftText: { bn: 'আসন বাকি', en: 'seats left' },
     seatsTotalText: { bn: 'আসনের মধ্যে', en: 'seats total' },
     bookText: { bn: 'আসন নিশ্চিত করুন', en: 'Book Your Seat' },
+    batchText: { bn: 'ব্যাচ', en: 'Batch' },
+    openText: { bn: 'ভর্তি চলছে', en: 'Admission Open' },
+    upcomingText: { bn: 'শিগগির ভর্তি শুরু', en: 'Admission Opens Soon' },
+    fullText: { bn: 'আসন শেষ', en: 'All Seats Taken' },
+    closed: {
+        text: {
+            bn: 'এই কোর্সে এখন ভর্তি বন্ধ। পরের ব্যাচ কবে শুরু, জানতে যোগাযোগ করুন।',
+            en: 'The admission of this course is closed right now. Contact us to hear about the next batch.',
+        },
+        button: { bn: 'পরের ব্যাচের খবর নিন', en: 'Ask About The Next Batch' },
+    },
     list: [
         {
             id: 'online',
@@ -175,7 +191,6 @@ export const batches = {
     ],
     recorded: {
         name: { bn: 'রেকর্ডেড', en: 'Recorded' },
-        discount: 40,
     },
     selfPaced: {
         title: { bn: 'নিজের সময়ে শিখুন', en: 'Learn at your own pace' },
@@ -277,7 +292,7 @@ export const courseReviews = {
     ],
 };
 
-/* {months} and {classes} are replaced by the numbers of the course */
+/* {months} and {classes} are replaced by the numbers of the course. A course of 7 days shows "7 days", not months */
 export const courseFaq = {
     title: { bn: 'কোর্স নিয়ে প্রশ্নোত্তর', en: 'Course FAQ' },
     items: [

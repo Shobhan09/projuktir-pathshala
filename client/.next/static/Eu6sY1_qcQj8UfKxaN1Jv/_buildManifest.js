@@ -3,10 +3,10 @@ self.__BUILD_MANIFEST = {
     "afterFiles": [],
     "beforeFiles": [
       {
-        "source": "/:page(ppi-admin|admin|instructor|student|site-door|site-language|license|login|logout|register|forgot-password|reset-password|two-factor-challenge|user|email|payment|enrollment|coupons|subscriptions|bundles|events|verify-certificate|become-instructor|instructors|testimonials|faq|pages|terms-conditions|newsletter|sanctum|cron|storage|assets|packages|themes|OneSignalSDKWorker.js)"
+        "source": "/:page(ppi-admin|admin|instructor|student|site-door|site-language|license|login|logout|register|forgot-password|reset-password|two-factor-challenge|user|email|payment|enrollment|coupons|subscriptions|bundles|events|become-instructor|instructors|testimonials|faq|pages|terms-conditions|newsletter|sanctum|cron|storage|assets|packages|themes|OneSignalSDKWorker.js)"
       },
       {
-        "source": "/:page(ppi-admin|admin|instructor|student|site-door|site-language|license|login|logout|register|forgot-password|reset-password|two-factor-challenge|user|email|payment|enrollment|coupons|subscriptions|bundles|events|verify-certificate|become-instructor|instructors|testimonials|faq|pages|terms-conditions|newsletter|sanctum|cron|storage|assets|packages|themes|OneSignalSDKWorker.js)/:path+"
+        "source": "/:page(ppi-admin|admin|instructor|student|site-door|site-language|license|login|logout|register|forgot-password|reset-password|two-factor-challenge|user|email|payment|enrollment|coupons|subscriptions|bundles|events|become-instructor|instructors|testimonials|faq|pages|terms-conditions|newsletter|sanctum|cron|storage|assets|packages|themes|OneSignalSDKWorker.js)/:path+"
       },
       {
         "source": "/courses/:id/checkout"

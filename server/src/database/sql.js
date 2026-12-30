@@ -51,7 +51,8 @@ function makeRule(table, field, name, value, values) {
     throw new Error(`Unknown filter for "${field}" of ${table.name}: ${name}`);
 }
 
-/* Finds a part of a text, in small or capital letters. 'items.title': the title of one of the items */
+/* Finds a part of a text, in small or capital letters. 'items.title': the title of one of the
+   items, 'name.en': a text in two languages */
 function makeSearch(table, field, pattern, values) {
     const [first, second, ...others] = field.split('.');
     const { isJson } = table.columns.get(first) ?? {};
@@ -59,7 +60,7 @@ function makeSearch(table, field, pattern, values) {
         throw new Error(`Can not search in "${field}" of ${table.name}`);
     }
     values.push(isJson ? pattern.replaceAll('"', '\\\\"') : pattern); // JSON keeps " as \"
-    const text = isJson ? `JSON_EXTRACT(${quote(first)}, '$[*].${second}')` : quote(first);
+    const text = isJson ? `JSON_EXTRACT(${quote(first)}, '$[*].${second}', '$.${second}')` : quote(first);
     return `CONVERT(${text} USING utf8mb4) COLLATE utf8mb4_general_ci REGEXP ?`;
 }
 

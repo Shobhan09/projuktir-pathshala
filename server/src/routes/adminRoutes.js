@@ -3,6 +3,7 @@ import * as inbox from '../controllers/admin/inboxController.js';
 import * as layout from '../controllers/admin/layoutController.js';
 import * as lists from '../controllers/admin/listController.js';
 import { addMedia, deleteMedia } from '../controllers/admin/mediaController.js';
+import * as inboxOfAll from '../controllers/admin/messagesController.js';
 import * as sections from '../controllers/admin/sectionController.js';
 import { getWishlist, removeForStudent } from '../controllers/wishlistController.js';
 import { checkId } from '../middleware/checkId.js';
@@ -40,7 +41,17 @@ adminRoutes.delete('/media/:id', checkId, deleteMedia);
 adminRoutes.get('/orders', inbox.getOrders);
 adminRoutes.put('/orders/:id', checkId, inbox.changeOrder);
 
-/* What visitors send */
+/* What visitors send with any form, in one list */
+adminRoutes.get('/inbox', inboxOfAll.getInbox);
+adminRoutes.get('/inbox/unread', inboxOfAll.getUnread);
+adminRoutes
+    .route('/inbox/:kind/:id')
+    .all(checkId)
+    .get(inboxOfAll.getInboxItem)
+    .put(inboxOfAll.changeInboxItem)
+    .delete(inboxOfAll.deleteInboxItem);
+
+/* The same, each form alone */
 adminRoutes.get('/messages', inbox.getMessages);
 adminRoutes.put('/messages/:id', checkId, inbox.changeMessage);
 adminRoutes.delete('/messages/:id', checkId, inbox.deleteMessage);

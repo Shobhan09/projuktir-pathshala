@@ -14,6 +14,22 @@ export const coursesPage = {
     },
     searchButton: { bn: 'খুঁজুন', en: 'Search' },
 
+    // The two parts of the page. Free courses are videos too, so they are in the second one
+    groups: [
+        {
+            id: 'batch',
+            icon: 'fa-solid fa-chalkboard-user',
+            name: { bn: 'অনলাইন ও অফলাইন', en: 'Online & Offline' },
+            text: { bn: 'ব্যাচে, নির্দিষ্ট সময়ে ক্লাস', en: 'Classes in a batch, at fixed times' },
+        },
+        {
+            id: 'recorded',
+            icon: 'fa-solid fa-circle-play',
+            name: { bn: 'রেকর্ডেড', en: 'Recorded' },
+            text: { bn: 'ভিডিও দেখে নিজের সময়ে শেখা', en: 'Videos, at your own pace' },
+        },
+    ],
+
     allCourses: { bn: 'সব কোর্স', en: 'All Courses' },
 
     filters: {

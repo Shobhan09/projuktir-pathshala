@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+    askVerifyEmail,
     forgotPassword,
     getAccount,
     getDashboard,
@@ -7,6 +8,7 @@ import {
     signIn,
     signOut,
     signUp,
+    verifyEmail,
 } from '../controllers/accountController.js';
 import { addToWishlist, removeFromWishlist } from '../controllers/wishlistController.js';
 import { limit } from '../middleware/rateLimit.js';
@@ -20,6 +22,8 @@ accountRoutes.post('/sign-in', limit(10, 15), signIn);
 accountRoutes.post('/sign-out', signOut);
 accountRoutes.post('/forgot-password', limit(5, 15), forgotPassword);
 accountRoutes.post('/reset-password', limit(10, 15), resetPassword);
+accountRoutes.post('/verify-email', limit(10, 15), verifyEmail);
+accountRoutes.post('/verify-email/send', limit(5, 15), requireUser, askVerifyEmail);
 accountRoutes.post('/dashboard', limit(60, 15), requireUser, getDashboard);
 accountRoutes
     .route('/wishlist/:courseId')

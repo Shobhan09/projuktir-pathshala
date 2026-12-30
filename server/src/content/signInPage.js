@@ -193,6 +193,11 @@ export const signedIn = {
     teacherApplied: { bn: 'শিক্ষক হিসেবে আবেদন জমা হয়েছে', en: 'Your teacher application is in' },
     studentAccount: { bn: 'শিক্ষার্থী অ্যাকাউন্ট', en: 'Student account' },
     teacherAccount: { bn: 'শিক্ষক অ্যাকাউন্ট', en: 'Teacher account' },
+    unverified: { bn: 'ইমেইল নিশ্চিত হয়নি', en: 'Email not confirmed' },
+    unverifiedText: {
+        bn: 'আপনার ইমেইলে পাঠানো লিংকে চাপ দিন, তারপর ড্যাশবোর্ড খুলবে।',
+        en: 'Press the link in our email, then your dashboard opens.',
+    },
     underReview: { bn: 'যাচাই চলছে', en: 'Under review' },
     studentText: {
         bn: 'আপনার অ্যাকাউন্ট প্রস্তুত। এখন পছন্দের কোর্সে ভর্তি হয়ে শেখা শুরু করুন।',

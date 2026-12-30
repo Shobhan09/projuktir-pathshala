@@ -10,6 +10,7 @@ import { User } from '../../models/User.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { checkForm, oneOf, text } from '../../utils/checkForm.js';
 import { getMentors } from '../../utils/lists.js';
+import { readWords } from '../../utils/readWords.js';
 import { toPlain } from '../../utils/toPlain.js';
 
 const PAGE_SIZE = 50;
@@ -80,19 +81,6 @@ function makeList(model, filters = [], { time = 'createdAt', sorts = {}, search 
     };
 }
 
-/* Every word has to be somewhere in the item: "rahim marketing" finds the marketing course of Rahim.
-   ০১৭… and +88017… are saved as 017… */
-function readWords(search) {
-    if (typeof search !== 'string') return [];
-    return search
-        .slice(0, 100)
-        .replace(/[০-৯]/g, (digit) => '০১২৩৪৫৬৭৮৯'.indexOf(digit))
-        .split(/\s+/)
-        .map((word) => word.replace(/^#/, '').replace(/^\+?88(?=01)/, ''))
-        .filter(Boolean)
-        .map((word) => word.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'));
-}
-
 function makeDelete(model) {
     return async (request, response) => {
         const { deletedCount } = await model.deleteOne({ _id: request.params.id });
@@ -128,17 +116,25 @@ export async function changeMessage(request, response) {
     response.json({ item: toPlain(message) });
 }
 
-/* PUT /api/admin/orders/:id  { status }: "confirmed" when the payment is there */
+/* PUT /api/admin/orders/:id  { status }: "confirmed" when the payment is there
+   Gives { item, before, courses } to EduEx, which opens or closes the classes and writes to the student
+   before   the status until now
+   courses  the ids of all courses this student has with a confirmed order */
 export async function changeOrder(request, response) {
     const form = checkForm(request.body, { status: oneOf(['pending', 'confirmed', 'cancelled']) });
-    const order = await Order.findByIdAndUpdate(request.params.id, form, { returnDocument: 'after' })
+    const old = await Order.findByIdAndUpdate(request.params.id, form, { returnDocument: 'before' })
         .lean()
         .catch((error) => {
             // It was cancelled, and the student used the payment for a new order
             throw error.code === 11000 ? new ApiError(409, messages.paymentUsed) : error;
         });
-    if (!order) throw new ApiError(404, messages.notFound);
-    response.json({ item: toPlain(order) });
+    if (!old) throw new ApiError(404, messages.notFound);
+    const [order, confirmed] = await Promise.all([
+        Order.findById(old._id).lean(),
+        Order.find({ user: old.user, status: 'confirmed' }).select('items').lean(),
+    ]);
+    const courses = confirmed.flatMap(({ items }) => items.map(({ courseId }) => courseId));
+    response.json({ item: toPlain(order), before: old.status, courses: [...new Set(courses)] });
 }
 
 /* PUT /api/admin/users/:id  { status }: "active" accepts a teacher */

@@ -24,5 +24,6 @@
   "/reviews/page": "app/reviews/page.js",
   "/seminars/[id]/page": "app/seminars/[id]/page.js",
   "/sign-in/page": "app/sign-in/page.js",
-  "/success-stories/page": "app/success-stories/page.js"
+  "/success-stories/page": "app/success-stories/page.js",
+  "/verify-certificate/page": "app/verify-certificate/page.js"
 }

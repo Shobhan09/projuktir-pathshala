@@ -9,8 +9,10 @@ import { ApiError } from './ApiError.js';
    2. EPS sends the student back to /api/orders/eps/<transactionId>. Anybody can open that address, so
       it says nothing about the money: only the answer of readPayment counts. */
 
-const WAIT_FOR = 20 * 1000;
+const SECOND = 1000;
+const WAIT_FOR = 20 * SECOND;
 const { eps } = config;
+let saved = { token: '', until: 0 };
 
 export const hasEps = Boolean(eps.url && eps.merchantId && eps.storeId && eps.username && eps.password && eps.hashKey);
 
@@ -66,18 +68,38 @@ export async function readPayment({ transactionId, total }) {
         console.error(`EPS: payment ${transactionId} is not the ${total} taka of the order`);
         return 'wrong';
     }
-    return /^(fail|cancel|declin|expire)/.test(status) ? 'failed' : 'waiting';
+    // "Cancel" is also the answer while the page of EPS is still open and nobody has paid yet. So it says
+    // nothing by itself: the order ends when the student comes back, or after a day (epsOrders.js)
+    return /^(fail|declin|expire)/.test(status) ? 'failed' : 'waiting';
 }
 
 async function askEps(method, path, textToSign, body) {
     if (!hasEps) throw new ApiError(503, messages.epsOff);
+
+    const token = await getToken();
+    return send(method, path, textToSign, body, { Authorization: `Bearer ${token}` });
+}
+
+/* EPS refuses too many requests (429), so the questions of the same moment use one token */
+async function getToken() {
+    if (Date.now() < saved.until) return saved.token;
 
     const { token, errorMessage } = await send('POST', '/v1/Auth/GetToken', eps.username, {
         userName: eps.username,
         password: eps.password,
     });
     if (!token) fail('GetToken', errorMessage);
-    return send(method, path, textToSign, body, { Authorization: `Bearer ${token}` });
+    saved = { token, until: Math.min(Date.now() + 20 * SECOND, readEnd(token) - 5 * SECOND) };
+    return token;
+}
+
+/* The token is a JWT and says how long it counts: about a minute. 0 when it does not say */
+function readEnd(token) {
+    try {
+        return JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).exp * SECOND || 0;
+    } catch {
+        return 0;
+    }
 }
 
 async function send(method, path, textToSign, body, headers) {

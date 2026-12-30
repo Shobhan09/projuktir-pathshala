@@ -4,6 +4,7 @@ import { User } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
 import { checkForm, email, oneOf, phone, realEmail, realPhone, text } from '../utils/checkForm.js';
 import { askDashboard, hasDashboard, openDashboard } from '../utils/dashboard.js';
+import { confirmEmail, sendEmailCheck } from '../utils/emailCheck.js';
 import { readLanguage, sendSignedIn, sendWelcome } from '../utils/emails.js';
 import { checkPassword, hashPassword, isPasswordCorrect } from '../utils/password.js';
 import { changePassword, sendResetLink } from '../utils/passwordReset.js';
@@ -38,13 +39,19 @@ export async function signUp(request, response) {
         ...form,
         role,
         status: isTeacher ? 'pending' : 'active',
+        mustVerifyEmail: isTeacher && hasDashboard, // EduEx sends the emails
         passwordHash: await hashPassword(request.body.password),
     });
 
     if (hasDashboard) await addToDashboard(user);
 
     startSession(response, user, true);
-    sendWelcome(request, user);
+    if (user.mustVerifyEmail) {
+        // The page after this one has a button to send it again
+        sendEmailCheck(user, readLanguage(request)).catch((error) => console.error('The link was not sent:', error.message));
+    } else {
+        sendWelcome(request, user);
+    }
     response.status(201).json({ user: user.toPublic() });
 }
 
@@ -65,7 +72,7 @@ export async function signIn(request, response) {
     }
 
     startSession(response, user, request.body.isRemembered === true);
-    sendSignedIn(request, user);
+    if (!user.mustVerifyEmail) sendSignedIn(request, user);
     response.json({ user: user.toPublic() });
 }
 
@@ -90,6 +97,34 @@ export async function resetPassword(request, response) {
     response.json({ user: user.toPublic() });
 }
 
+/* POST /api/account/verify-email  { secret }: the end of the link in the email to a new teacher. Signs in too */
+export async function verifyEmail(request, response) {
+    const user = await confirmEmail(request.body?.secret);
+    if (!user) throw new ApiError(410, messages.oldLink);
+
+    startSession(response, user, false);
+    sendWelcome(request, user);
+    response.json({ user: user.toPublic() });
+}
+
+/* POST /api/account/verify-email/send  { email }: sends a new link. Another email address takes the place of the
+   first one: somebody who made a mistake would never get the link */
+export async function askVerifyEmail(request, response) {
+    const { user } = request;
+    if (!user.mustVerifyEmail) return response.json({ user: user.toPublic() });
+
+    const form = checkForm(request.body, { email: realEmail });
+    if (form.email !== user.email) {
+        if (await User.exists({ email: form.email })) {
+            throw new ApiError(409, messages.wrongFields, { email: messages.emailUsed });
+        }
+        user.email = form.email;
+        await openDashboard(user); // 409 when somebody has it there. Saves the user
+    }
+    await sendEmailCheck(user, readLanguage(request));
+    response.json({ user: user.toPublic() });
+}
+
 /* POST /api/account/sign-out */
 export function signOut(request, response) {
     endSession(response);
@@ -105,6 +140,7 @@ export async function getDashboard(request, response) {
     if (user.role === 'admin' && hasDashboard) {
         return response.json({ status: 'active', reason: '', address: `${config.eduexUrl}/ppi-admin` });
     }
+    if (user.mustVerifyEmail) return response.json({ status: 'unverified', reason: '', address: null });
     if (user.role === 'admin' || !hasDashboard) {
         return response.json({ status: user.status, reason: '', address: null });
     }
@@ -124,7 +160,6 @@ async function signInToDashboard(request, address, user) {
         if (user) return null; // has an account here, and that password is wrong
         throw error;
     }
-    if (answer.status === 'pending') throw new ApiError(403, messages.notApproved, { login: messages.notApproved });
     if (answer.status === 'active') sendSignedIn(request, answer.user);
     return answer.address ?? null;
 }
