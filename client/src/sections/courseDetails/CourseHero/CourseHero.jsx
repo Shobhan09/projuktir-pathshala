@@ -41,9 +41,18 @@ export default function CourseHero({ course }) {
 
                     <div className="course-hero-info">
                         <span>
-                            <b>{course.rating.toFixed(1)}</b>
-                            <Stars rating={course.rating} />({formatNumber(course.reviews)}{' '}
-                            {t(pageText.reviews)})
+                            {course.reviews > 0 ? (
+                                <>
+                                    <b>{course.rating.toFixed(1)}</b>
+                                    <Stars rating={course.rating} />({formatNumber(course.reviews)}{' '}
+                                    {t(pageText.reviews)})
+                                </>
+                            ) : (
+                                <>
+                                    <i className="fa-regular fa-star"></i>
+                                    {t(pageText.noReviews)}
+                                </>
+                            )}
                         </span>
                         <span>
                             <i className="fa-solid fa-user-group"></i>

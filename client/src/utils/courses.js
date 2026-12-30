@@ -142,9 +142,23 @@ export function getPopularCourses(count) {
         .slice(0, count);
 }
 
-/* How many percent gave five, four, three, two and one star.
-   Calculated from the average until there are real reviews. */
+/* The videos of the free classes by their place, such as { '0.1': 'https://…' }: the classes with "Free preview",
+   and for the first module the links that the admin gave */
+export function getFreeVideos({ freeLessons = [], freeVideos = [] }) {
+    return {
+        ...Object.fromEntries(freeVideos.map((video, lesson) => [`0.${lesson}`, video])),
+        ...Object.fromEntries(freeLessons.map(({ module, lesson, video }) => [`${module}.${lesson}`, video])),
+    };
+}
+
+/* The students in all courses of the mentor of this course */
+export function countMentorStudents({ mentor }) {
+    return courses.filter((course) => course.mentor.en === mentor.en).reduce((sum, { students }) => sum + students, 0);
+}
+
+/* How many percent gave five, four, three, two and one star. Reviews from before the website have only an average */
 export function getRatingShares(course) {
+    if (course.stars) return course.stars.map((count) => Math.round((count / course.reviews) * 100));
     const five = Math.min(95, Math.round((course.rating - 4) * 85));
     return [five, Math.max(0, 94 - five), 4, 1, 1];
 }

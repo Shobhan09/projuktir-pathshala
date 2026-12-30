@@ -161,7 +161,7 @@ The fields of every list, with comments: [`server/src/models/`](../server/src/mo
   `24`, when it is still free: EduEx does that.
 - **courses:** `category` is an id of `courseCategories`. `type` is `live`, `offline`, `video` or
   `free`. `price` is 0 for a free course. `details` (`description`, `learn`, `tools`, `modules`,
-  `jobs`) is optional: what is not there comes from `categoryDetails`. `video` and `freeVideos` are optional.
+  `jobs`) is optional: what is not there comes from `categoryDetails`. `video` and `freeVideos` are optional. `freeLessons` are the classes with "Free preview" (`module`, `lesson`, `video`), `stars` how many gave 5, 4, 3, 2 and 1 star.
 - **posts:** `category` is an id of `blogCategories`, `author` the id of a mentor, `courseId` the id
   of a course. `date` is `2026-12-19`. Deleting a post also deletes its comments.
 - **offers:** either `everyYear: { start: '12-01', end: '12-31' }` or

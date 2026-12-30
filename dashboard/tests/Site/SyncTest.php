@@ -16,6 +16,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Mail\MailManager;
 use Illuminate\Support\Facades\Mail;
 use Mhquickdev\LicenseClient\Http\Middleware\LicenseCheckMiddleware;
 use Tests\TestCase;
@@ -233,6 +234,60 @@ class SyncTest extends TestCase
         $this->assertNull($onWebsite()); // read again first
     }
 
+    public function test_the_teacher_gets_one_email_about_a_review(): void
+    {
+        [$enrollment] = $this->buy('PP-1');
+        config(['mail.default' => 'array']);
+        Mail::swap(new MailManager($this->app)); // the real one: only it draws the email
+        $sent = fn () => collect(Mail::mailer('array')->getSymfonyTransport()->messages())->map(fn ($mail) => $mail->getOriginalMessage())
+            ->filter(fn ($mail) => str_starts_with($mail->getSubject(), 'New review on'))->values();
+
+        $this->actingAs($this->student)->post("/courses/$enrollment->course_id/reviews", ['rating' => 4, 'comment' => 'Very good classes']);
+        $this->assertCount(0, $sent()); // the admin reads it first
+        $this->actingAs($this->admin)->post('/admin/reviews/'.Review::sole()->id.'/approve');
+        $this->assertCount(1, $sent());
+        $this->assertSame($enrollment->course->instructor->email, $sent()[0]->getTo()[0]->getAddress());
+        foreach (['You have a new review', 'Very good classes', '4 of 5', '/instructor/reviews'] as $text) {
+            $this->assertStringContainsString($text, $sent()[0]->getHtmlBody());
+        }
+    }
+
+    public function test_a_course_shows_only_what_is_true(): void
+    {
+        [$enrollment] = $this->buy('PP-1');
+        $course = $enrollment->course;
+        $onWebsite = fn () => collect($this->getJson('/api/site-content')->json('courses'))->firstWhere('id', $course->id);
+        $course->instructor->update(['years_experience' => '1 – 3 years', 'bio' => 'Designer']);
+        $topic = $course->topics()->create(['title' => 'New', 'order' => 99]);
+        $topic->lessons()->create(['title' => 'Closed', 'video_type' => 'url', 'video_url' => 'https://youtu.be/aaaaaaaaaaa', 'order' => 0]);
+        $topic->lessons()->create(['title' => 'Free', 'video_type' => 'url', 'video_url' => 'https://youtu.be/M7lc1UVf-VE', 'is_preview' => true, 'order' => 1]);
+        $topic->lessons()->create(['title' => 'Free, uploaded', 'video_type' => 'upload', 'video_path' => 'lessons/a.mp4', 'is_preview' => true, 'order' => 2]);
+
+        $answer = $onWebsite();
+        $this->assertSame([0, 0], [$answer['rating'], $answer['reviews']]);
+        $this->assertArrayNotHasKey('stars', $answer);
+        $this->assertSame(['bn' => '১ – ৩ বছর', 'en' => '1 – 3 years'], $answer['mentorYears']);
+        $this->assertSame('Designer', $answer['mentorAbout']['en']);
+        $free = array_values(array_filter($answer['freeLessons'], fn ($lesson) => $lesson['module'] === $course->topics()->count() - 1));
+        $this->assertSame([1, 2], array_column($free, 'lesson'));
+        $this->assertSame('https://youtu.be/M7lc1UVf-VE', $free[0]['video']);
+        $this->assertStringEndsWith('lessons/a.mp4', $free[1]['video']);
+        $this->assertStringNotContainsString('aaaaaaaaaaa', json_encode($answer)); // a closed class gives nothing away
+
+        $this->actingAs($this->student)->post("/courses/$course->id/reviews", ['rating' => 4, 'comment' => 'Good']);
+        $this->actingAs($this->admin)->post('/admin/reviews/'.Review::sole()->id.'/approve');
+        $this->assertSame([4, 1, [0, 1, 0, 0, 0]], [$onWebsite()['rating'], $onWebsite()['reviews'], $onWebsite()['stars']]);
+    }
+
+    public function test_the_gateways_of_eduex_say_that_the_checkout_does_not_have_them(): void
+    {
+        $page = $this->actingAs($this->admin)->get('/admin/settings/gateways')->assertOk();
+        $others = PaymentGatewaySetting::whereNotIn('identifier', ['eps', 'bkash', 'offline'])->pluck('identifier');
+        $this->assertNotEmpty($others);
+        $others->each(fn ($name) => $page->assertSee("gateways/$name\"", false));
+        $this->assertSame($others->count(), substr_count($page->getContent(), 'Not in the checkout of the website yet'));
+    }
+
     public function test_the_pending_pages_show_the_orders_of_the_website(): void
     {
         $this->actingAs($this->admin);
@@ -251,7 +306,7 @@ class SyncTest extends TestCase
             ->assertDontSee('Course Bundles')->assertDontSee('Frontend Manager')->assertDontSee('Package Plans')->assertDontSee('Themes')->assertDontSee('Blog Comments')
             ->assertSee('All Courses')->assertSee('Coupons')->assertSee('All Posts')->assertSee('Edit website')->assertSee('System Updater');
         $this->get('/admin/settings')->assertOk()->assertDontSee('VAT, Tax')->assertDontSee('Contact Details')->assertSee('SMTP Credentials')->assertSee('Push Notifications');
-        $this->get('/admin/settings/gateways')->assertOk()->assertDontSee('gateways/stripe"', false)->assertSee('gateways/eps"', false)->assertSee('gateways/bkash"', false);
+        $this->get('/admin/settings/gateways')->assertOk()->assertSee('gateways/eps"', false)->assertSee('gateways/bkash"', false);
         $this->get('/admin/bundles')->assertOk(); // the page is still there
         $this->actingAs($this->student)->get('/student/dashboard')->assertOk()->assertSee('My Courses')->assertDontSee('/student/subscription"', false);
 

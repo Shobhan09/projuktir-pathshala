@@ -17,7 +17,12 @@ export default function PopularCourses() {
                             <span>
                                 <b>{course.title}</b>
                                 <small>
-                                    <i className="fa-solid fa-star"></i> {toDigits(course.rating)} <em>·</em>{' '}
+                                    {course.reviews > 0 && (
+                                        <>
+                                            <i className="fa-solid fa-star"></i> {toDigits(course.rating)}{' '}
+                                            <em>·</em>{' '}
+                                        </>
+                                    )}
                                     {formatNumber(course.students)} {t(blogSidebar.students)}
                                 </small>
                                 <strong>

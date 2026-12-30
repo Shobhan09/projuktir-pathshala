@@ -8,17 +8,26 @@ import './CourseReviews.css';
 
 const COLORS = ['red', 'blue', 'sky'];
 
-/* The reviews that students wrote in their dashboard. Until there are three, the ones for all courses follow */
-function getReviews({ studentReviews = [] }) {
+/* The reviews that students wrote in their dashboard. A course with reviews from before the website shows the ones for
+   all courses after them, until there are three */
+function getReviews({ studentReviews = [], earlierReviews }) {
     const own = studentReviews.map(({ name, text, rating, date }, index) => ({
         ...{ name: { bn: name, en: name }, text: { bn: text, en: text }, rating },
         ...{ date: getDateText(date), color: COLORS[index % COLORS.length] },
     }));
-    return own.length < 3 ? [...own, ...courseReviews.list] : own;
+    return earlierReviews && own.length < 3 ? [...own, ...courseReviews.list] : own;
 }
 
 export default function CourseReviews({ course }) {
     const { t, toDigits, formatNumber } = useLanguage();
+
+    if (!course.reviews) {
+        return (
+            <ContentBlock id="reviews" icon="fa-solid fa-star" title={t(courseReviews.title)}>
+                <p>{t(courseReviews.empty)}</p>
+            </ContentBlock>
+        );
+    }
 
     return (
         <ContentBlock id="reviews" icon="fa-solid fa-star" title={t(courseReviews.title)}>
