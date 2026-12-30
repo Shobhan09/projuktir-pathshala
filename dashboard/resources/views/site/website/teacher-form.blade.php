@@ -24,7 +24,7 @@
             <div class="form-group">
                 <label>{{ AdminLanguage::pick('ফর্মে যা চাওয়া হবে', 'What the form asks for') }}</label>
                 <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
-                    <span>{{ AdminLanguage::pick('পুরো নাম, NID বা পাসপোর্ট', 'Full name, NID or passport') }}</span>
+                    <span>{{ AdminLanguage::pick('পুরো নাম, ফোন, NID বা পাসপোর্ট, শর্তে সম্মতি', 'Full name, phone, NID or passport, agreement to the terms') }}</span>
                     <span class="text-muted">{{ AdminLanguage::pick('সব সময় লাগবে', 'Always required') }}</span>
                 </div>
                 @foreach (App\Site\TeacherForm::ITEMS as $key => [$english, $bangla])
@@ -42,8 +42,8 @@
                 <label for="documents">{{ AdminLanguage::pick('আরও ডকুমেন্ট লাগলে', 'More required documents') }}</label>
                 <textarea id="documents" name="documents" class="form-control" rows="3" style="height: 90px !important;" maxlength="1000">{{ old('documents', implode("\n", $settings['documents'])) }}</textarea>
                 <small class="form-text text-muted">{{ AdminLanguage::pick(
-                    "প্রতি লাইনে একটি নাম, যেমন CV। সর্বোচ্চ {$most}টি।",
-                    "One name on each line, for example CV. At most $most.",
+                    "প্রতি লাইনে একটি নাম, যেমন শিক্ষাগত সনদ। সর্বোচ্চ {$most}টি।",
+                    "One name on each line, for example Degree certificate. At most $most.",
                 ) }}</small>
                 @error('documents')<small class="site-problem">{{ $message }}</small>@enderror
             </div>

@@ -12,7 +12,7 @@
 
     const show = (element, isShown) => element && (element.hidden = !isShown);
     const place = (field) => form.querySelector(`[data-error="${CSS.escape(field)}"]`);
-    const inputOf = (field) => place(field)?.parentElement.querySelector('input, select');
+    const inputOf = (field) => place(field)?.parentElement.querySelector('input, select, textarea');
 
     function setError(field, text = '') {
         if (!place(field)) return false;
@@ -33,14 +33,12 @@
         first?.focus({ preventScroll: true });
     }
 
-    // NID or passport, utility bill or the statement we already have
+    // NID or passport, utility bill or bank statement
     function arrange() {
         const idType = form.elements.id_type.value;
         for (const element of form.querySelectorAll('[data-for]')) show(element, element.dataset.for === idType);
-        const note = form.querySelector('[data-same-statement]');
-        const isSame = Boolean(note) && form.elements.address_type.value === 'bank';
-        show(note, isSame);
-        show(form.querySelector('[data-file=address]'), !isSame);
+        const proof = form.elements.address_type?.value;
+        for (const element of form.querySelectorAll('[data-proof]')) show(element, element.dataset.proof === proof);
     }
 
     // The camera of a phone makes pictures of 5 to 12 MB

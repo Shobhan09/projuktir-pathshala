@@ -6,17 +6,30 @@
             <div class="col-md-6">
                 <p class="mb-2"><strong>Full Name:</strong> {{ $form->full_name }}</p>
                 <p class="mb-2"><strong>{{ $form->idName() }}:</strong> {{ $form->nid }}</p>
+                @php($day = fn (string $key) => empty($form->details[$key]) ? '' : \Carbon\Carbon::parse($form->details[$key])->format('j M Y'))
+                @if (! empty($form->details['phone']))
+                    <p class="mb-2"><strong>Phone:</strong> {{ $form->details['phone'] }}</p>
+                @endif
+                @if ($day('bank_from'))
+                    <p class="mb-2"><strong>Bank statement:</strong> {{ $day('bank_from') }} to {{ $day('bank_to') }}</p>
+                @endif
                 @if (! empty($form->details['tin']))
                     <p class="mb-2"><strong>TIN:</strong> {{ $form->details['tin'] }}</p>
                 @endif
-                @if (! empty($form->details['address_type']))
-                    <p class="mb-2"><strong>Address verification:</strong> {{ $form->details['address_type'] === 'bank' ? 'Bank statement' : 'Utility bill' }}</p>
+                @if ($form->fileOf('address'))
+                    <p class="mb-2"><strong>Address verification:</strong> {{ ($form->details['address_type'] ?? '') === 'bank' ? 'Bank statement' : 'Utility bill' }}{{ $day('address_date') ? ', '.$day('address_date') : '' }}</p>
                 @endif
                 @foreach (['whatsapp' => 'WhatsApp', 'previous' => 'Previous mentorship video'] as $key => $title)
                     @if (! empty($form->details[$key]))
                         <p class="mb-2 text-break"><strong>{{ $title }}:</strong> <a href="{{ $form->details[$key] }}" target="_blank" rel="noopener noreferrer">{{ $form->details[$key] }}</a></p>
                     @endif
                 @endforeach
+                @if (! empty($form->details['note']))
+                    <p class="mb-2 text-break"><strong>Note:</strong> <span style="white-space: pre-line;">{{ $form->details['note'] }}</span></p>
+                @endif
+                @if (! empty($form->details['agreed_at']))
+                    <p class="mb-2"><strong>Privacy Policy and Terms:</strong> agreed</p>
+                @endif
                 <p class="mb-2"><strong>Sent:</strong> {{ $form->sent_at->timezone(config('website.timezone'))->format('j M Y, g:i A') }}</p>
             </div>
             <div class="col-md-6">

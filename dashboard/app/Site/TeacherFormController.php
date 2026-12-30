@@ -3,6 +3,7 @@
 namespace App\Site;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Devrabiul\ToastMagic\Facades\ToastMagic;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -25,9 +26,21 @@ class TeacherFormController
 {
     private const PICTURES = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png'];
 
-    private const DOCUMENTS = self::PICTURES + ['pdf' => 'application/pdf'];
+    private const DOCUMENTS = self::PICTURES + [
+        'pdf' => 'application/pdf',
+        'doc' => 'application/msword',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ];
 
-    private const VIDEOS = ['mp4' => 'video/mp4', 'mov' => 'video/quicktime', 'webm' => 'video/webm', '3gp' => 'video/3gpp'];
+    /* What PHP says about some files of Word */
+    private const WORD_SIGNS = ['application/x-ole-storage', 'application/vnd.ms-office', 'application/CDFV2', 'application/zip'];
+
+    private const VIDEOS = ['mp4' => 'video/mp4', 'mov' => 'video/quicktime']; // mov: the camera of an iPhone
+
+    private const STATEMENT_DAYS = 90;
+
+    /* A bank needs some days to make a statement */
+    private const STATEMENT_AGE = 7;
 
     private const MOST_MB = 10;
 
@@ -58,6 +71,9 @@ class TeacherFormController
             'reason' => $user->rejection_reason,
             // After a "no" the teacher can repair it and send it again
             'canSend' => $this->canSend($user, $form, $settings['isOn']),
+            'today' => self::today(),
+            'statementDays' => self::STATEMENT_DAYS,
+            'statementAge' => self::STATEMENT_AGE,
             'mostMb' => self::mostMb(self::MOST_MB),
             'mostVideoMb' => self::mostMb(self::MOST_VIDEO_MB),
         ]);
@@ -93,19 +109,22 @@ class TeacherFormController
             return $this->finish($request); // sent already, in another tab
         }
 
-        $kept = collect($old->files ?? [])->whereNotNull('key')->keyBy('key');
+        $kept = collect($old->files ?? [])->whereNotNull('key')->keyBy('key')->all();
+        if (($old->details['address_type'] ?? null) !== $request->input('address_type')) {
+            unset($kept['address']); // a bill is no statement
+        }
         $video = $request->session()->get(self::VIDEO);
         $video = ($video['user'] ?? null) === $user->id && Storage::disk(TeacherForm::DISK)->exists($video['path']) ? $video : null;
-        [$form, $wanted] = $this->read($request, $settings, $kept->all(), $video !== null);
+        [$form, $wanted] = $this->read($request, $settings, $kept, $old->details ?? [], $video !== null);
 
-        [$files, $new] = $this->store($form['files'] ?? [], $wanted, $kept->all(), $video);
+        [$files, $new] = $this->store($form['files'] ?? [], $wanted, $kept, $video);
         try {
             DB::transaction(function () use ($user, $form, $files) {
                 TeacherForm::updateOrCreate(['user_id' => $user->id], [
                     'full_name' => $form['full_name'],
                     'id_type' => $form['id_type'],
                     'nid' => $form['nid'],
-                    'details' => array_filter(array_intersect_key($form, array_flip(['tin', 'address_type', 'whatsapp', 'previous']))),
+                    'details' => array_filter(array_intersect_key($form, array_flip(TeacherForm::DETAILS))) + ['agreed_at' => now()->toIso8601String()],
                     'files' => $files,
                     'sent_at' => now(),
                 ]);
@@ -174,12 +193,13 @@ class TeacherFormController
     }
 
     /* [what was typed and chosen, the files this form should have] */
-    private function read(Request $request, array $settings, array $kept, bool $hasVideo): array
+    private function read(Request $request, array $settings, array $kept, array $before, bool $hasVideo): array
     {
         $items = $settings['items'];
         $digits = fn (string $field) => strtr(trim((string) $request->string($field)), array_combine(['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'], range(0, 9)));
         $previous = trim((string) $request->string('previous'));
         $request->merge([
+            'phone' => $digits('phone'),
             'nid' => strtoupper(str_replace([' ', '-'], '', $digits('nid'))),
             'tin' => str_replace([' ', '-'], '', $digits('tin')) ?: null,
             'whatsapp' => self::whatsApp($digits('whatsapp')),
@@ -193,27 +213,50 @@ class TeacherFormController
             'id_type' => 'required|in:nid,passport',
             'nid' => ['required', $isPassport ? 'regex:/^[A-Z0-9]{6,12}$/D' : 'regex:/^(\d{10}|\d{13}|\d{17})$/D'],
             'tin' => $rule('tin', 'regex:/^\d{12}$/D'),
+            'phone' => ['required', 'regex:/^\+?\d[\d\s-]{7,18}$/D'],
             'address_type' => $rule('address', 'in:utility,bank'),
             'whatsapp' => $rule('whatsapp', 'max:200', 'regex:~^https://(wa\.me|(api\.|www\.|chat\.)?whatsapp\.com)/[^\s"<>]+$~iD'),
             'previous' => $rule('previous', 'string', 'max:300', 'url:http,https'),
+            'note' => 'nullable|string|max:1000',
+            'agree' => 'accepted',
         ];
         $messages = [
             'nid.regex' => $isPassport ? 'Please check the passport number.' : 'An NID number has 10, 13 or 17 digits.',
+            'phone.regex' => 'Please check the phone number.',
             'tin.regex' => 'A TIN has 12 digits.',
+            'tin.required' => 'Please write the TIN too.',
+            'agree.accepted' => 'Please read both pages and tick this box.',
             'whatsapp.regex' => 'A number like 01711223344, or a link like https://wa.me/8801711223344.',
             'previous.url' => 'Please check this link.',
         ];
 
-        // The bank statement is also proof of the address
-        $isSameStatement = $request->input('address_type') === 'bank' && $items['bank'] === 'required';
+        // Who has a TIN sends the number and the certificate
+        $hasTin = $items['tin'] !== 'off' && ($request->filled('tin') || $request->hasFile('files.tin'));
+        if ($hasTin) {
+            $rules['tin'][0] = 'required';
+        }
+        $dates = [];
+        foreach (['bank', 'address'] as $key) {
+            if ($items[$key] === 'off' || ($items[$key] === 'optional' && ! $request->hasFile("files.$key") && ! isset($kept[$key]))) {
+                continue;
+            }
+            if (isset($kept[$key]) && ! $request->hasFile("files.$key")) {
+                // It was new enough when it was sent
+                $dates += array_intersect_key($before, array_flip($key === 'bank' ? ['bank_from', 'bank_to'] : ['address_date']));
+                continue;
+            }
+            [$newRules, $newMessages] = $this->dateRules($key, $request->input('address_type') === 'bank', (string) $request->string('bank_to'));
+            $rules += $newRules;
+            $messages += $newMessages;
+        }
         $wanted = [];
         foreach (TeacherForm::files($settings) as $key => $file) {
             $isOther = $file['for'] !== null && $file['for'] !== ($isPassport ? 'passport' : 'nid');
-            if ($isOther || ($key === 'address' && $isSameStatement)) {
+            if ($isOther || ($key === 'tin' && ! $hasTin && ! $file['isRequired'])) {
                 continue;
             }
             $wanted[$key] = $file['title'];
-            $isRequired = $file['isRequired'] && ! isset($kept[$key]);
+            $isRequired = ($file['isRequired'] || $key === 'tin') && ! isset($kept[$key]);
             if ($key === 'video') {
                 if ($isRequired && ! $hasVideo) {
                     $rules['video'] = 'required';
@@ -227,17 +270,53 @@ class TeacherFormController
         }
         $form = $request->validate($rules, $messages, [
             'full_name' => 'full name', 'nid' => $isPassport ? 'passport number' : 'NID number', 'tin' => 'TIN',
-            'address_type' => 'kind of proof', 'whatsapp' => 'WhatsApp', 'previous' => 'video link',
+            'phone' => 'phone number', 'address_type' => 'kind of proof', 'bank_from' => 'first date', 'bank_to' => 'last date', 'address_date' => 'date', 'whatsapp' => 'WhatsApp', 'previous' => 'video link',
         ]);
 
-        return [$form, $wanted];
+        return [$form + $dates, $wanted];
+    }
+
+    private static function today(): CarbonImmutable
+    {
+        return CarbonImmutable::today(config('website.timezone'));
+    }
+
+    /* The statement has the last 90 days, a bill is of this month: [rules, messages] */
+    private function dateRules(string $key, bool $isStatement, string $lastDate): array
+    {
+        $today = self::today();
+        $day = fn (CarbonImmutable $date) => $date->format('j M Y');
+        if ($key === 'address') {
+            $first = $isStatement ? $today->subDays(self::STATEMENT_DAYS) : $today->startOfMonth();
+            $text = $isStatement ? 'The statement must be from the last '.self::STATEMENT_DAYS.' days.' : "The bill must be of this month ({$today->format('F Y')}).";
+
+            return [
+                ['address_date' => "bail|required|date_format:Y-m-d|after_or_equal:{$first->toDateString()}|before_or_equal:{$today->toDateString()}"],
+                ['address_date.after_or_equal' => $text, 'address_date.before_or_equal' => $text],
+            ];
+        }
+        $oldest = $today->subDays(self::STATEMENT_AGE);
+        $last = preg_match('/^\d{4}-\d\d-\d\d$/D', $lastDate) && strtotime($lastDate) ? CarbonImmutable::parse($lastDate) : $today;
+        $first = $last->subDays(self::STATEMENT_DAYS - 2); // "3 months" can be 89 days, with both ends
+
+        return [
+            [
+                'bank_from' => "bail|required|date_format:Y-m-d|before_or_equal:{$first->toDateString()}",
+                'bank_to' => "bail|required|date_format:Y-m-d|after_or_equal:{$oldest->toDateString()}|before_or_equal:{$today->toDateString()}",
+            ],
+            [
+                'bank_from.before_or_equal' => 'The statement must have '.self::STATEMENT_DAYS." days: from {$day($first)} or earlier.",
+                'bank_to.after_or_equal' => "This statement is too old. It must go to {$day($oldest)} or later.",
+                'bank_to.before_or_equal' => 'This date has not come yet.',
+            ],
+        ];
     }
 
     private function rules(array $types, int $mostMb, bool $isRequired): string
     {
         $names = implode(',', array_keys($types));
 
-        return ($isRequired ? 'required' : 'nullable')."|file|extensions:$names|mimetypes:".implode(',', array_unique($types)).'|max:'.self::mostMb($mostMb) * 1024;
+        return ($isRequired ? 'required' : 'nullable')."|file|extensions:$names|mimetypes:".implode(',', array_unique([...array_values($types), ...(isset($types['doc']) ? self::WORD_SIGNS : [])])).'|max:'.self::mostMb($mostMb) * 1024;
     }
 
     private function messages(string $field, array $types, int $mostMb): array

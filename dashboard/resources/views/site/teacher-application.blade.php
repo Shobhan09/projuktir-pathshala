@@ -46,12 +46,21 @@
         <form method="POST" action="{{ route('instructor.application.send') }}" enctype="multipart/form-data" novalidate class="card border-0 shadow-sm rounded-4 bg-white p-4" id="teacher-form"
             data-video-address="{{ route('instructor.application.video') }}" data-most-mb="{{ $mostMb }}" data-most-video-mb="{{ $mostVideoMb }}">
             @csrf
-            <h4>Who you are</h4>
+            <h4>About you</h4>
             <div class="row g-3">
                 <div class="col-md-6">
                     <label for="full_name" class="form-label fw-semibold">Full name (as on your NID or passport) {{ $star(true) }}</label>
                     <input id="full_name" name="full_name" value="{{ $form?->full_name ?? $user->name }}" maxlength="100" autocomplete="name" class="form-control">
                     <div class="invalid-feedback" data-error="full_name"></div>
+                </div>
+                <div class="col-md-6">
+                    <label for="email" class="form-label fw-semibold">Email</label>
+                    <input id="email" type="email" value="{{ $user->email }}" readonly class="form-control bg-light">
+                </div>
+                <div class="col-md-6">
+                    <label for="phone" class="form-label fw-semibold">Phone {{ $star(true) }}</label>
+                    <input id="phone" name="phone" type="tel" value="{{ $form?->details['phone'] ?? $user->phone }}" maxlength="20" autocomplete="tel" class="form-control">
+                    <div class="invalid-feedback" data-error="phone"></div>
                 </div>
                 @if ($items['whatsapp'] !== 'off')
                     <div class="col-md-6">
@@ -60,8 +69,18 @@
                         <div class="invalid-feedback" data-error="whatsapp"></div>
                     </div>
                 @endif
+                @isset($files['selfie'])
+                    @include('site.teacher-form-file', ['key' => 'selfie', 'file' => ['title' => 'Your own selfie photo (নিজের ছবি)'] + $files['selfie'], 'help' => 'It must be your own face, clear, without a mask or sunglasses. JPG or PNG.'])
+                @endisset
+                @isset($files['video'])
+                    @include('site.teacher-form-file', ['key' => 'video', 'file' => ['title' => 'Your own 30 second video (নিজের ভিডিও)'] + $files['video'], 'help' => "It must be you: say your name and what you teach. MP4 or MOV, at most $mostVideoMb MB."])
+                @endisset
+            </div>
+
+            <h4>NID or passport</h4>
+            <div class="row g-3">
                 <div class="col-md-6">
-                    <label for="id_type" class="form-label fw-semibold">NID or passport {{ $star(true) }}</label>
+                    <label for="id_type" class="form-label fw-semibold">Which one {{ $star(true) }}</label>
                     <select id="id_type" name="id_type" class="form-select">
                         <option value="nid">NID</option>
                         <option value="passport" @selected($isPassport)>Passport</option>
@@ -77,47 +96,64 @@
                 @endforeach
             </div>
 
-            @if (isset($files['bank']) || isset($files['tin']) || isset($files['address']))
-                <h4>Bank, TIN and address</h4>
+            @isset($files['bank'])
+                <h4>Bank statement (last {{ $statementDays }} days)</h4>
                 <div class="row g-3">
-                    @isset($files['bank'])
-                        @include('site.teacher-form-file', ['key' => 'bank', 'file' => $files['bank'], 'wide' => true])
-                    @endisset
-                    @isset($files['tin'])
-                        <div class="col-md-6">
-                            <label for="tin" class="form-label fw-semibold">TIN {{ $must('tin') ? $star(true) : '' }} @unless ($must('tin'))<small class="text-muted fw-normal">(if any)</small>@endunless</label>
-                            <input id="tin" name="tin" value="{{ $form?->details['tin'] ?? '' }}" maxlength="20" inputmode="numeric" autocomplete="off" placeholder="12 digits" class="form-control">
-                            <div class="invalid-feedback" data-error="tin"></div>
-                        </div>
-                        @include('site.teacher-form-file', ['key' => 'tin', 'file' => $files['tin']])
-                    @endisset
-                    @isset($files['address'])
-                        <div class="col-md-6">
-                            <label for="address_type" class="form-label fw-semibold">Address verification {{ $star($must('address')) }}</label>
-                            <select id="address_type" name="address_type" class="form-select">
-                                <option value="utility">Utility bill</option>
-                                <option value="bank" @selected(($form?->details['address_type'] ?? '') === 'bank')>Bank statement</option>
-                            </select>
-                            @if ($must('bank'))
-                                <small class="text-muted" data-same-statement hidden>We use the bank statement above. Nothing more to choose.</small>
-                            @endif
-                            <div class="invalid-feedback" data-error="address_type"></div>
-                        </div>
-                        @include('site.teacher-form-file', ['key' => 'address', 'file' => ['title' => $must('bank') ? 'Utility bill' : 'Utility bill or bank statement'] + $files['address']])
-                    @endisset
+                    @include('site.teacher-form-file', ['key' => 'bank', 'file' => ['title' => 'Bank statement'] + $files['bank'], 'wide' => true])
+                    <div class="col-md-6">
+                        <label for="bank_from" class="form-label fw-semibold">First date on the statement {{ $star($must('bank')) }}</label>
+                        <input id="bank_from" name="bank_from" type="date" value="{{ $form?->details['bank_from'] ?? '' }}" max="{{ $today->toDateString() }}" class="form-control">
+                        <small class="text-muted">About {{ $today->subDays($statementDays)->format('j M Y') }}, or earlier</small>
+                        <div class="invalid-feedback" data-error="bank_from"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="bank_to" class="form-label fw-semibold">Last date on the statement {{ $star($must('bank')) }}</label>
+                        <input id="bank_to" name="bank_to" type="date" value="{{ $form?->details['bank_to'] ?? '' }}" max="{{ $today->toDateString() }}" class="form-control">
+                        <small class="text-muted">{{ $today->subDays($statementAge)->format('j M Y') }} or later</small>
+                        <div class="invalid-feedback" data-error="bank_to"></div>
+                    </div>
                 </div>
-            @endif
+            @endisset
 
-            <h4>Photo, video and more</h4>
+            @isset($files['tin'])
+                <h4>TIN @unless ($must('tin'))<small class="text-muted fw-normal">(if any)</small>@endunless</h4>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="tin" class="form-label fw-semibold">TIN {{ $must('tin') ? $star(true) : '' }}</label>
+                        <input id="tin" name="tin" value="{{ $form?->details['tin'] ?? '' }}" maxlength="20" inputmode="numeric" autocomplete="off" placeholder="12 digits" class="form-control">
+                        <div class="invalid-feedback" data-error="tin"></div>
+                    </div>
+                    @include('site.teacher-form-file', ['key' => 'tin', 'file' => $files['tin'], 'mark' => $must('tin') ? '' : 'needed with a TIN'])
+                </div>
+            @endisset
+
+            @isset($files['address'])
+                <h4>Address verification</h4>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="address_type" class="form-label fw-semibold">What you send {{ $star($must('address')) }}</label>
+                        <select id="address_type" name="address_type" class="form-select">
+                            <option value="utility">Utility bill of this month ({{ $today->format('F Y') }})</option>
+                            <option value="bank" @selected(($form?->details['address_type'] ?? '') === 'bank')>Bank statement of the last {{ $statementDays }} days</option>
+                        </select>
+                        <div class="invalid-feedback" data-error="address_type"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="address_date" class="form-label fw-semibold"><span data-proof="utility">Date on the bill</span><span data-proof="bank">Last date on the statement</span> {{ $star($must('address')) }}</label>
+                        <input id="address_date" name="address_date" type="date" value="{{ $form?->details['address_date'] ?? '' }}" max="{{ $today->toDateString() }}" class="form-control">
+                        <div class="invalid-feedback" data-error="address_date"></div>
+                    </div>
+                    @include('site.teacher-form-file', ['key' => 'address', 'file' => ['title' => 'Bill or statement with your address'] + $files['address'], 'wide' => true])
+                </div>
+            @endisset
+
+            <h4>Your work</h4>
             <div class="row g-3">
-                @isset($files['selfie'])
-                    @include('site.teacher-form-file', ['key' => 'selfie', 'file' => $files['selfie'], 'help' => 'Your own face, clear, without a mask or sunglasses.'])
-                @endisset
-                @isset($files['video'])
-                    @include('site.teacher-form-file', ['key' => 'video', 'file' => $files['video'], 'help' => "Say your name and what you teach. At most $mostVideoMb MB."])
+                @isset($files['cv'])
+                    @include('site.teacher-form-file', ['key' => 'cv', 'file' => $files['cv']])
                 @endisset
                 @if ($items['previous'] !== 'off')
-                    <div class="col-12">
+                    <div class="col-md-6">
                         <label for="previous" class="form-label fw-semibold">Previous mentorship video link {{ $star($must('previous')) }}</label>
                         <input id="previous" name="previous" type="url" value="{{ $form?->details['previous'] ?? '' }}" maxlength="300" placeholder="https://youtube.com/…" class="form-control">
                         <div class="invalid-feedback" data-error="previous"></div>
@@ -128,11 +164,26 @@
                         @include('site.teacher-form-file', ['key' => $key, 'file' => $file])
                     @endif
                 @endforeach
+                <div class="col-12">
+                    <label for="note" class="form-label fw-semibold">Message or note {{ $star(false) }}</label>
+                    <textarea id="note" name="note" rows="4" maxlength="1000" placeholder="Anything our team should know" class="form-control">{{ $form?->details['note'] ?? '' }}</textarea>
+                    <div class="invalid-feedback" data-error="note"></div>
+                </div>
             </div>
 
             <p class="text-muted small mt-4 mb-3">
-                Documents: JPG, PNG or PDF, at most {{ $mostMb }} MB each. Only our team can see this information.
+                Documents: JPG, PNG, PDF, DOC or DOCX, at most {{ $mostMb }} MB each. Only our team can see this information.
             </p>
+            <div class="form-check mb-4">
+                <input type="checkbox" id="agree" name="agree" value="1" class="form-check-input">
+                <label for="agree" class="form-check-label">
+                    I have read and agree to the
+                    <a href="{{ config('website.url') }}/legal/privacy" target="_blank" rel="noopener">Privacy Policy</a> and the
+                    <a href="{{ config('website.url') }}/legal/terms" target="_blank" rel="noopener">Terms and Conditions</a>.
+                    <span class="text-danger" title="Required">*</span>
+                </label>
+                <div class="invalid-feedback" data-error="agree"></div>
+            </div>
             <div class="progress mb-3" hidden><div class="progress-bar" role="progressbar" aria-label="Sending" style="width: 0"></div></div>
             <div class="alert alert-danger py-2" role="alert" data-problem hidden></div>
             <div><button type="submit" class="btn btn-primary px-4 py-2">Send for review</button></div>
@@ -142,7 +193,7 @@
             <h4 class="text-dark mb-3" style="font-size: 17px;">You sent this on {{ $form->sent_at->timezone(config('website.timezone'))->format('j M Y, g:i A') }}</h4>
             <p class="mb-2"><strong>Full name:</strong> {{ $form->full_name }}</p>
             <p class="mb-2"><strong>{{ $form->idName() }}:</strong> {{ Str::mask($form->nid, '•', 0, -4) }}</p>
-            @foreach (['tin' => 'TIN', 'whatsapp' => 'WhatsApp', 'previous' => 'Previous mentorship video'] as $key => $title)
+            @foreach (['phone' => 'Phone', 'whatsapp' => 'WhatsApp', 'tin' => 'TIN', 'previous' => 'Previous mentorship video', 'note' => 'Note'] as $key => $title)
                 @if (! empty($form->details[$key]))
                     <p class="mb-2 text-break"><strong>{{ $title }}:</strong> {{ $key === 'tin' ? Str::mask($form->details[$key], '•', 0, -4) : $form->details[$key] }}</p>
                 @endif

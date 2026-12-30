@@ -20,14 +20,18 @@ class TeacherForm extends Model
 
     /* What the form can ask for besides the name and the NID or passport: [English, Bangla, how it is at first] */
     public const ITEMS = [
-        'bank' => ['Bank statement (last 3 months)', 'ব্যাংক স্টেটমেন্ট (শেষ ৩ মাস)', 'required'],
+        'selfie' => ['Own selfie photo', 'নিজের সেলফি ছবি', 'required'],
+        'video' => ['Own 30 second video', 'নিজের ৩০ সেকেন্ডের ভিডিও', 'required'],
+        'bank' => ['Bank statement (last 90 days)', 'ব্যাংক স্টেটমেন্ট (শেষ ৯০ দিন)', 'required'],
         'tin' => ['TIN', 'টিআইএন (TIN)', 'optional'],
         'address' => ['Address verification (utility bill or bank statement)', 'ঠিকানা যাচাই (ইউটিলিটি বিল বা ব্যাংক স্টেটমেন্ট)', 'required'],
-        'selfie' => ['Selfie photo', 'নিজের সেলফি ছবি', 'required'],
-        'video' => ['30 second video of yourself', 'নিজের ৩০ সেকেন্ডের ভিডিও', 'required'],
+        'cv' => ['CV', 'সিভি (CV)', 'required'],
         'whatsapp' => ['WhatsApp number or link', 'হোয়াটসঅ্যাপ নম্বর বা লিংক', 'required'],
         'previous' => ['Previous mentorship video link', 'আগের মেন্টরশিপ ভিডিওর লিংক', 'optional'],
     ];
+
+    /* What is written besides the name and the number. All of it is encrypted */
+    public const DETAILS = ['phone', 'whatsapp', 'bank_from', 'bank_to', 'tin', 'address_type', 'address_date', 'previous', 'note'];
 
     public const CHOICES = ['required' => ['Required', 'লাগবেই'], 'optional' => ['Optional', 'না দিলেও চলবে'], 'off' => ['Do not ask', 'চাইব না']];
 
@@ -72,16 +76,18 @@ class TeacherForm extends Model
     /* The files the form has: { key: { title, isRequired, for: 'nid', 'passport' or null for both } } */
     public static function files(array $settings): array
     {
-        $files = [
+        $titles = ['selfie' => self::ITEMS['selfie'][0], 'video' => self::ITEMS['video'][0], 'id' => '', 'bank' => self::ITEMS['bank'][0], 'tin' => 'TIN certificate', 'address' => 'Address proof', 'cv' => 'CV'];
+        $id = [
             'id_front' => ['title' => 'NID (front side)', 'isRequired' => true, 'for' => 'nid'],
             'id_back' => ['title' => 'NID (back side)', 'isRequired' => true, 'for' => 'nid'],
             'passport' => ['title' => 'Passport (photo page)', 'isRequired' => true, 'for' => 'passport'],
         ];
-        $titles = ['bank' => self::ITEMS['bank'][0], 'tin' => 'TIN certificate', 'address' => 'Address proof', 'selfie' => self::ITEMS['selfie'][0], 'video' => self::ITEMS['video'][0]];
+        $files = [];
         foreach ($titles as $key => $title) {
-            if ($settings['items'][$key] !== 'off') {
-                // The number is enough for the TIN
-                $files[$key] = ['title' => $title, 'isRequired' => $key !== 'tin' && $settings['items'][$key] === 'required', 'for' => null];
+            if ($key === 'id') {
+                $files += $id;
+            } elseif ($settings['items'][$key] !== 'off') {
+                $files[$key] = ['title' => $title, 'isRequired' => $settings['items'][$key] === 'required', 'for' => null];
             }
         }
         foreach ($settings['documents'] as $title) {

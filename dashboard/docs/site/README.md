@@ -88,8 +88,9 @@ here signs out on the website too.
 
 1. A new teacher first opens the link in our email (`server/src/utils/emailCheck.js`), and is then signed in here. The
    dashboard is locked until the approval (`app/Site/LockedTeacher.php`, also for the API of the apps): there is only
-   "under review" and a form (`app/Site/TeacherFormController.php`) with the full name, NID or passport, bank statement, TIN,
-   address proof, selfie, 30 second video, WhatsApp and a link to an older video. The video is sent before the rest.
+   "under review" and a form (`app/Site/TeacherFormController.php`) with the name, phone, own selfie and 30 second
+   video, NID or passport, bank statement of the last 90 days, TIN, address proof (a bill of this month or a statement), CV,
+   WhatsApp, a link to an older video, a note and the tick for the Privacy Policy and Terms. The video is sent before the rest.
    **Instructors > Application Form** turns the form on or off, and makes each of these required, optional or not asked. The form is on the
    page of the teacher, and **Pending Instructors** shows who has sent it. "Approve" unlocks the dashboard. "Reject" shows the
    reason, and the teacher can send the form again. Both send an email. The numbers are encrypted with `APP_KEY`, and the files are
