@@ -146,6 +146,7 @@ class SiteServiceProvider extends ServiceProvider
                 // The only page of a teacher who is not approved yet
                 Route::get('/instructor/application', [TeacherFormController::class, 'show'])->name('instructor.application');
                 Route::post('/instructor/application', [TeacherFormController::class, 'send'])->name('instructor.application.send');
+                Route::post('/instructor/application/video', [TeacherFormController::class, 'video'])->name('instructor.application.video');
             });
 
         Route::middleware(['web', 'auth', 'role:admin', 'license', 'permission:instructors.approve'])

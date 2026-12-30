@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
 
-/* The name, NID number and documents of a new teacher, for the review. The admin can turn the form off and chooses the
-   documents. The number is encrypted in the database, and the files are never open to the public */
+/* The name, NID or passport and documents of a new teacher, for the review. The admin can turn the form off and chooses
+   what it asks for. The numbers are encrypted in the database, and the files are never open to the public */
 class TeacherForm extends Model
 {
     public const DISK = 'local';
@@ -18,15 +18,26 @@ class TeacherForm extends Model
 
     private const SETTING = 'site_teacher_form';
 
-    private const DEFAULTS = ['isOn' => true, 'documents' => ['NID (front side)', 'NID (back side)', 'CV']];
+    /* What the form can ask for besides the name and the NID or passport: [English, Bangla, how it is at first] */
+    public const ITEMS = [
+        'bank' => ['Bank statement (last 3 months)', 'ব্যাংক স্টেটমেন্ট (শেষ ৩ মাস)', 'required'],
+        'tin' => ['TIN', 'টিআইএন (TIN)', 'optional'],
+        'address' => ['Address verification (utility bill or bank statement)', 'ঠিকানা যাচাই (ইউটিলিটি বিল বা ব্যাংক স্টেটমেন্ট)', 'required'],
+        'selfie' => ['Selfie photo', 'নিজের সেলফি ছবি', 'required'],
+        'video' => ['30 second video of yourself', 'নিজের ৩০ সেকেন্ডের ভিডিও', 'required'],
+        'whatsapp' => ['WhatsApp number or link', 'হোয়াটসঅ্যাপ নম্বর বা লিংক', 'required'],
+        'previous' => ['Previous mentorship video link', 'আগের মেন্টরশিপ ভিডিওর লিংক', 'optional'],
+    ];
+
+    public const CHOICES = ['required' => ['Required', 'লাগবেই'], 'optional' => ['Optional', 'না দিলেও চলবে'], 'off' => ['Do not ask', 'চাইব না']];
 
     protected $table = 'site_teacher_forms';
 
     protected $guarded = ['id'];
 
-    protected $hidden = ['nid'];
+    protected $hidden = ['nid', 'details'];
 
-    protected $casts = ['nid' => 'encrypted', 'files' => 'array', 'sent_at' => 'datetime'];
+    protected $casts = ['nid' => 'encrypted', 'details' => 'encrypted:array', 'files' => 'array', 'sent_at' => 'datetime'];
 
     protected static function booted(): void
     {
@@ -38,18 +49,56 @@ class TeacherForm extends Model
         return $this->belongsTo(User::class);
     }
 
-    /** @return array{isOn: bool, documents: string[]} */
+    /** @return array{isOn: bool, documents: string[], items: array<string, string>} $documents are more files the admin asks for */
     public static function settings(): array
     {
-        return (PlatformSetting::where('key', self::SETTING)->first()?->payload['value'] ?? []) + self::DEFAULTS;
+        $saved = PlatformSetting::where('key', self::SETTING)->first()?->payload['value'] ?? [];
+
+        return [
+            'isOn' => $saved['isOn'] ?? true,
+            'documents' => $saved['documents'] ?? [],
+            'items' => array_intersect_key($saved['items'] ?? [], self::ITEMS) + array_map(fn ($item) => $item[2], self::ITEMS),
+        ];
     }
 
-    public static function saveSettings(bool $isOn, array $documents): void
+    public static function saveSettings(bool $isOn, array $documents, array $items = []): void
     {
         PlatformSetting::updateOrCreate(
             ['key' => self::SETTING],
-            ['group' => 'site', 'type' => 'array', 'payload' => ['value' => ['isOn' => $isOn, 'documents' => $documents]]]
+            ['group' => 'site', 'type' => 'array', 'payload' => ['value' => ['isOn' => $isOn, 'documents' => $documents, 'items' => array_intersect_key($items, self::ITEMS)]]]
         );
+    }
+
+    /* The files the form has: { key: { title, isRequired, for: 'nid', 'passport' or null for both } } */
+    public static function files(array $settings): array
+    {
+        $files = [
+            'id_front' => ['title' => 'NID (front side)', 'isRequired' => true, 'for' => 'nid'],
+            'id_back' => ['title' => 'NID (back side)', 'isRequired' => true, 'for' => 'nid'],
+            'passport' => ['title' => 'Passport (photo page)', 'isRequired' => true, 'for' => 'passport'],
+        ];
+        $titles = ['bank' => self::ITEMS['bank'][0], 'tin' => 'TIN certificate', 'address' => 'Address proof', 'selfie' => self::ITEMS['selfie'][0], 'video' => self::ITEMS['video'][0]];
+        foreach ($titles as $key => $title) {
+            if ($settings['items'][$key] !== 'off') {
+                // The number is enough for the TIN
+                $files[$key] = ['title' => $title, 'isRequired' => $key !== 'tin' && $settings['items'][$key] === 'required', 'for' => null];
+            }
+        }
+        foreach ($settings['documents'] as $title) {
+            $files['more_'.substr(md5($title), 0, 12)] = ['title' => $title, 'isRequired' => true, 'for' => null];
+        }
+
+        return $files;
+    }
+
+    public function idName(): string
+    {
+        return $this->id_type === 'passport' ? 'Passport number' : 'NID number';
+    }
+
+    public function fileOf(string $key): ?array
+    {
+        return collect($this->files)->firstWhere('key', $key);
     }
 
     public static function isOn(): bool

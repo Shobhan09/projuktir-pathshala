@@ -68,21 +68,34 @@ class TeacherFormTest extends TestCase
     public function test_the_teacher_sends_the_form_and_the_admin_reviews_it(): void
     {
         $this->actingAs($this->teacher)->send(['nid' => '123', 'full_name' => ''])->assertSessionHasErrors(['nid', 'full_name']);
-        $this->send(['files' => [0 => $this->picture()]])->assertSessionHasErrors(['files.1', 'files.2']);
+        $this->send(['files' => ['id_front' => $this->picture()]])->assertSessionHasErrors(['files.id_back', 'files.bank', 'files.address', 'files.selfie', 'video'])
+            ->assertSessionDoesntHaveErrors(['files.tin', 'files.passport']);
+        $this->postJson('/instructor/application', [])->assertUnprocessable()->assertJsonValidationErrors(['whatsapp', 'files.selfie']);
+        $this->send(['tin' => '12', 'whatsapp' => 'https://evil.com/88', 'previous' => 'javascript:alert(1)'])->assertSessionHasErrors(['tin', 'whatsapp', 'previous']);
+        $this->send(['files' => ['selfie' => UploadedFile::fake()->create('me.pdf', 10, 'application/pdf')] + $this->files()])->assertSessionHasErrors('files.selfie');
         // A real file: the type of a fake one comes from its name
         $wrong = tempnam(sys_get_temp_dir(), 'cv');
         file_put_contents($wrong, '<?php echo 1;');
-        $this->send(['files' => [$this->picture(), $this->picture(), new UploadedFile($wrong, 'cv.pdf', 'application/pdf', null, true)]])->assertSessionHasErrors('files.2');
+        $this->send(['files' => ['bank' => new UploadedFile($wrong, 'cv.pdf', 'application/pdf', null, true)] + $this->files()])->assertSessionHasErrors('files.bank');
         unlink($wrong);
-        $this->send(['files' => [$this->picture(), $this->picture(), UploadedFile::fake()->image('big.png')->size(6000)]])->assertSessionHasErrors('files.2');
+        $this->send(['files' => ['bank' => UploadedFile::fake()->image('big.png')->size(11000)] + $this->files()])->assertSessionHasErrors('files.bank');
         $this->assertSame(0, TeacherForm::count());
         $this->assertSame([], Storage::disk('local')->allFiles());
 
-        $this->send(['nid' => '১২৩ ৪৫৬-7890'])->assertSessionHasNoErrors()->assertRedirect(route('instructor.application'));
+        $this->postJson('/instructor/application/video', ['video' => $this->picture()])->assertJsonValidationErrors('video');
+        $this->sendVideo()->assertOk();
+        $this->sendVideo()->assertOk(); // chose another one
+        $this->assertCount(1, Storage::disk('local')->allFiles());
+        $this->send(['nid' => '১২৩ ৪৫৬-7890', 'tin' => '১২৩৪ 5678 9012', 'whatsapp' => '০১৭১১-223344', 'previous' => 'youtube.com/watch?v=1'])->assertSessionHasNoErrors()->assertRedirect(route('instructor.application'));
         $form = TeacherForm::sole();
         $this->assertSame('1234567890', $form->nid);
         $this->assertStringNotContainsString('1234567890', DB::table('site_teacher_forms')->value('nid')); // encrypted
-        $this->assertCount(3, Storage::disk('local')->allFiles(TeacherForm::FOLDER));
+        $this->assertSame(['tin' => '123456789012', 'address_type' => 'utility', 'whatsapp' => 'https://wa.me/8801711223344', 'previous' => 'https://youtube.com/watch?v=1'], $form->details);
+        $this->assertStringNotContainsString('123456789012', DB::table('site_teacher_forms')->value('details'));
+        $this->assertSame(['id_front', 'id_back', 'bank', 'address', 'selfie', 'video'], array_column($form->files, 'key'));
+        $this->assertCount(6, Storage::disk('local')->files(TeacherForm::FOLDER));
+        $this->assertCount(6, Storage::disk('local')->allFiles());
+        $this->sendVideo()->assertForbidden();
         Mail::assertSent(SiteMail::class, fn ($mail) => $mail->kind === 'office-teacher-form' && $mail->hasTo('office@company.com')
             && str_contains($mail->render(), "/admin/instructors/{$this->teacher->id}") && ! str_contains($mail->render(), '1234567890'));
         $this->get('/instructor/application')->assertOk()->assertSee('You sent this on')->assertDontSee('1234567890')->assertDontSee('Send for review');
@@ -97,16 +110,22 @@ class TeacherFormTest extends TestCase
         $this->actingAs($this->admin)->get($file)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('Content-Type', 'image/png');
         $this->get("/admin/instructor-form/$form->id/files/9")->assertNotFound();
         $this->get('/admin/instructors/pending')->assertOk()->assertSee('Form sent')->assertSee('Application Form');
-        $this->get("/admin/instructors/{$this->teacher->id}")->assertOk()->assertSee('1234567890')->assertSee('NID (back side)')->assertSee($file);
+        $this->get("/admin/instructors/{$this->teacher->id}")->assertOk()->assertSee('1234567890')->assertSee('NID (back side)')->assertSee($file)
+            ->assertSee('123456789012')->assertSee('https://wa.me/8801711223344')->assertSee('<video', false);
+        Storage::disk('local')->put($form->files[5]['path'], 'a small film'); // the browser asks for a part of it
+        $this->withHeader('Range', 'bytes=0-3')->get("/admin/instructor-form/$form->id/files/5")->assertStatus(206)->assertHeader('Content-Type', 'video/mp4');
+        $this->withoutHeader('Range');
 
         // No: the teacher hears why, repairs it and sends it again
         $this->post("/admin/instructors/{$this->teacher->id}/reject", ['reason' => 'The picture is not clear']);
         Mail::assertSent(SiteMail::class, fn ($mail) => $mail->kind === 'teacher-rejected' && $mail->hasTo('rahim@company.com') && str_contains($mail->render(), 'The picture is not clear'));
         $this->actingAs($this->teacher->fresh())->get('/instructor/application')->assertSee('The picture is not clear')->assertSee('Send for review');
-        $old = array_column($form->files, 'path');
-        $this->send()->assertSessionHasNoErrors();
-        Storage::disk('local')->assertMissing($old);
-        $this->assertCount(3, Storage::disk('local')->allFiles());
+        $old = array_column($form->files, 'path', 'key');
+        $this->get('/instructor/application')->assertSee('Sent before: nid.png');
+        // Only a new bank statement, for the address too. All else stays
+        $this->send(['files' => ['bank' => $this->picture()], 'address_type' => 'bank'])->assertSessionHasNoErrors();
+        Storage::disk('local')->assertMissing([$old['bank'], $old['address']])->assertExists([$old['id_front'], $old['id_back'], $old['selfie'], $old['video']]);
+        $this->assertCount(5, Storage::disk('local')->allFiles());
         $this->assertNull($this->teacher->fresh()->rejection_reason);
 
         // Yes
@@ -122,12 +141,23 @@ class TeacherFormTest extends TestCase
     public function test_the_admin_chooses_what_the_form_asks_for(): void
     {
         $this->actingAs($this->teacher)->get('/admin/instructor-form')->assertForbidden();
-        $this->actingAs($this->admin)->get('/admin/instructor-form')->assertOk()->assertSee('Required documents');
+        $this->actingAs($this->admin)->get('/admin/instructor-form')->assertOk()->assertSee('Bank statement (last 3 months)');
         $save = fn (array $form) => $this->put('/admin/instructor-form', $form);
         $save(['isOn' => 1, 'documents' => implode("\n", range(1, 7))])->assertSessionHasErrors('documents');
         $save(['isOn' => 1, 'documents' => " Certificate \r\n\r\nCertificate\r\nPassport"])->assertSessionHasNoErrors();
-        $this->assertSame(['isOn' => true, 'documents' => ['Certificate', 'Passport']], TeacherForm::settings());
-        $this->actingAs($this->teacher)->get('/instructor/application')->assertSee('Certificate')->assertDontSee('NID (front side)');
+        $this->assertSame(['Certificate', 'Passport'], TeacherForm::settings()['documents']);
+        $this->assertSame('required', TeacherForm::settings()['items']['video']);
+        $save(['isOn' => 1, 'items' => ['video' => 'maybe']])->assertSessionHasErrors('items.video');
+        $save(['isOn' => 1, 'documents' => 'Certificate', 'items' => ['bank' => 'off', 'address' => 'optional', 'selfie' => 'off', 'video' => 'off', 'whatsapp' => 'optional', 'tin' => 'required', 'previous' => 'off', 'other' => 'off']])->assertSessionHasNoErrors();
+        $this->actingAs($this->teacher)->get('/instructor/application')->assertSee('Certificate')->assertDontSee('Bank statement (last')->assertDontSee('file_video');
+        $this->sendVideo()->assertForbidden();
+        $key = 'more_'.substr(md5('Certificate'), 0, 12);
+        $this->send(['id_type' => 'passport', 'nid' => 'ab 1234567', 'whatsapp' => '', 'files' => []])
+            ->assertSessionHasErrors(['tin', 'files.passport', "files.$key"])->assertSessionDoesntHaveErrors(['nid', 'files.id_front', 'files.address', 'whatsapp', 'video']);
+        $this->send(['id_type' => 'passport', 'nid' => 'ab 1234567', 'tin' => '123456789012', 'files' => ['passport' => $this->picture(), $key => $this->picture()]])->assertSessionHasNoErrors();
+        $this->assertSame(['AB1234567', 'Passport number'], [TeacherForm::sole()->nid, TeacherForm::sole()->idName()]);
+        $this->assertCount(2, TeacherForm::sole()->files);
+        TeacherForm::sole()->delete();
 
         $this->actingAs($this->admin);
         $save(['documents' => ''])->assertSessionHasNoErrors();
@@ -165,8 +195,18 @@ class TeacherFormTest extends TestCase
     private function send(array $more = [])
     {
         return $this->from('/instructor/application')->post('/instructor/application', $more + [
-            'full_name' => 'Abdur Rahim', 'nid' => '1234567890', 'files' => [$this->picture(), $this->picture(), $this->picture()],
+            'full_name' => 'Abdur Rahim', 'id_type' => 'nid', 'nid' => '1234567890', 'address_type' => 'utility', 'whatsapp' => '01711223344', 'files' => $this->files(),
         ]);
+    }
+
+    private function sendVideo()
+    {
+        return $this->postJson('/instructor/application/video', ['video' => UploadedFile::fake()->create('me.MP4', 500, 'video/mp4')]);
+    }
+
+    private function files(): array
+    {
+        return array_map(fn () => $this->picture(), array_flip(['id_front', 'id_back', 'bank', 'address', 'selfie']));
     }
 
     private function picture(): UploadedFile
