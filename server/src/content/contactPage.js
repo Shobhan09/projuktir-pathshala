@@ -73,8 +73,8 @@ export const quickContact = {
             color: 'green',
             icon: 'fa-brands fa-square-whatsapp',
             title: { bn: 'হোয়াটসঅ্যাপ', en: 'WhatsApp' },
-            value: { bn: '০১৮০০-০০০০০০', en: '01800-000000' },
-            link: 'https://wa.me/8801800000000',
+            value: { bn: '০১৭৩৩-৬৬২৪৩৫', en: '01733-662435' },
+            link: 'https://wa.me/8801733662435',
             text: { bn: 'মেসেজ দিন, দ্রুত উত্তর পাবেন', en: 'Message us for a quick reply' },
         },
         {
