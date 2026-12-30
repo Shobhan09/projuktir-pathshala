@@ -2,6 +2,7 @@
 
 namespace App\Site;
 
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -45,7 +46,24 @@ class OfficeNotice
             'total' => 'required|numeric|min:0',
             'method' => 'required|in:cash,eps,free',
             'status' => 'required|in:pending,confirmed',
+            'account' => 'nullable|string|regex:/^[a-f0-9]{24}$/D',
+            'courseIds' => 'array|max:100',
+            'courseIds.*' => 'integer',
+            'places' => 'array|max:100', // what the student chose for each course
+            'places.*.courseId' => 'required|integer',
+            'places.*.mode' => 'nullable|string|max:20',
+            'places.*.batch' => 'nullable|string|max:20',
+            'language' => 'nullable|in:en,bn',
+            'paid' => 'array', // the order as OrderPayments.php needs it
+            ...OrderPayments::rules('paid'),
         ]);
+        $student = $form['status'] === 'confirmed' ? OrderedCourses::findStudent($form['account'] ?? '') : null;
+        if ($student) {
+            OrderedCourses::open($student, $form['courseIds'] ?? [], $form['places'] ?? []);
+            if ($form['paid'] ?? null) {
+                OrderPayments::add($student, $form['paid']);
+            }
+        }
         self::toOffice('office-order', [
             'name' => $form['name'],
             'email' => $form['email'],
@@ -60,6 +78,7 @@ class OfficeNotice
                 'Mobile' => $form['phone'],
             ],
         ]);
+        PersonNotice::order($form['status'], $form, $student);
 
         return response()->json([]);
     }
@@ -95,6 +114,17 @@ class OfficeNotice
         return response()->json([]);
     }
 
+    /* A new teacher sent the form. The number and the files stay in the dashboard: an email is not the place for them */
+    public static function teacherForm(User $teacher): void
+    {
+        self::toOffice('office-teacher-form', [
+            'name' => $teacher->name,
+            'email' => $teacher->email,
+            'link' => config('website.url')."/admin/instructors/$teacher->id",
+            'rows' => ['Name' => $teacher->name, 'Mobile' => $teacher->phone, 'Subject' => $teacher->specialization],
+        ]);
+    }
+
     /* $office is WEBSITE_OFFICE_EMAIL when nothing else is said */
     private static function toOffice(string $notice, array $details, ?string $office = null): void
     {
@@ -104,7 +134,8 @@ class OfficeNotice
         }
     }
 
-    private static function mail(string $to, string $kind, array $details): void
+    /* The work goes on when an email can not be sent */
+    public static function mail(string $to, string $kind, array $details): void
     {
         try {
             Mail::to($to)->send(new SiteMail($kind, $details));

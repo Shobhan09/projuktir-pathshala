@@ -198,6 +198,27 @@ class WebsiteTest extends TestCase
         $this->assertSame(['New name', 'published'], [$course->refresh()->title, $course->status]);
     }
 
+    public function test_the_courses_are_in_two_parts(): void
+    {
+        [$offline, $video, $free] = [$this->makeCourse(), $this->makeCourse(), $this->makeCourse()];
+        foreach (['Campus course' => $offline, 'Video course' => $video, 'Gift course' => $free] as $title => $course) {
+            $course->forceFill(['title' => $title, 'is_live_course' => $course === $free, 'pricing_model' => $course === $free ? 'free' : 'paid'])->save();
+        }
+        SiteDetail::store('course', $offline->id, ['type' => 'offline']);
+        $this->actingAs($this->admin);
+
+        $this->get('/admin/courses')->assertOk()->assertSee(['Campus course', 'Video course', 'Gift course'])
+            ->assertSee(['All (3)', 'Online &amp; Offline (1)', 'Recorded (2)'], false);
+        $this->get('/admin/courses?group=batch')->assertOk()->assertSee('Campus course')->assertDontSee(['Video course', 'Gift course'])
+            ->assertSee('<input type="hidden" name="group" value="batch">', false);
+        $this->get('/admin/courses?group=recorded&search=Video')->assertOk()->assertSee('Video course')->assertDontSee(['Campus course', 'Gift course']);
+        $this->get('/admin/courses?group[]=x')->assertOk()->assertSee('Campus course');
+
+        $this->get('/admin/website/details/course')->assertOk()->assertSee('Campus course')->assertDontSee(['Video course', 'Gift course']);
+        $this->get('/admin/website/details/course?group=recorded')->assertOk()->assertSee(['Video course', 'Gift course'])->assertDontSee('Campus course');
+        $this->get('/admin/website/details/mentor')->assertOk()->assertDontSee('site-tabs');
+    }
+
     public function test_the_language_is_only_for_our_pages(): void
     {
         $this->actingAs($this->admin)->get('/admin/website/details/course')
@@ -259,21 +280,40 @@ class WebsiteTest extends TestCase
         $this->actingAs($this->admin)->get('/admin/dashboard')->assertOk();
     }
 
-    public function test_the_dashboard_and_the_shop_of_a_student_stay(): void
+    public function test_the_dashboard_stays_and_the_shop_is_on_the_website(): void
     {
         foreach (['/ppi-admin', '/forgot-password'] as $page) {
             $this->get($page)->assertOk()->assertSee('href="http://website.test/"', false);
         }
-        $this->get('/verify-certificate')->assertOk();
         $this->get('/payment/bkash/callback')->assertDontSee('website.test');
         $this->getJson('/api/courses')->assertOk();
 
         $student = User::where('role', 'student')->firstOrFail();
         $course = $this->makeCourse();
         $this->actingAs($student)->get('/student/dashboard')->assertOk();
-        $this->get("/courses/{$course->id}")->assertOk();
-        $this->get('/courses')->assertOk();
+        $this->get("/courses/{$course->id}/checkout")->assertRedirect("http://website.test/courses/{$course->id}");
+        foreach (['/courses', '/bundles', '/subscriptions'] as $page) {
+            $this->get($page)->assertRedirect('http://website.test/courses');
+        }
         $this->get('/')->assertRedirect('http://website.test/');
+    }
+
+    public function test_a_problem_looks_like_the_website(): void
+    {
+        $student = User::where('role', 'student')->firstOrFail();
+        $this->get('/student')->assertRedirect('/student/dashboard');
+        $this->get('/admin')->assertRedirect('/ppi-admin');
+        foreach (['/student/nothing', '/user', '/admin/nothing', '/pages/nothing'] as $page) {
+            $this->get($page)->assertNotFound()->assertSee('website.test\/page-not-found', false)->assertDontSee('mhq-error-section');
+        }
+        $this->actingAs($student)->get('/student/courses/999999/access')->assertNotFound()->assertSee('page-not-found');
+        $this->get('/admin/dashboard')->assertForbidden()->assertSee('This page is not open for you')->assertSee('http://website.test/');
+        // Not for scripts and pictures
+        $this->getJson('/student/nothing')->assertNotFound()->assertJsonStructure(['message']);
+        $this->get('/assets/nothing.png', ['Accept' => 'image/*'])->assertNotFound()->assertDontSee('page-not-found');
+
+        config(['website.url' => '']);
+        $this->get('/student/nothing')->assertNotFound()->assertDontSee('page-not-found');
     }
 
     public function test_signing_out_ends_on_the_website(): void

@@ -126,13 +126,14 @@ class AccountTest extends TestCase
     public function test_a_teacher_waits_for_the_admin(): void
     {
         $teacher = ['role' => 'teacher', 'subject' => 'Design', 'experience' => '1 – 3 years'];
-        $this->open($teacher)->assertOk()->assertExactJson(['status' => 'pending', 'reason' => '', 'address' => null]);
+        $this->open(['isVerified' => false] + $teacher)->assertOk()->assertExactJson(['status' => 'pending', 'reason' => '', 'address' => null]);
         $user = User::where('email', 'new@example.com')->sole();
 
         $admin = User::where('email', 'admin@eduex.com')->first();
         $this->actingAs($admin)->get('/admin/instructors/pending')->assertSee('new@example.com');
         $this->post("/admin/instructors/{$user->id}/reject", ['reason' => 'No experience']);
-        $this->open($teacher)->assertJson(['status' => 'rejected', 'reason' => 'No experience', 'address' => null]);
+        $this->open(['isVerified' => false] + $teacher)->assertJson(['status' => 'rejected', 'reason' => 'No experience', 'address' => null]);
+        $this->assertStringContainsString('/site-door/', $this->open($teacher)->assertJson(['status' => 'rejected'])->json('address'));
 
         $this->actingAs($admin)->post("/admin/instructors/{$user->id}/approve");
         $address = $this->open($teacher)->assertJson(['status' => 'active'])->json('address');
@@ -172,7 +173,8 @@ class AccountTest extends TestCase
         $this->get('/instructor/dashboard')->assertOk();
 
         $user->update(['is_approved' => false]);
-        $ask('added@example.com')->assertExactJson(['status' => 'pending']);
+        $this->get($ask('added@example.com')->json('address'))->assertRedirect(route('instructor.dashboard'));
+        $this->get('/instructor/dashboard')->assertRedirect(route('instructor.application'));
         $user->forceFill(['is_approved' => true, 'role' => 'admin'])->save();
         $ask('added@example.com')->assertExactJson(['status' => 'wrong']); // the staff only signs in at /ppi-admin
     }

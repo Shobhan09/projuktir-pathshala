@@ -114,6 +114,10 @@ class MailTest extends TestCase
             Mail::assertSent(SiteMail::class, fn ($mail) => $mail->kind === $kind && $mail->hasTo('rahim.uddin@gmail.com'));
         }
         $send('reset-password')->assertUnprocessable(); // needs its minutes
+        $send('verify-email')->assertUnprocessable();
+        $send('verify-email', ['minutes' => 1440])->assertOk();
+        (new SiteMail('verify-email', ['minutes' => 1440] + $form))->assertSeeInHtml('for 24 hours');
+        $send('teacher-rejected')->assertNotFound(); // only the dashboard itself sends this
         $send('signed-in-student', ['visit' => ['other' => 'x']])->assertUnprocessable();
         $send('other')->assertNotFound();
 
@@ -224,15 +228,18 @@ class MailTest extends TestCase
         Mail::assertNothingSent();
 
         $send()->assertOk();
-        Mail::assertSent(SiteMail::class, 1); // only the office
+        Mail::assertSent(SiteMail::class, 2); // the office and the student: OrderTest
         Mail::assertSent(SiteMail::class, function ($mail) {
+            if ($mail->kind !== 'office-order') {
+                return false;
+            }
             foreach (['PP-123456', '৳4,990', 'Cash at the campus', 'Waiting for the money', 'Rahim', '01733662435', 'rahim@company.com',
                 'Logo Design (online), SEO (recorded)', 'http://website.test/admin/website/orders/pending'] as $text) {
                 $mail->assertSeeInHtml($text);
                 $mail->assertSeeInText($text);
             }
 
-            return $mail->kind === 'office-order' && $mail->hasTo('info@company.com');
+            return $mail->hasTo('info@company.com');
         });
         $this->assertTrue(\Illuminate\Support\Facades\Route::has('admin.website.orders'));
         $this->assertStringEndsWith('/admin/website/orders/pending', route('admin.website.orders', 'pending'));
