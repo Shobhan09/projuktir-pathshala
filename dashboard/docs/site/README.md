@@ -58,6 +58,9 @@ off; the arrows change the order. Without any video there the whole part is left
 
 The dashboard has no public website of its own any more: `/`, `/courses`, `/blog` … go to the same page of
 `WEBSITE_URL` (`app/Site/ToWebsite.php`), so signing out ends on our website.
+That is also so for a signed in student: courses are bought on the website. `/verify-certificate` is a page of the website.
+A wrong address shows the 404 page of the website, and 403, 419, 429, 500 and 503 a page that looks like it
+(`app/Site/ErrorPages.php`).
 
 **Staff sign in at `/ppi-admin`**, like `/wp-admin` of WordPress. Who is signed in already goes on to the
 dashboard.

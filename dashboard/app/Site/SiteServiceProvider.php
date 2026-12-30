@@ -6,6 +6,7 @@ use App\Models\Enrollment;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\PaymentGateways\EpsGatewayService;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Console\Scheduling\Schedule;
@@ -85,6 +86,13 @@ class SiteServiceProvider extends ServiceProvider
         Route::pushMiddlewareToGroup('api', LockedTeacher::class);
         $this->addPages();
         $this->addAdminAddress();
+        // The short addresses open the first page
+        Route::middleware('web')->group(function () {
+            foreach (['admin' => '/ppi-admin', 'student' => '/student/dashboard', 'instructor' => '/instructor/dashboard'] as $short => $page) {
+                Route::get("/$short", fn () => redirect($page));
+            }
+        });
+        $this->callAfterResolving(ExceptionHandler::class, fn (ExceptionHandler $handler) => ErrorPages::listen($handler));
 
         // The pages to sign in look like the website: our views are found before the ones of the dashboard
         if (config('website.url') !== '') {
