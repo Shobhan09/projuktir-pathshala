@@ -8,7 +8,7 @@ import { readLanguage, sendOrderNotice } from '../utils/emails.js';
 import { hasEps, makeTransactionId, startPayment } from '../utils/eps.js';
 import { askAboutPayment } from '../utils/epsOrders.js';
 import { oneAtATime } from '../utils/oneAtATime.js';
-import { readCoupon, readItems } from '../utils/prices.js';
+import { MAX_ITEMS, readCoupon, readItems } from '../utils/prices.js';
 
 const METHODS = ['cash', 'eps']; // the ids in checkoutPage.paymentMethods
 
@@ -31,11 +31,19 @@ export async function checkCoupon(request, response) {
    total: what the student saw. When a price has changed since then, nothing is saved.
    Gives { order }, for EPS also payUrl: the page where the student pays */
 export async function addOrder(request, response) {
-    await oneAtATime(request.user.id, () => makeOrder(request, response));
+    // Also one at a time for each course: two students can not take the last seat of a batch
+    const sent = Array.isArray(request.body?.items) ? request.body.items.slice(0, MAX_ITEMS) : [];
+    const courses = [...new Set(sent.map((item) => item?.courseId).filter(Number.isInteger))].sort((a, b) => a - b);
+    const work = [request.user.id, ...courses].reduceRight(
+        (next, key) => () => oneAtATime(key, next),
+        () => makeOrder(request, response, courses)
+    );
+    await work();
 }
 
-async function makeOrder(request, response) {
+async function makeOrder(request, response, courses) {
     const { user, body } = request;
+    await endOldPayments(user, courses); // first: the old order may hold the last seat
     const items = await readItems(body?.items);
     const coupon = body.coupon ? await readCoupon(body.coupon, items) : null;
     const total = items.reduce((sum, { price }) => sum + price, 0) - (coupon?.discount || 0);
@@ -88,14 +96,16 @@ function isWaitingForEps({ status, payment }) {
     return status === 'pending' && payment?.method === 'eps';
 }
 
+/* The student left the page of EPS and tries again. The old payment may be there after all */
+async function endOldPayments(user, courses) {
+    const orders = await Order.find({ user: user._id, status: 'pending' });
+    const isAgain = (order) => order.items.some(({ courseId }) => courses.includes(courseId));
+    for (const order of orders.filter(isWaitingForEps).filter(isAgain)) await askAboutPayment(order, true);
+}
+
 /* A course is bought once. Again only when its modules or classes have changed since the confirmed order */
 async function checkNotBought(user, items) {
     const orders = await Order.find({ user: user._id });
-
-    // The student left the page of EPS and tries again. The old payment may be there after all
-    for (const order of orders.filter(isWaitingForEps).filter((order) => hasCourse(order, items))) {
-        await askAboutPayment(order, true);
-    }
     const active = orders.filter(({ status }) => status !== 'cancelled');
     const titles = [];
 
