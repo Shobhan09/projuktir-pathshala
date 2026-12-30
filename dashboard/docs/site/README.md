@@ -99,7 +99,7 @@ here signs out on the website too.
    student at once, and a later "Cancel" closes it again. What the student did there is kept (`app/Site/OrderedCourses.php`).
    A course the admin closed in **Enrollments** stays closed until an order for it is confirmed again.
    A confirmed order is also a payment here, one for each course (`app/Site/OrderPayments.php`): the student sees it under
-   **Transaction**, the admin in **Payments**, **Reports** and the revenue. Cancelling the order makes it "Refunded". The
+   **Transaction** with a receipt to print, the admin in **Payments**, **Reports** and the revenue. Cancelling the order makes it "Refunded". The
    institute keeps all of it: "Revenue Settings" does not count for these payments, and the teacher earns nothing from them.
    Once after the update to v1.25, for the older orders: `php artisan site:add-payments`.
 

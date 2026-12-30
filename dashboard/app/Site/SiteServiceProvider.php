@@ -137,6 +137,7 @@ class SiteServiceProvider extends ServiceProvider
         Route::middleware(['web', 'auth', 'role:student', 'license'])->group(function () {
             Route::get('/student/wishlist', [WishlistController::class, 'index'])->name('student.wishlist');
             Route::delete('/student/wishlist/{course}', [WishlistController::class, 'remove'])->whereNumber('course')->name('student.wishlist.remove');
+            Route::get('/student/payments/{payment}/receipt', [StudentPaymentController::class, 'receipt'])->whereNumber('payment')->name('student.payments.receipt');
         });
 
         Route::middleware(['web', 'auth', 'role:instructor', 'license'])

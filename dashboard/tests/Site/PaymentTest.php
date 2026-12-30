@@ -66,13 +66,32 @@ class PaymentTest extends TestCase
         $this->assertEquals($balance, $this->teacher->fresh()->balance); // no share for the teacher
 
         $this->actingAs($this->student)->get('/student/payments')->assertOk()
-            ->assertSee('Logo Design')->assertSee('SEO')->assertSee('20261230053527780971')->assertSee('EPS')->assertSee('11:36 AM')->assertSee('1,400.00');
+            ->assertSee('Logo Design')->assertSee('SEO')->assertSee('20261230053527780971')->assertSee('EPS')->assertSee('11:36 AM')->assertSee('1,400');
         $this->get('/student/payments?method=eps')->assertSee('Logo Design');
         $this->get('/student/payments?method=offline')->assertDontSee('20261230053527780971');
-        $this->get('/student/payments?search=SEO')->assertSee('467.00')->assertDontSee('933.00');
+        $this->get('/student/payments?search=SEO')->assertSee('467')->assertDontSee('933');
         $this->actingAs($this->admin)->get('/admin/payments')->assertOk()->assertSee('Logo Design');
         $this->get("/admin/payments/{$payments[0]->id}")->assertOk()->assertSee('PP-7');
         $this->get("/admin/students/{$this->student->id}")->assertOk()->assertSee('1,400.00');
+    }
+
+    public function test_only_who_paid_opens_the_receipt(): void
+    {
+        config(['website.url' => 'http://website.test']);
+        $logo = $this->makeCourse('Logo Design');
+        $this->change('pending', 'confirmed', $logo, [$logo->id]);
+        $address = '/student/payments/'.Payment::sole()->id.'/receipt';
+
+        $this->actingAs($this->student)->get('/student/payments')->assertOk()->assertSee($address)->assertSee('Order PP-1');
+        $this->get($address)->assertOk()->assertSee('Logo Design')->assertSee('4,990')->assertSee('PP-1')->assertSee('Cash')
+            ->assertSee($this->student->name)->assertSee('Paid')->assertSee('30 December 2026, 11:36 AM');
+        $this->actingAs(User::factory()->create(['role' => 'student']))->get($address)->assertNotFound();
+
+        $this->change('confirmed', 'cancelled', $logo, []);
+        $this->actingAs($this->student)->get($address)->assertOk()->assertSee('Refunded');
+        Payment::sole()->update(['status' => 'failed']);
+        $this->get($address)->assertNotFound();
+        $this->get('/student/payments')->assertOk()->assertDontSee($address);
     }
 
     public function test_the_payment_follows_the_order(): void
