@@ -37,6 +37,16 @@ class PersonNotice
         ]);
     }
 
+    /* The same for an order as the API of the website gives it */
+    public static function orderChanged(array $order, ?User $student): void
+    {
+        self::order($order['status'], [
+            'courses' => array_column($order['items'], 'title'),
+            'method' => $order['payment']['method'] ?? 'free',
+            'places' => $order['items'],
+        ] + $order, $order['status'] === 'confirmed' ? $student : null);
+    }
+
     /* "WEB-05 (16 January 2027)": the ones of the order, after the payment the ones the student is in */
     private static function batches(array $places, ?User $student, string $language): string
     {

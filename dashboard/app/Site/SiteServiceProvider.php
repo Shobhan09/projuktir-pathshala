@@ -4,6 +4,7 @@ namespace App\Site;
 
 use App\Models\Enrollment;
 use App\Models\Payment;
+use App\Models\Review;
 use App\Models\User;
 use App\Services\PaymentGateways\EpsGatewayService;
 use Illuminate\Contracts\Debug\ExceptionHandler;
@@ -38,6 +39,13 @@ class SiteServiceProvider extends ServiceProvider
             }
         });
 
+        User::updating(fn (User $user) => AccountSync::updating($user));
+        User::deleting(fn (User $user) => AccountSync::deleting($user));
+        Enrollment::updating(fn (Enrollment $enrollment) => OrderSync::enrolling($enrollment));
+        Enrollment::updated(fn (Enrollment $enrollment) => OrderSync::saved($enrollment));
+        Payment::updating(fn (Payment $payment) => OrderSync::paying($payment));
+        Payment::updated(fn (Payment $payment) => OrderSync::saved($payment));
+        Review::saving(fn (Review $review) => StudentReviewController::saving($review));
         User::updated(fn (User $user) => PersonNotice::reviewed($user));
         User::deleting(fn (User $user) => TeacherForm::where('user_id', $user->id)->first()?->delete());
         Enrollment::saved(fn (Enrollment $enrollment) => Batch::enrolled($enrollment));
@@ -63,10 +71,13 @@ class SiteServiceProvider extends ServiceProvider
         Route::middleware(WebsiteOnly::class)->post('/api/site/orders', [OfficeNotice::class, 'order']);
         Route::middleware(WebsiteOnly::class)->post('/api/site/payment-settings', fn () => response()->json(GatewaySettings::forWebsite())
             ->header('Cache-Control', 'no-store'));
+        Route::middleware(WebsiteOnly::class)->post('/api/site/coupon', CouponAnswer::class);
         Route::middleware(WebsiteOnly::class)->post('/api/site/messages', [OfficeNotice::class, 'message']);
         Route::middleware('web')->get('/site-door/{token}', [AccountController::class, 'enter'])
             ->whereAlphaNumeric('token')->name('site.door');
 
+        Route::pushMiddlewareToGroup('api', WebsiteApi::class);
+        Route::pushMiddlewareToGroup('web', WebsiteApi::class);
         Route::pushMiddlewareToGroup('api', SafeVideoPath::class);
         Route::pushMiddlewareToGroup('api', EpsReturn::class);
         Route::pushMiddlewareToGroup('web', EpsReturn::class);
@@ -87,6 +98,8 @@ class SiteServiceProvider extends ServiceProvider
         Route::pushMiddlewareToGroup('web', AddWishlist::class);
         Route::pushMiddlewareToGroup('web', AddBatches::class);
         Route::pushMiddlewareToGroup('web', AddTeacherForm::class);
+        Route::pushMiddlewareToGroup('web', AddPendingOrders::class);
+        Route::pushMiddlewareToGroup('web', HideUnused::class); // before the next one: it ends later
         Route::pushMiddlewareToGroup('web', AddGatewayForms::class);
         Route::pushMiddlewareToGroup('web', LockedTeacher::class);
         Route::pushMiddlewareToGroup('api', LockedTeacher::class);
@@ -158,6 +171,7 @@ class SiteServiceProvider extends ServiceProvider
     private function addPages(): void
     {
         Route::middleware(['web', 'auth', 'role:student', 'license'])->group(function () {
+            Route::get('/student/reviews', [StudentReviewController::class, 'index'])->name('student.reviews');
             Route::get('/student/wishlist', [WishlistController::class, 'index'])->name('student.wishlist');
             Route::delete('/student/wishlist/{course}', [WishlistController::class, 'remove'])->whereNumber('course')->name('student.wishlist.remove');
             Route::get('/student/payments/{payment}/receipt', [StudentPaymentController::class, 'receipt'])->whereNumber('payment')->name('student.payments.receipt');

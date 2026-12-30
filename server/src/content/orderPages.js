@@ -33,6 +33,10 @@ export const checkoutPage = {
     phone: { bn: 'মোবাইল নম্বর', en: 'Mobile Number' },
     paymentTitle: { bn: 'পেমেন্ট', en: 'Payment' },
     chooseMethod: { bn: 'কীভাবে পেমেন্ট করবেন?', en: 'How will you pay?' },
+    noMethod: {
+        bn: 'এখন কোনো পেমেন্ট চালু নেই। একটু পরে আবার চেষ্টা করুন, অথবা হটলাইনে কল করুন।',
+        en: 'No payment is open right now. Please try again later, or call our hotline.',
+    },
     paymentMethods: [
         {
             id: 'cash',
@@ -133,8 +137,8 @@ export const ordersPage = {
     confirmed: { bn: 'ভর্তি নিশ্চিত', en: 'Confirmed' },
     cancelled: { bn: 'বাতিল', en: 'Cancelled' },
     cancelledText: {
-        bn: 'পেমেন্টটি মেলানো যায়নি। সাহায্যের জন্য হটলাইনে কল করুন।',
-        en: 'We could not find the payment. Please call our hotline for help.',
+        bn: 'এই অর্ডারটি বাতিল হয়েছে। সাহায্যের জন্য হটলাইনে কল করুন।',
+        en: 'This order was cancelled. Please call our hotline for help.',
     },
     empty: { bn: 'এখনো কোনো কোর্স নেননি', en: 'You have no courses yet' },
     emptyText: { bn: 'আজই একটি কোর্স দিয়ে শুরু করুন।', en: 'Start with a course today.' },

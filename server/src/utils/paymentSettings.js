@@ -4,7 +4,7 @@ import { askDashboard, hasDashboard } from './dashboard.js';
 /* The settings of EPS and bKash. The admin has them in the dashboard: Settings > Payment Gateways
    (app/Site/GatewaySettings.php there). Without a dashboard there is only EPS, from .env.
 
-   { eps, bkash }, each { isOn, mode, testers, accounts: { sandbox, live } }
+   { cash, eps, bkash }. cash is { isOn }, the others { isOn, mode, testers, accounts: { sandbox, live } }
    mode      which account takes new payments: "sandbox" for tests, without real money, or "live"
    testers   the email addresses that may use the sandbox on the real website
    accounts  null while something is missing
@@ -21,8 +21,12 @@ let loading = null;
 
 /* When the dashboard does not answer, the last settings stay. Without any there is only cash */
 async function getSettings(method) {
+    if (method === 'cash') return hasDashboard ? { ...(await loadSettings())?.cash } : {};
     if (!hasDashboard) return method === 'eps' ? readEnv() : NOTHING;
+    return (await loadSettings())?.[method] ?? NOTHING;
+}
 
+async function loadSettings() {
     if (!settings || Date.now() - loadedAt >= KEEP_FOR) {
         loading ??= askDashboard('/api/site/payment-settings', {})
             .then((answer) => {
@@ -33,7 +37,12 @@ async function getSettings(method) {
             .finally(() => (loading = null));
         await loading;
     }
-    return settings?.[method] ?? NOTHING;
+    return settings;
+}
+
+/* The switch "Offline" there. Without an answer it is on */
+export async function isCashOn() {
+    return (await getSettings('cash')).isOn ?? true;
 }
 
 /* How this student can pay with it now: "live", "sandbox" or null. The sandbox takes no real money, so on the

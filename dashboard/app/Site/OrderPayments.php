@@ -2,6 +2,8 @@
 
 namespace App\Site;
 
+use App\Models\Coupon;
+use App\Models\CouponUsage;
 use App\Models\Enrollment;
 use App\Models\Payment;
 use App\Models\User;
@@ -34,6 +36,8 @@ class OrderPayments
             "$name.payment.mode" => 'nullable|in:sandbox,live',
             "$name.payment.paidAt" => 'nullable|date',
             "$name.updatedAt" => 'nullable|date',
+            "$name.coupon" => 'nullable|string|max:100',
+            "$name.items.*.discount" => 'nullable|numeric|min:0',
         ];
     }
 
@@ -44,20 +48,44 @@ class OrderPayments
         $enrollments = Enrollment::where('user_id', $student->id)
             ->whereIn('course_id', array_column($order['items'], 'courseId'))->get()->keyBy('course_id');
 
+        // The coupon of "Coupons" counts once for an order
+        $coupon = isset($order['coupon']) ? Coupon::where('code', $order['coupon'])->value('id') : null;
         foreach (self::split($order) as ['courseId' => $course, 'price' => $price, 'paid' => $paid]) {
             if ($paid > 0 && $enrollments->has($course)) {
-                self::addOne($enrollments[$course], $order, $price, $paid);
+                $isUsed = $coupon && $paid < $price;
+                self::addOne($enrollments[$course], $order, $price, $paid, $isUsed ? $coupon : null);
+                $coupon = $isUsed ? null : $coupon;
             }
         }
         if ($again) {
-            self::ofOrder($order['number'])->update(['status' => Payment::STATUS_COMPLETED]);
+            self::giveAgain($order['number']);
         }
     }
 
-    /* The order does not count any more. The payment stays in the list, but in no sum */
-    public static function takeBack(string $number): void
+    /* The order does not count any more, or one course of it. The payment stays in the list, but in no sum
+       $except  a payment that was changed already */
+    public static function takeBack(string $number, ?int $course = null, ?int $except = null): void
     {
-        self::ofOrder($number)->where('status', Payment::STATUS_COMPLETED)->update(['status' => Payment::STATUS_REFUNDED]);
+        foreach (self::ofOrder($number, $course)->where('status', Payment::STATUS_COMPLETED)->whereKeyNot($except ?? 0)->get() as $payment) {
+            OrderSync::without(fn () => $payment->update(['status' => Payment::STATUS_REFUNDED]));
+            self::freeCoupon($payment);
+        }
+    }
+
+    public static function giveAgain(string $number, ?int $course = null, ?int $except = null): void
+    {
+        foreach (self::ofOrder($number, $course)->where('status', '!=', Payment::STATUS_COMPLETED)->whereKeyNot($except ?? 0)->get() as $payment) {
+            OrderSync::without(fn () => $payment->update(['status' => Payment::STATUS_COMPLETED])); // EduEx counts the coupon
+        }
+    }
+
+    /* The coupon of this payment can be used again */
+    public static function freeCoupon(Payment $payment): void
+    {
+        if ($payment->coupon_id) {
+            CouponUsage::where(['coupon_id' => $payment->coupon_id, 'enrollment_id' => $payment->enrollment_id])->delete();
+            Coupon::whereKey($payment->coupon_id)->where('used_count', '>', 0)->decrement('used_count');
+        }
     }
 
     /* The ids of all payments that came from the website */
@@ -66,15 +94,19 @@ class OrderPayments
         return DB::table('site_order_payments')->whereNotNull('payment_id')->select('payment_id');
     }
 
-    private static function ofOrder(string $number): \Illuminate\Database\Eloquent\Builder
+    private static function ofOrder(string $number, ?int $course): \Illuminate\Database\Eloquent\Builder
     {
-        return Payment::whereIn('id', self::ids()->where('order_number', $number));
+        return Payment::whereIn('id', self::ids()->where('order_number', $number)->when($course, fn ($query) => $query->where('course_id', $course)));
     }
 
-    /* The coupon is for the whole order: every course gets its part. The last one gets what is left, so the sum is right */
+    /* The website says what the coupon takes off each course. Older orders do not have it: then every course gets its
+       part of the whole, and the last one what is left, so the sum is right */
     private static function split(array $order): array
     {
         $items = array_values($order['items']);
+        if (array_filter($items, fn ($item) => isset($item['discount']))) {
+            return array_map(fn ($item) => ['paid' => max(0, $item['price'] - ($item['discount'] ?? 0))] + $item, $items);
+        }
         $full = array_sum(array_column($items, 'price'));
         $left = (float) $order['total'];
 
@@ -92,9 +124,9 @@ class OrderPayments
         return $items;
     }
 
-    private static function addOne(Enrollment $enrollment, array $order, float $price, float $paid): void
+    private static function addOne(Enrollment $enrollment, array $order, float $price, float $paid, ?int $coupon): void
     {
-        DB::transaction(function () use ($enrollment, $order, $price, $paid) {
+        DB::transaction(function () use ($enrollment, $order, $price, $paid, $coupon) {
             $key = ['order_number' => $order['number'], 'course_id' => $enrollment->course_id];
             // Two requests at the same moment: only one gets the row
             if (DB::table('site_order_payments')->insertOrIgnore($key + ['created_at' => now(), 'updated_at' => now()]) === 0) {
@@ -116,6 +148,7 @@ class OrderPayments
                 'amount' => $paid,
                 'subtotal' => $paid,
                 'discount_amount' => max(0, $price - $paid),
+                'coupon_id' => $coupon,
                 'platform_commission' => $paid,
                 'instructor_earning' => 0,
                 'commission_processed' => true, // or EduEx would give the teacher a share later

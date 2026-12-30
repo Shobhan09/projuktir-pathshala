@@ -215,6 +215,7 @@ confirms the cash orders. An online order is confirmed by itself.
   order that stays `pending` was not paid, or EPS did not answer: look for `payment.transactionId` at EPS.
 - `bkash`: the same, with `payment.paymentId` and `payment.trxId` of bKash. Very old `bkash` orders have a `sender` and no
   `paidAt`: our team looks for that money.
+- An item with `isClosed` was cancelled alone. The coupon is in `discount` of each item.
 - Orders can not be deleted. After `cancelled` the student can order the course again.
 - A student orders a course once. Again only after its modules or classes have changed (a new, removed or renamed
   one) and the first order is `confirmed`.
@@ -244,6 +245,9 @@ Long lists come in pages of 50, the newest first: `{ items, total, page, pages }
 | `DELETE /admin/comments/:id`                     | with its replies                                   |
 | `GET /admin/users?role=teacher&status=pending`   | accounts. Both filters are optional                |
 | `PUT /admin/users/:id`                           | `{ status: 'active' }` accepts a teacher           |
+| `PUT`, `DELETE /admin/users/:id/account`         | `{ name, email, phone, passwordHash }`, only what changes. `passwordHash` is bcrypt |
+| `POST /admin/users/:id/check-password`           | `{ password }`: is it the one of today?            |
+| `PUT /admin/users/:id/courses/:courseId`         | `{ isOpen, numbers }`: closes or opens the course in these orders |
 | `GET /admin/users/:id/wishlist`                  | courses the student likes                          |
 | `DELETE /admin/users/:id/wishlist/:courseId`     |                                                    |
 

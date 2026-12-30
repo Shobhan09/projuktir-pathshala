@@ -59,7 +59,7 @@ class OfficeNotice
         ]);
         $student = $form['status'] === 'confirmed' ? OrderedCourses::findStudent($form['account'] ?? '') : null;
         if ($student) {
-            OrderedCourses::open($student, $form['courseIds'] ?? [], $form['places'] ?? []);
+            OrderSync::without(fn () => OrderedCourses::open($student, $form['courseIds'] ?? [], $form['places'] ?? []));
             if ($form['paid'] ?? null) {
                 OrderPayments::add($student, $form['paid']);
             }

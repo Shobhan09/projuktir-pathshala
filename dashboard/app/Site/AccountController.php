@@ -159,7 +159,7 @@ class AccountController
         }
         if ($user->email !== $email && DB::table('site_accounts')->where('user_id', $user->id)->exists()) {
             abort_if(User::where('email', $email)->whereKeyNot($user->id)->exists(), 409, 'The email is used');
-            $user->update(['email' => $email]);
+            $user->updateQuietly(['email' => $email]); // the website knows it
         }
         if ($isVerified) {
             $user->markEmailAsVerified();

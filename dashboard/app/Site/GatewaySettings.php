@@ -74,10 +74,10 @@ class GatewaySettings
         return true;
     }
 
-    /* For the API of the website: { eps, bkash } */
+    /* For the API of the website: { cash, eps, bkash }. Cash is "Offline" here, and on when EduEx has no such row */
     public static function forWebsite(): array
     {
-        $answer = [];
+        $answer = ['cash' => ['isOn' => (bool) (PaymentGatewaySetting::where('identifier', 'offline')->value('is_enabled') ?? true)]];
         foreach (array_keys(self::GATEWAYS) as $gateway) {
             $settings = self::get($gateway);
             $settings['accounts'] = array_map(fn (array $account) => self::nameFields($gateway, $account), $settings['accounts']);

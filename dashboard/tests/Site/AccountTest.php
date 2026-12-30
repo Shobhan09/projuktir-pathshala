@@ -194,6 +194,7 @@ class AccountTest extends TestCase
     public function test_a_deleted_account_does_not_come_back(): void
     {
         $this->open()->assertOk();
+        Http::fake(['website.test/*' => Http::response([])]);
         User::where('email', 'new@example.com')->first()->delete();
         $this->open(['isNew' => false])->assertNotFound();
     }

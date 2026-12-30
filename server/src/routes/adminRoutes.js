@@ -1,4 +1,5 @@
 import { json, Router } from 'express';
+import * as accounts from '../controllers/admin/accountController.js';
 import * as inbox from '../controllers/admin/inboxController.js';
 import * as layout from '../controllers/admin/layoutController.js';
 import * as lists from '../controllers/admin/listController.js';
@@ -68,6 +69,9 @@ adminRoutes.post('/comments/:id/reply', checkId, inbox.replyToComment);
 adminRoutes.delete('/comments/:id', checkId, inbox.deleteComment);
 adminRoutes.get('/users', inbox.getUsers);
 adminRoutes.put('/users/:id', checkId, inbox.changeTeacher);
+adminRoutes.route('/users/:id/account').all(checkId).put(accounts.changeAccount).delete(accounts.deleteAccount);
+adminRoutes.post('/users/:id/check-password', checkId, accounts.checkOwnPassword);
+adminRoutes.put('/users/:id/courses/:courseId', checkId, accounts.changeCourse);
 adminRoutes.get('/users/:id/wishlist', checkId, getWishlist);
 adminRoutes.delete('/users/:id/wishlist/:courseId', checkId, removeForStudent);
 

@@ -1,9 +1,21 @@
 import { useLanguage } from '../../../context/LanguageContext';
 import { courseReviews } from '../../../content/sections';
 import { getRatingShares } from '../../../utils/courses';
+import { getDateText } from '../../../utils/dates';
 import ContentBlock from '../../../components/ContentBlock/ContentBlock';
 import Stars from '../../../components/Stars/Stars';
 import './CourseReviews.css';
+
+const COLORS = ['red', 'blue', 'sky'];
+
+/* The reviews that students wrote in their dashboard. Until there are three, the ones for all courses follow */
+function getReviews({ studentReviews = [] }) {
+    const own = studentReviews.map(({ name, text, rating, date }, index) => ({
+        ...{ name: { bn: name, en: name }, text: { bn: text, en: text }, rating },
+        ...{ date: getDateText(date), color: COLORS[index % COLORS.length] },
+    }));
+    return own.length < 3 ? [...own, ...courseReviews.list] : own;
+}
 
 export default function CourseReviews({ course }) {
     const { t, toDigits, formatNumber } = useLanguage();
@@ -34,7 +46,7 @@ export default function CourseReviews({ course }) {
             </div>
 
             <div className="course-reviews">
-                {courseReviews.list.map((review, index) => (
+                {getReviews(course).map((review, index) => (
                     <div key={index} className="course-review">
                         <div className="course-review-person">
                             <span className={`letter ${review.color}`}>{t(review.name).charAt(0)}</span>
@@ -43,7 +55,7 @@ export default function CourseReviews({ course }) {
                                 <small>{t(review.date)}</small>
                             </div>
                         </div>
-                        <Stars rating={5} />
+                        <Stars rating={review.rating ?? 5} />
                         <p>{t(review.text)}</p>
                     </div>
                 ))}

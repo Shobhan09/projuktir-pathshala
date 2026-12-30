@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 import { messages } from '../constants/messages.js';
 import { getSection } from '../content/sections.js';
 import { Offer } from '../models/Offer.js';
+import { Order } from '../models/Order.js';
 import { ApiError } from './ApiError.js';
+import { askDashboard, hasDashboard } from './dashboard.js';
 import { getCourses } from './lists.js';
 
 /* The prices of an order. The browser shows the same ones (client/src/utils/courses.js),
@@ -64,23 +66,51 @@ function getVersion(course) {
     return createHash('sha256').update(JSON.stringify(modules.sort())).digest('hex').slice(0, 16);
 }
 
-/* The coupon counts from the regular price. A price that is already lower stays.
-   Gives { code, discount }, the discount in taka */
-export async function readCoupon(sent, items) {
-    const code = String(sent).trim().toUpperCase();
+/* A coupon is of an offer of the website, or of "Coupons" in EduEx.
+   Gives { code, discount, discounts }: in taka, for all together and for each item */
+export async function readCoupon(sent, items, user) {
+    const code = String(sent).trim().toUpperCase().slice(0, 100);
     const offer = await Offer.findOne({ coupon: code }).lean();
-
-    if (!offer) refuseCoupon(messages.wrongCoupon);
-    if (!isRunning(offer, new Date())) refuseCoupon(messages.closedCoupon);
-
-    const discount = items.reduce((sum, { mode, price, oldPrice }) => {
-        const percent = offer.modeDiscounts?.[mode] ?? offer.discount;
-        const couponPrice = Math.round((oldPrice * (100 - percent)) / 100);
-        return sum + Math.max(0, price - couponPrice);
-    }, 0);
+    const discounts = offer ? useOffer(offer, items) : await useDashboardCoupon(code, items, user);
+    const discount = discounts.reduce((sum, one) => sum + one, 0);
 
     if (discount === 0) refuseCoupon(messages.uselessCoupon);
-    return { code, discount };
+    return { code, discount, discounts };
+}
+
+/* The coupon of an offer counts from the regular price. A price that is already lower stays */
+function useOffer(offer, items) {
+    if (!isRunning(offer, new Date())) refuseCoupon(messages.closedCoupon);
+
+    return items.map(({ mode, price, oldPrice }) => {
+        const percent = offer.modeDiscounts?.[mode] ?? offer.discount;
+        const couponPrice = Math.round((oldPrice * (100 - percent)) / 100);
+        return Math.max(0, price - couponPrice);
+    });
+}
+
+/* A coupon of EduEx counts from the price of today, for its courses, and once for each student. A fixed amount
+   is taken off once for the whole order */
+async function useDashboardCoupon(code, items, user) {
+    const { coupon } = hasDashboard ? await askDashboard('/api/site/coupon', { code }) : {};
+    if (!coupon) refuseCoupon(messages.wrongCoupon);
+    if (!coupon.isOpen) refuseCoupon(messages.closedCoupon);
+
+    // An online payment that is not finished does not count: the student may come back and try again
+    const orders = (await Order.find({ coupon: code }).lean()).filter(
+        ({ status, payment }) => status === 'confirmed' || (status === 'pending' && payment?.method === 'cash')
+    );
+    if (orders.some((order) => String(order.user) === user?.id)) refuseCoupon(messages.usedCoupon);
+    if (coupon.limit !== null && Math.max(orders.length, coupon.used) >= coupon.limit) refuseCoupon(messages.closedCoupon);
+
+    let left = coupon.value;
+    return items.map(({ courseId, price }) => {
+        if (coupon.courseIds && !coupon.courseIds.includes(courseId)) return 0;
+        if (coupon.type === 'percentage') return Math.min(price, Math.round((price * coupon.value) / 100));
+        const discount = Math.min(price, Math.round(left));
+        left -= discount;
+        return discount;
+    });
 }
 
 function refuseCoupon(message) {

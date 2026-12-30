@@ -76,7 +76,7 @@ export async function signIn(request, response) {
     const isCorrect = await isPasswordCorrect(request.body?.password, user?.passwordHash);
 
     if (!isCorrect) {
-        const address = field === 'email' && value && (await signInToDashboard(request, value, user));
+        const address = field === 'email' && value && !user && (await signInToDashboard(request, value));
         if (address) return response.set('Cache-Control', 'no-store').json({ user: null, address });
         throw new ApiError(401, messages.wrongLogin, { password: messages.wrongLogin });
     }
@@ -158,18 +158,13 @@ export async function getDashboard(request, response) {
 }
 
 /* The admin adds teachers and students in EduEx too. They have no account here, so EduEx checks the password.
+   Never for who has one: an old password that EduEx still has would work again.
    Gives the address that signs them in there, or null when the password is wrong there too */
-async function signInToDashboard(request, address, user) {
+async function signInToDashboard(request, address) {
     const password = request.body?.password;
     if (!hasDashboard || typeof password !== 'string' || !password || password.length > 255) return null;
 
-    let answer;
-    try {
-        answer = await askDashboard('/api/site/sign-in', { email: address, password });
-    } catch (error) {
-        if (user) return null; // has an account here, and that password is wrong
-        throw error;
-    }
+    const answer = await askDashboard('/api/site/sign-in', { email: address, password });
     if (answer.status === 'active') sendSignedIn(request, answer.user);
     return answer.address ?? null;
 }

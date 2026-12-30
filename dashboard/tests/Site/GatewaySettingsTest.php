@@ -134,6 +134,7 @@ class GatewaySettingsTest extends TestCase
     {
         $this->put(self::PAGE.'/stripe', ['is_enabled' => 1, 'credentials' => ['key' => 'k', 'secret' => 's']])->assertRedirect();
         $this->assertSame(['key' => 'k', 'secret' => 's'], PaymentGatewaySetting::where('identifier', 'stripe')->value('credentials'));
+        config(['website.show_unused' => true]);
         $this->get(self::PAGE)->assertOk()->assertSee('credentials[secret]', false)->assertDontSee('credentials[hash_key]', false);
     }
 

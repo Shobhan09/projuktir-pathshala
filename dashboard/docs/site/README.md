@@ -182,6 +182,23 @@ website asks for them at `/api/site/payment-settings` with the secret key; the `
   account is asked again after 30 minutes, or at once after a field changed.
 - With a new `APP_KEY` both accounts have to be typed again.
 
+## A change here is also a change on the website
+
+The website is told first. When it refuses or does not answer, nothing changes here, and the message says why
+(`WebsiteApi.php`). Tests: `tests/Site/SyncTest.php` and `server/test/sync.test.js`.
+
+- **People** (`AccountSync.php`): name, email, phone, password and deleting. A new password signs the person out of the
+  website on every device. The password is only on the website.
+- **Enrollments and Payments** (`OrderSync.php`): "Cancel" or "Refund" closes that course of the order, and the student can
+  buy it again. The order is cancelled when no course of it is open. A closed course is also a refunded payment. Approving
+  it again opens it again. "Pending" pages say how many orders of the website wait (`AddPendingOrders.php`).
+- **Coupons** (`CouponAnswer.php`): work in the checkout, once for each student.
+- **Payment Gateways > Offline**: off means no "Cash" on the website. The website sees it after 5 seconds.
+- **Reviews** (`StudentReviewController.php`): students write them in "Reviews". They are on the page of the course after
+  the approval, and wait again after a change.
+- Pages that do nothing for the website are not in the menus (`HideUnused.php`), but still open with their address.
+  `WEBSITE_SHOW_UNUSED=true` shows them.
+
 ## Settings (.env)
 
 | Setting       | Value                                                                       |

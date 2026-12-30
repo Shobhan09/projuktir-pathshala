@@ -133,6 +133,13 @@
     white-space: nowrap;
 }
 
+.order-closed {
+    margin-left: 8px;
+    color: var(--red);
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
 .order-card-coupon {
     display: flex;
     justify-content: space-between;

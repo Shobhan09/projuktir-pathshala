@@ -34,6 +34,7 @@ export const messages = {
     },
     wrongCoupon: { bn: 'এই কুপন কোডটি ঠিক নেই', en: 'This coupon code is not right' },
     closedCoupon: { bn: 'এই কুপন এখন চালু নেই', en: 'This coupon is not running now' },
+    usedCoupon: { bn: 'আপনি এই কুপন আগেই ব্যবহার করেছেন', en: 'You have already used this coupon' },
     uselessCoupon: {
         bn: 'এই কুপনে কার্টের কোর্সের দাম আর কমবে না',
         en: 'This coupon does not lower the price of these courses',
@@ -41,6 +42,10 @@ export const messages = {
     paymentUsed: {
         bn: 'এই TrxID দিয়ে আগে একটি অর্ডার হয়েছে',
         en: 'There is already an order with this TrxID',
+    },
+    cashOff: {
+        bn: 'ক্যাশ পেমেন্ট এখন বন্ধ আছে। অন্য একটি পেমেন্ট বেছে নিন',
+        en: 'Cash payment is off now. Please choose another way to pay',
     },
     onlineOff: {
         bn: 'অনলাইন পেমেন্ট এখনো চালু হয়নি। আপাতত ক্যাশ পেমেন্ট বেছে নিন',

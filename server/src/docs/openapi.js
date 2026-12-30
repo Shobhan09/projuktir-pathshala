@@ -491,6 +491,32 @@ export const openApi = {
                 errors: [400, 404],
             }),
         },
+        '/admin/users/{id}/account': {
+            put: request('Inbox', 'The account was changed in EduEx: only the fields that are new', {
+                path: { id: objectId },
+                body: json(object({ name: string, email: string, phone: string, passwordHash: string })),
+                answer: object({ user: use('User') }),
+                errors: [400, 404, 409],
+            }),
+            delete: request('Inbox', 'The account was deleted in EduEx. The orders stay', {
+                path: { id: objectId },
+                errors: [404],
+            }),
+        },
+        '/admin/users/{id}/check-password': {
+            post: request('Inbox', 'Is this the password of the account?', {
+                path: { id: objectId },
+                body: json(object({ password: string })),
+                answer: object({ isRight: { type: 'boolean' } }),
+            }),
+        },
+        '/admin/users/{id}/courses/{courseId}': {
+            put: request('Inbox', 'Close or open one course of a student. Gives the orders that changed', {
+                path: { id: objectId, courseId: { type: 'integer' } },
+                body: json(object({ isOpen: { type: 'boolean' }, numbers: { type: 'array', items: string } })),
+                errors: [400, 409],
+            }),
+        },
         '/admin/users/{id}/wishlist': {
             get: request('Inbox', 'The courses a student likes', { path: { id: objectId }, errors: [404] }),
         },

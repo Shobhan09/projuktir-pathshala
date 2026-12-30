@@ -9,8 +9,9 @@ import { makeTransactionId } from '../utils/eps.js';
 import { oneAtATime } from '../utils/oneAtATime.js';
 import { isOnlinePayment, onlinePayments } from '../utils/onlinePayments.js';
 import { askAboutPayment } from '../utils/paymentOrders.js';
-import { findMode } from '../utils/paymentSettings.js';
+import { findMode, isCashOn } from '../utils/paymentSettings.js';
 import { readCoupon, readItems } from '../utils/prices.js';
+import { findSignedInUser } from '../utils/session.js';
 
 const METHODS = ['cash', ...Object.keys(onlinePayments)]; // the ids in checkoutPage.paymentMethods
 
@@ -25,7 +26,7 @@ export async function getMyOrders(request, response) {
 
 /* GET /api/orders/methods: { methods, tests }, how this student can pay now. tests: the ones without real money */
 export async function getMethods(request, response) {
-    const modes = { cash: 'live' };
+    const modes = { cash: (await isCashOn()) ? 'live' : null };
     for (const method of Object.keys(onlinePayments)) modes[method] = await findMode(method, request.user);
     response.json({
         methods: METHODS.filter((method) => modes[method]),
@@ -36,7 +37,8 @@ export async function getMethods(request, response) {
 /* POST /api/orders/coupon  { code, items }: what the coupon takes off */
 export async function checkCoupon(request, response) {
     const items = await readItems(request.body?.items);
-    response.json(await readCoupon(request.body.code, items));
+    const { code, discount } = await readCoupon(request.body.code, items, await findSignedInUser(request));
+    response.json({ code, discount });
 }
 
 /* POST /api/orders  { items, coupon, total, name, phone, method }
@@ -49,7 +51,7 @@ export async function addOrder(request, response) {
 async function makeOrder(request, response) {
     const { user, body } = request;
     const items = await readItems(body?.items);
-    const coupon = body.coupon ? await readCoupon(body.coupon, items) : null;
+    const coupon = body.coupon ? await readCoupon(body.coupon, items, user) : null;
     const total = items.reduce((sum, { price }) => sum + price, 0) - (coupon?.discount || 0);
 
     const { name, phone: mobile, method } = checkForm(body, {
@@ -61,6 +63,7 @@ async function makeOrder(request, response) {
     const online = total > 0 ? onlinePayments[method] : undefined;
     const mode = online && (await findMode(method, user));
     if (online && !mode) throw new ApiError(503, messages.onlineOff);
+    if (method === 'cash' && !(await isCashOn())) throw new ApiError(503, messages.cashOff);
     await checkNotBought(user, items);
 
     const transactionId = online && makeTransactionId();
@@ -74,7 +77,7 @@ async function makeOrder(request, response) {
         phone: mobile,
         email: user.email,
         language: readLanguage(request),
-        items,
+        items: coupon ? items.map((item, index) => ({ ...item, discount: coupon.discounts[index] })) : items,
         coupon: coupon?.code,
         discount: coupon?.discount,
         total,
@@ -138,7 +141,7 @@ async function checkNotBought(user, items) {
 
     for (const { courseId, title, version } of items) {
         const isSame = active
-            .flatMap((order) => order.items.filter((item) => item.courseId === courseId).map((item) => ({ order, item })))
+            .flatMap((order) => order.items.filter((item) => item.courseId === courseId && !item.isClosed).map((item) => ({ order, item })))
             // Not paid yet, bought in this version, or from the time before the versions
             .some(({ order, item }) => order.status === 'pending' || !item.version || item.version === version);
         if (isSame) titles.push(title);

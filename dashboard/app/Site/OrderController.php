@@ -99,7 +99,7 @@ class OrderController
         }
 
         if ($answer?->successful()) {
-            $this->finish($answer->json('item') ?? [], $answer->json('before'), $answer->json('courses') ?? []);
+            OrderSync::without(fn () => $this->finish($answer->json('item') ?? [], $answer->json('before'), $answer->json('courses') ?? []));
             ToastMagic::success(AdminLanguage::pick('সেভ হয়েছে', 'Saved'));
         } else {
             $message = $answer?->json('message');
@@ -131,11 +131,7 @@ class OrderController
             OrderedCourses::close($student, array_diff($ordered, $courses));
         }
         if ($status !== 'pending') {
-            PersonNotice::order($status, [
-                'courses' => array_column($order['items'], 'title'),
-                'method' => $order['payment']['method'] ?? 'free',
-                'places' => $order['items'],
-            ] + $order, $status === 'confirmed' ? $student : null);
+            PersonNotice::orderChanged($order, $student);
         }
     }
 

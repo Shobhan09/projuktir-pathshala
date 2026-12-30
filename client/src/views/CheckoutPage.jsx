@@ -69,7 +69,7 @@ function Checkout({ items, payments }) {
         setMessage(null);
         const { order, payUrl } = await callApi('POST', '/orders', {
             ...values,
-            method: method.id,
+            method: method?.id,
             items: cart,
             coupon: coupon?.code,
             total,
@@ -113,7 +113,11 @@ function Checkout({ items, payments }) {
                 {!isFree && (
                     <div className="order-box">
                         <h2>{t(checkoutPage.paymentTitle)}</h2>
-                        <PaymentChoice methods={methods} method={method} tests={payments?.tests} onChange={setMethod} />
+                        {method ? (
+                            <PaymentChoice methods={methods} method={method} tests={payments?.tests} onChange={setMethod} />
+                        ) : (
+                            <p>{t(checkoutPage.noMethod)}</p>
+                        )}
                     </div>
                 )}
             </div>
@@ -136,9 +140,11 @@ function Checkout({ items, payments }) {
                         {t(message)}
                     </p>
                 )}
-                <Button type="submit" color="red" iconFirst="fa-solid fa-lock">
-                    {t(isFree ? checkoutPage.orderButton : method.button)}
-                </Button>
+                {(isFree || method) && (
+                    <Button type="submit" color="red" iconFirst="fa-solid fa-lock">
+                        {t(isFree ? checkoutPage.orderButton : method.button)}
+                    </Button>
+                )}
 
                 <p className="checkout-terms">
                     {t(checkoutPage.terms)}{' '}

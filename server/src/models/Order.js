@@ -8,6 +8,8 @@ const itemSchema = new Schema(
         mode: { type: String, enum: ['online', 'offline', 'recorded'], required: true },
         batch: String, // WEB-05, for a course with numbered batches
         price: { type: Number, min: 0, required: true }, // without the coupon
+        discount: { type: Number, min: 0 }, // what the coupon takes off this course
+        isClosed: { type: Boolean }, // the admin took this course back in the dashboard, the others stay
         version: String, // of the modules and classes on that day, see getVersion in utils/prices.js
     },
     { _id: false }
