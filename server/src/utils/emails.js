@@ -30,7 +30,7 @@ export async function sendSignedIn(request, user) {
     });
 }
 
-/* To the office and the student: a new cash order or free order, or an EPS order as soon as it is paid. EduEx
+/* To the office and the student: a new cash order or free order, or an online order as soon as it is paid. EduEx
    knows the address of the office, and opens a confirmed course */
 export function sendOrderNotice(order) {
     const { number, user, name, phone, email, language, items, total, payment, status } = order;

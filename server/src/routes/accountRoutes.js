@@ -4,6 +4,7 @@ import {
     forgotPassword,
     getAccount,
     getDashboard,
+    getPhoto,
     resetPassword,
     signIn,
     signOut,
@@ -17,6 +18,7 @@ import { requireUser } from '../middleware/requireUser.js';
 export const accountRoutes = Router();
 
 accountRoutes.get('/', getAccount);
+accountRoutes.get('/photo', requireUser, getPhoto);
 accountRoutes.post('/sign-up', limit(10, 60), signUp);
 accountRoutes.post('/sign-in', limit(10, 15), signIn);
 accountRoutes.post('/sign-out', signOut);
