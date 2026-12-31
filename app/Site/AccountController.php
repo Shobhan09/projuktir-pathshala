@@ -9,6 +9,7 @@ use App\Services\OtpService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,7 @@ use Illuminate\Support\Str;
    2. It gets an address that works once, for one minute. The browser goes there (enter) and is signed in.
 
    Who the admin added here has no account on the website: the sign-in page of the website asks signIn for them.
+   A student gets one there at the first sign-in, because only the website sells the courses.
 
    Never the staff: an admin only signs in with the own password, at /ppi-admin. */
 class AccountController
@@ -44,7 +46,7 @@ class AccountController
             'role' => 'required|in:student,teacher',
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
-            'phone' => 'required|string|max:20',
+            'phone' => 'nullable|string|max:20', // a student the admin added can have none
             'subject' => 'required_if:role,teacher|string|max:255',
             'experience' => 'required_if:role,teacher|string|max:255',
             'isVerified' => 'boolean', // a teacher has opened the link in our email
@@ -102,12 +104,17 @@ class AccountController
     }
 
     /* POST /api/site/sign-in: the email and password of somebody the admin added here.
+       account  the id of the new account on the website, which belongs to this student from now on
        An admin gets the same answer as a wrong password */
     public function signIn(Request $request, OtpService $code): JsonResponse
     {
-        $form = $request->validate(['email' => 'required|email|max:255', 'password' => 'required|string|max:255']);
+        $form = $request->validate([
+            'email' => 'required|email|max:255',
+            'password' => 'required|string|max:255',
+            'account' => ['nullable', 'regex:/^[a-f0-9]{24}$/D'],
+        ]);
 
-        $user = Auth::validate($form) ? User::where('email', $form['email'])->first() : null;
+        $user = Auth::validate(Arr::only($form, ['email', 'password'])) ? User::where('email', $form['email'])->first() : null;
         if (! $user || ! isset(self::DASHBOARDS[$user->role])) {
             return response()->json(['status' => 'wrong']);
         }
@@ -117,6 +124,10 @@ class AccountController
             return response()->json(['status' => 'more', 'address' => rtrim(config('app.url'), '/').'/ppi-admin']);
         }
 
+        if (isset($form['account'])) {
+            return response()->json(['status' => $this->link($user, $form['account']) ? 'active' : 'wrong']);
+        }
+
         return response()->json([
             'status' => 'active',
             'address' => $this->makeAddress($user),
@@ -124,9 +135,27 @@ class AccountController
                 'role' => $user->role === 'instructor' ? 'teacher' : 'student',
                 'name' => $user->name,
                 'email' => $user->email,
+                'phone' => $user->phone,
                 'subject' => $user->specialization,
             ],
         ]);
+    }
+
+    /* Only a student who has no account on the website yet */
+    private function link(User $user, string $account): bool
+    {
+        return DB::transaction(function () use ($user, $account) {
+            User::whereKey($user->id)->lockForUpdate()->first(); // two at the same moment: the second one waits
+            if ($user->role !== 'student' || DB::table('site_accounts')->where('user_id', $user->id)->exists()) {
+                return false;
+            }
+            DB::table('site_accounts')->insert([
+                'website_id' => $account, 'user_id' => $user->id, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $user->updateQuietly(['password' => Str::random(40)]); // only one place has the password
+
+            return true;
+        });
     }
 
     /* GET /site-door/{token} */
@@ -174,7 +203,7 @@ class AccountController
             $user = User::create([
                 'name' => $form['name'],
                 'email' => $form['email'],
-                'phone' => $form['phone'],
+                'phone' => $form['phone'] ?? null,
                 'password' => Str::random(40), // they sign in on the website, not here
                 'role' => $isTeacher ? 'instructor' : 'student',
                 'is_approved' => ! $isTeacher,

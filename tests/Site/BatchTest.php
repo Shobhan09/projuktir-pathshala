@@ -203,7 +203,8 @@ class BatchTest extends TestCase
         foreach (['/student/dashboard', '/student/my-courses'] as $page) {
             $this->actingAs($student)->get($page)->assertOk()->assertSee($roll)->assertSee($batch->name);
         }
-        $this->actingAs($this->makeStudent('New'))->get('/student/dashboard')->assertOk()->assertDontSee('data-student-batches', false);
+        $this->actingAs($this->makeStudent('New'))->get('/student/dashboard')->assertOk()
+            ->assertSee('You get it when your first paid course is confirmed')->assertDontSee('PPI-');
         $this->get('/instructor/batches')->assertForbidden();
 
         $this->actingAs($this->teacher)->get('/instructor/dashboard')->assertOk()->assertSee('/instructor/batches', false);
