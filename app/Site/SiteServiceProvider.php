@@ -13,8 +13,10 @@ use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
@@ -74,6 +76,9 @@ class SiteServiceProvider extends ServiceProvider
             ->post('/api/site/mail/{kind}', [MailController::class, 'send'])
             ->whereIn('kind', array_filter(array_keys(SiteMail::TEXTS), fn ($kind) => ! preg_match('/^(office-|order-|teacher-|reply$)/', $kind)));
         Route::middleware(WebsiteOnly::class)->post('/api/site/sign-in', [AccountController::class, 'signIn']);
+        EncryptCookies::except(StudentSession::HINT);
+        Route::middleware([WebsiteOnly::class, EncryptCookies::class, StartSession::class])
+            ->post('/api/site/session', StudentSession::class);
         Route::middleware(WebsiteOnly::class)->post('/api/site/orders', [OfficeNotice::class, 'order']);
         Route::middleware(WebsiteOnly::class)->post('/api/site/payment-settings', fn () => response()->json(GatewaySettings::forWebsite())
             ->header('Cache-Control', 'no-store'));
@@ -97,6 +102,7 @@ class SiteServiceProvider extends ServiceProvider
         ClassOrder::listen();
         Route::pushMiddlewareToGroup('web', CourseGroups::class);
         CourseGroups::listen();
+        Route::pushMiddlewareToGroup('web', StudentSession::class); // before the next one: it changes the answer to signing out
         Route::pushMiddlewareToGroup('web', ToWebsite::class);
         Route::pushMiddlewareToGroup('web', SignInLanguage::class);
         Route::pushMiddlewareToGroup('web', AddMenuItem::class);
