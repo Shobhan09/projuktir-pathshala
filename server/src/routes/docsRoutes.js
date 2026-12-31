@@ -9,7 +9,7 @@ docsRoutes.get('/openapi.json', (request, response) => response.json(openApi));
 docsRoutes.use(
     swaggerUi.serve,
     swaggerUi.setup(openApi, {
-        customSiteTitle: 'Projuktir Pathshala API',
+        customSiteTitle: 'Projuktir Pathshala Institute API',
         swaggerOptions: {
             docExpansion: 'none',
             filter: true,

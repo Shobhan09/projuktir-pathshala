@@ -2,7 +2,7 @@
 
 /* Names, buttons and small words */
 export const pageText = {
-    siteName: { bn: 'প্রযুক্তির পাঠশালা', en: 'Projuktir Pathshala' },
+    siteName: { bn: 'প্রযুক্তির পাঠশালা ইনস্টিটিউট', en: 'Projuktir Pathshala Institute' },
     home: { bn: 'হোম', en: 'Home' },
     allCourses: { bn: 'সকল কোর্স', en: 'All Courses' },
     students: { bn: 'শিক্ষার্থী', en: 'students' },
