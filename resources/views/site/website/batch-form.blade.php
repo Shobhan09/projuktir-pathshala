@@ -1,6 +1,7 @@
 @use('App\Site\AdminLanguage')
 @use('App\Site\Batch')
-@extends('site.website.layout', ['heading' => $batch->exists ? $batch->name : AdminLanguage::pick('নতুন ব্যাচ', 'New batch')])
+@php($admission ??= null) {{-- the request of a teacher: AdmissionController.php --}}
+@extends('site.website.layout', ['heading' => $admission ? AdminLanguage::pick('ভর্তি অনুমোদন', 'Approve the admission') : ($batch->exists ? $batch->name : AdminLanguage::pick('নতুন ব্যাচ', 'New batch'))])
 
 @section('path')
     <div class="breadcrumb-item"><a href="{{ route('admin.website.batches') }}">{{ AdminLanguage::pick('ব্যাচ', 'Batches') }}</a></div>
@@ -8,22 +9,30 @@
 
 @section('main-content')
     @php($days = array_map('intval', (array) old('days', $batch->days)))
-    <form method="POST" action="{{ $batch->exists ? route('admin.website.batches.update', $batch) : route('admin.website.batches.store') }}" class="card" id="batch-form">
+    <form method="POST" action="{{ $admission ? route('admin.website.admissions.approve', $admission) : ($batch->exists ? route('admin.website.batches.update', $batch) : route('admin.website.batches.store')) }}" class="card" id="batch-form">
         @csrf
-        @if ($batch->exists)
+        @if ($batch->exists || $admission)
             @method('PUT')
         @endif
         <div class="card-body">
-            <p class="site-note">{{ $batch->exists
+            <p class="site-note">{{ $admission ? $admission->course->title.' · '.$admission->course->instructor->name : ($batch->exists
                 ? $batch->course->title
-                : AdminLanguage::pick('ব্যাচ নম্বর নিজে নিজেই হবে।', 'The batch gets its number by itself.') }}</p>
+                : AdminLanguage::pick('ব্যাচ নম্বর নিজে নিজেই হবে।', 'The batch gets its number by itself.')) }}</p>
             <div class="row">
-                @unless ($batch->exists)
+                @if ($admission)
+                    <div class="form-group col-md-6">
+                        <label for="number">{{ AdminLanguage::pick('ব্যাচ নম্বর', 'Batch number') }}</label>
+                        <input id="number" name="number" type="number" min="1" max="9999" value="{{ old('number', $admission->number) }}" class="form-control" required>
+                        @error('number')<small class="site-problem">{{ $message }}</small>@enderror
+                    </div>
+                @endif
+                @unless ($batch->exists || $admission)
                     <div class="form-group col-md-6">
                         <label for="course_id">{{ AdminLanguage::pick('কোর্স', 'Course') }}</label>
                         <select id="course_id" name="course_id" class="form-control" required>
                             @foreach ($courses as $id => $title)
-                                <option value="{{ $id }}" @selected((int) old('course_id', $batch->course_id) === $id)>{{ $title }} ({{ Batch::code($id) }})</option>
+                                @php($code = Batch::code($id))
+                                <option value="{{ $id }}" @selected((int) old('course_id', $batch->course_id) === $id)>{{ $title }}{{ $code ? " ($code)" : '' }}</option>
                             @endforeach
                         </select>
                         @error('course_id')<small class="site-problem">{{ $message }}</small>@enderror
@@ -37,6 +46,7 @@
                         @endforeach
                     </select>
                 </div>
+                @unless ($admission)
                 <div class="form-group col-md-6">
                     <label for="status">{{ AdminLanguage::pick('ভর্তি', 'Admission') }}</label>
                     <select id="status" name="status" class="form-control">
@@ -46,14 +56,22 @@
                     </select>
                     <small class="site-hint">{{ AdminLanguage::pick('ক্লাস শুরু হলে বা আসন শেষ হলে ভর্তি নিজে নিজেই বন্ধ হয়। ওয়েবসাইটে এক কোর্সের একটি অনলাইন ও একটি অফলাইন ব্যাচে একসাথে ভর্তি চলে: যেটির নম্বর আগে।', 'It closes by itself when the classes start or the seats are taken. The website sells one online and one offline batch of a course at a time: the lowest number that is open.') }}</small>
                 </div>
+                @endunless
                 <div class="form-group col-md-6">
                     <label for="seats">{{ AdminLanguage::pick('আসন', 'Seats') }}</label>
                     <input id="seats" name="seats" type="number" min="1" max="10000" value="{{ old('seats', $batch->seats) }}" class="form-control">
                     @error('seats')<small class="site-problem">{{ $message }}</small>@enderror
                 </div>
                 <div class="form-group col-md-6">
+                    <label for="admission_ends_on">{{ AdminLanguage::pick('ভর্তির শেষ দিন', 'Last day of admission') }}</label>
+                    <input id="admission_ends_on" name="admission_ends_on" type="date" value="{{ old('admission_ends_on', $batch->admission_ends_on?->toDateString()) }}" class="form-control">
+                    <small class="site-hint">{{ AdminLanguage::pick('এই দিনের পর ভর্তি নিজে নিজেই বন্ধ হয়। ফাঁকা রাখলে ক্লাস শুরুর আগের দিন পর্যন্ত।', 'After this day the admission closes by itself. Empty: until the day before the classes start.') }}</small>
+                    @error('admission_ends_on')<small class="site-problem">{{ $message }}</small>@enderror
+                </div>
+                <div class="form-group col-md-6">
                     <label for="starts_on">{{ AdminLanguage::pick('ক্লাস শুরু', 'First day') }}</label>
                     <input id="starts_on" name="starts_on" type="date" value="{{ old('starts_on', $batch->starts_on?->toDateString()) }}" class="form-control">
+                    <small class="site-hint">{{ AdminLanguage::pick('ভর্তি চালু বা আপকামিং দেখাতে আগামীকাল বা পরের তারিখ দিন।', 'Pick tomorrow or a future date to show on Upcoming Batches.') }}</small>
                     @error('starts_on')<small class="site-problem">{{ $message }}</small>@enderror
                 </div>
                 <div class="form-group col-md-6">
@@ -76,19 +94,36 @@
                         @error($field)<small class="site-problem">{{ $message }}</small>@enderror
                     </div>
                 @endforeach
+                @foreach ([0 => ['সাপোর্ট ক্লাস (না থাকলে ফাঁকা)', 'Support class (optional)'], 1 => ['দ্বিতীয় সাপোর্ট ক্লাস (না থাকলে ফাঁকা)', 'Second support class (optional)']] as $place => $name)
+                    @php($one = old("support.$place", $batch->support[$place] ?? []))
+                    <fieldset class="form-group col-12 site-batch-days">
+                        <legend>{{ AdminLanguage::pick(...$name) }}</legend>
+                        @foreach (Batch::DAYS as $id => $day)
+                            <label><input type="checkbox" name="support[{{ $place }}][days][]" value="{{ $id }}" @checked(in_array($id, array_map('intval', (array) ($one['days'] ?? [])), true))> <span>{{ AdminLanguage::pick(...$day) }}</span></label>
+                        @endforeach
+                        <div class="row mt-1">
+                            @foreach (['from' => ['শুরু', 'From'], 'to' => ['শেষ', 'To']] as $field => $word)
+                                <div class="col-6"><input name="support[{{ $place }}][{{ $field }}]" type="time" value="{{ $one[$field] ?? '' }}" class="form-control" aria-label="{{ AdminLanguage::pick(...$name) }}: {{ AdminLanguage::pick(...$word) }}"></div>
+                            @endforeach
+                        </div>
+                        @if ($place === 0)
+                            @error('support')<small class="site-problem">{{ $message }}</small>@enderror
+                        @endif
+                    </fieldset>
+                @endforeach
             </div>
         </div>
         <div class="card-footer site-actions">
-            @if ($batch->exists && $batch->status === 'draft')
-                <button type="submit" form="batch-delete" class="site-button">{{ AdminLanguage::pick('খসড়া মুছুন', 'Delete the draft') }}</button>
+            @if ($batch->exists && $batch->canDelete())
+                <button type="submit" form="batch-delete" class="site-button" style="color:#c9252d;">{{ AdminLanguage::pick('ব্যাচ মুছুন', 'Delete batch') }}</button>
             @endif
-            <a href="{{ $batch->exists ? route('admin.website.batches.show', $batch) : route('admin.website.batches') }}" class="site-button">{{ AdminLanguage::pick('ফিরে যান', 'Back') }}</a>
-            <button type="submit" class="site-button main">{{ AdminLanguage::pick('সেভ করুন', 'Save') }}</button>
+            <a href="{{ route($admission ? 'admin.website.admissions' : 'admin.website.batches') }}" class="site-button">{{ AdminLanguage::pick('ফিরে যান', 'Back') }}</a>
+            <button type="submit" class="site-button main">{{ $admission ? AdminLanguage::pick('অনুমোদন করুন', 'Approve') : AdminLanguage::pick('সেভ করুন', 'Save') }}</button>
         </div>
     </form>
-    @if ($batch->exists && $batch->status === 'draft')
+    @if ($batch->exists && $batch->canDelete())
         <form id="batch-delete" method="POST" action="{{ route('admin.website.batches.destroy', $batch) }}"
-            onsubmit="return confirm('{{ AdminLanguage::pick('এই খসড়া মুছবেন?', 'Delete this draft?') }}')">
+            onsubmit="return confirm('{{ AdminLanguage::pick('এই ব্যাচটি মুছবেন?', 'Delete this batch?') }}')">
             @csrf
             @method('DELETE')
         </form>
@@ -98,6 +133,8 @@
 @push('scripts')
     <script>
         // A new first day: the last day is counted again when the batch is saved
+        @unless ($admission)
         document.getElementById('starts_on').addEventListener('change', () => (document.getElementById('ends_on').value = ''));
+        @endunless
     </script>
 @endpush

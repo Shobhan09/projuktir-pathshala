@@ -125,6 +125,17 @@ class OfficeNotice
         ]);
     }
 
+    /* A teacher asks for a batch */
+    public static function admission(Admission $admission, User $teacher): void
+    {
+        self::toOffice('office-admission', [
+            'name' => $teacher->name,
+            'email' => $teacher->email,
+            'link' => config('website.url').'/admin/website/admissions',
+            'rows' => $admission->describe(),
+        ]);
+    }
+
     /* $office is WEBSITE_OFFICE_EMAIL when nothing else is said */
     private static function toOffice(string $notice, array $details, ?string $office = null): void
     {

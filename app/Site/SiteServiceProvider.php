@@ -109,6 +109,7 @@ class SiteServiceProvider extends ServiceProvider
         Route::pushMiddlewareToGroup('web', AddBackButton::class);
         Route::pushMiddlewareToGroup('web', AddWishlist::class);
         Route::pushMiddlewareToGroup('web', AddBatches::class);
+        Route::pushMiddlewareToGroup('web', AddAdmission::class);
         Route::pushMiddlewareToGroup('web', CourseFiles::class);
         Route::pushMiddlewareToGroup('web', AddTeacherForm::class);
         Route::pushMiddlewareToGroup('web', AddPendingOrders::class);
@@ -193,6 +194,13 @@ class SiteServiceProvider extends ServiceProvider
         Route::middleware(['web', 'auth', 'role:instructor', 'license'])
             ->group(function () {
                 Route::get('/instructor/batches', [BatchController::class, 'teacher'])->name('instructor.batches');
+                Route::controller(AdmissionController::class)->prefix('instructor/admissions')->name('instructor.admissions.')->whereNumber('admission')->group(function () {
+                    Route::get('/create', 'create')->name('create');
+                    Route::post('/', 'store')->name('store');
+                    Route::get('/{admission}/edit', 'change')->name('edit');
+                    Route::put('/{admission}', 'update')->name('update');
+                    Route::delete('/{admission}', 'destroy')->name('destroy');
+                });
                 // The only page of a teacher who is not approved yet
                 Route::get('/instructor/application', [TeacherFormController::class, 'show'])->name('instructor.application');
                 Route::post('/instructor/application', [TeacherFormController::class, 'send'])->name('instructor.application.send');
@@ -222,6 +230,12 @@ class SiteServiceProvider extends ServiceProvider
                 Route::put('/orders/{id}', [OrderController::class, 'update'])->where('id', '[a-f0-9]{24}')->name('orders.update');
 
                 $this->addBatchPages();
+                Route::controller(AdmissionController::class)->prefix('admissions')->whereNumber('admission')->group(function () {
+                    Route::get('/{state?}', 'index')->name('admissions')->whereIn('state', ['waiting', 'approved', 'rejected']);
+                    Route::get('/{admission}/edit', 'edit')->name('admissions.edit');
+                    Route::put('/{admission}', 'approve')->name('admissions.approve');
+                    Route::put('/{admission}/reject', 'reject')->name('admissions.reject');
+                });
                 $this->addMessagePages();
                 $this->addEditorPages();
                 $this->addDetailPages();
