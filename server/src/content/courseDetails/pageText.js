@@ -7,6 +7,7 @@ export const pageText = {
     allCourses: { bn: 'সকল কোর্স', en: 'All Courses' },
     students: { bn: 'শিক্ষার্থী', en: 'students' },
     classes: { bn: 'টি ক্লাস', en: ' classes' },
+    projects: { bn: 'টি প্রজেক্ট', en: ' projects' },
     months: { bn: 'মাস', en: 'months' },
     month: { bn: 'মাস', en: 'month' },
     days: { bn: 'দিন', en: 'days' },
@@ -156,6 +157,19 @@ export const batches = {
     openText: { bn: 'ভর্তি চলছে', en: 'Admission Open' },
     upcomingText: { bn: 'শিগগির ভর্তি শুরু', en: 'Admission Opens Soon' },
     fullText: { bn: 'আসন শেষ', en: 'All Seats Taken' },
+    closedText: { bn: 'ভর্তি শেষ', en: 'Admission Closed' },
+    lastDayText: { bn: 'ভর্তির শেষ দিন', en: 'Admission until' },
+    supportText: { bn: 'সাপোর্ট ক্লাস', en: 'Support class' },
+    // The box at the top of the page
+    box: {
+        start: { bn: 'ব্যাচ শুরু', en: 'Batch starts' },
+        seats: { bn: 'সিট বাকি', en: 'Seats left' },
+        seatsCount: { bn: '{count} টি', en: '{count}' },
+        batch: { bn: '{number} ব্যাচ', en: '{number} batch' },
+        daysLeft: { bn: '{count} দিন বাকি', en: '{count} days left' },
+        oneDayLeft: { bn: '১ দিন বাকি', en: '1 day left' },
+        lastDay: { bn: 'আজই ভর্তির শেষ দিন', en: 'Last day to enrol' },
+    },
     closed: {
         text: {
             bn: 'এই কোর্সে এখন ভর্তি বন্ধ। পরের ব্যাচ কবে শুরু, জানতে যোগাযোগ করুন।',
