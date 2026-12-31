@@ -16,8 +16,10 @@ export function isSeminarOver(seminar, now = Date.now()) {
 
 /* Auto-remove from the website once removeAfter (when set) or the seminar date has passed */
 export function isSeminarVisible(seminar, now = Date.now()) {
-    const cutoff = seminar.removeAfter ? new Date(seminar.removeAfter) : new Date(seminar.date);
-    return cutoff.getTime() > now;
+    const custom = seminar.removeAfter ? new Date(seminar.removeAfter).getTime() : NaN;
+    const base = new Date(seminar.date).getTime();
+    const cutoff = Number.isNaN(custom) ? base : custom;
+    return !Number.isNaN(cutoff) && cutoff > now;
 }
 
 /* Active seminars shown on the home page and /seminars, soonest first */

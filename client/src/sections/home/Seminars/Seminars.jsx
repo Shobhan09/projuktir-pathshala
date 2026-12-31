@@ -6,7 +6,6 @@ import { getVisibleSeminars, isSeminarOver, seminarLink } from '../../../utils/s
 import Section from '../../../components/Section/Section';
 import Container from '../../../components/Container/Container';
 import SectionTitle from '../../../components/SectionTitle/SectionTitle';
-import Reveal from '../../../components/Reveal/Reveal';
 import Button from '../../../components/Button/Button';
 import ButtonRow from '../../../components/Button/ButtonRow';
 import SeminarButton from '../../../components/SeminarButton/SeminarButton';
@@ -33,7 +32,7 @@ export default function Seminars() {
             <Container>
                 <SectionTitle title={t(text.title)} text={t(text.text)} />
 
-                <Reveal className="seminar-box">
+                <div className="seminar-box">
                     <table className="seminar-table">
                         <thead>
                             <tr>
@@ -48,7 +47,7 @@ export default function Seminars() {
                             ))}
                         </tbody>
                     </table>
-                </Reveal>
+                </div>
 
                 <ButtonRow>
                     <Button link={allLink} color="outline">
