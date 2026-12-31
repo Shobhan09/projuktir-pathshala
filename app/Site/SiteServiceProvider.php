@@ -28,6 +28,8 @@ class SiteServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // In the e-mails and on the payment pages. Not APP_NAME: its cookie name would sign everybody out
+        config(['app.name' => 'Projuktir Pathshala Institute']);
         $this->app->bind(PlatformSettingSeeder::class, PlatformSettings::class);
         if (! $this->app->runningInConsole()) {
             OneDomain::useSharedAddress($this->app->make('request'));
