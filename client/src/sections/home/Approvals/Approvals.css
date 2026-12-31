@@ -1,21 +1,41 @@
 /* =========================================================
-   Approvals: logo carousel
+   Approvals: endless logo marquee
    ========================================================= */
 
-/* --cards-visible: how many cards are seen at once */
-.approval-carousel {
-    --cards-visible: 5;
-    --cards-gap: 22px;
-    column-gap: 22px;
+.approval-marquee {
+    --marquee-gap: 22px;
+    overflow: hidden;
+    padding: 40px 0;
+    margin: -40px 0;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
 }
 
-/* Extra space, so the shadow of a card is not cut off */
-.approval-carousel .carousel-viewport {
-    margin: -40px -14px;
-    padding: 40px 14px;
+/* Two identical halves side by side: shifting by -50% makes a seamless infinite loop */
+.approval-track {
+    display: flex;
+    width: max-content;
+    will-change: transform;
+    animation: approval-marquee-move var(--marquee-duration, 28s) linear infinite;
+}
+
+.approval-marquee:hover .approval-track,
+.approval-marquee:focus-within .approval-track {
+    animation-play-state: paused;
+}
+
+.approval-group {
+    display: flex;
+    gap: var(--marquee-gap);
+    padding-right: var(--marquee-gap);
+    list-style: none;
+    flex-shrink: 0;
+    margin: 0;
 }
 
 .approval-card {
+    flex: 0 0 250px;
+    width: 250px;
     height: 160px;
     display: grid;
     place-items: center;
@@ -45,37 +65,59 @@
     transform: scale(1.06);
 }
 
-/* Laptops (1280px and below) */
-@media (max-width: 1280px) {
-    .approval-carousel {
-        --cards-visible: 4;
-    }
-}
-
 /* Tablets (1024px and below) */
 @media (max-width: 1024px) {
-    .approval-carousel {
-        --cards-visible: 3;
+    .approval-marquee {
+        --marquee-gap: 18px;
+    }
+
+    .approval-card {
+        flex: 0 0 215px;
+        width: 215px;
+        height: 140px;
+        padding: 22px 26px;
     }
 }
 
 /* Phones (720px and below) */
 @media (max-width: 720px) {
-    .approval-carousel {
-        --cards-visible: 2;
-        --cards-gap: 14px;
-        column-gap: 10px;
+    .approval-marquee {
+        --marquee-gap: 14px;
+        padding: 28px 0;
+        margin: -28px 0;
     }
 
     .approval-card {
+        flex: 0 0 175px;
+        width: 175px;
         height: 120px;
         padding: 20px 18px;
     }
 }
 
-/* Phones (480px and below) */
-@media (max-width: 480px) {
-    .approval-carousel {
-        --cards-visible: 1;
+/* Visitors who turned animations off */
+@media (prefers-reduced-motion: reduce) {
+    .approval-marquee {
+        overflow-x: auto;
+        -webkit-mask-image: none;
+        mask-image: none;
+    }
+
+    .approval-track {
+        animation: none;
+    }
+
+    .approval-group[aria-hidden='true'] {
+        display: none;
+    }
+}
+
+@keyframes approval-marquee-move {
+    from {
+        transform: translate3d(0, 0, 0);
+    }
+
+    to {
+        transform: translate3d(-50%, 0, 0);
     }
 }

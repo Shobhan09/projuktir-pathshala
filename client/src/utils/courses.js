@@ -111,16 +111,20 @@ export function getPrices(course, mode) {
     return { price: price + extraPrice, oldPrice: oldPrice + extraPrice };
 }
 
-/* The batches that still have seats, the newest course first: [{ course, batch, price }] */
+/* Open batches (with seats left) and upcoming batches announced in the dashboard: [{ course, batch, price }] */
 export function getOpenBatches() {
     return courses
         .filter((course) => !isSelfPaced(course))
         .sort((a, b) => (b.addedOrder ?? 0) - (a.addedOrder ?? 0))
         .flatMap((course) =>
             getBatches(course)
-                .filter(({ status, seatsLeft }) => status === 'open' && seatsLeft !== 0)
+                .filter(
+                    ({ status, seatsLeft }) =>
+                        (status === 'open' && seatsLeft !== 0) || status === 'upcoming'
+                )
                 .map((batch) => ({ course, batch, price: getPrices(course, batch.id).price }))
-        );
+        )
+        .sort((a, b) => (a.batch.status === b.batch.status ? 0 : a.batch.status === 'open' ? -1 : 1));
 }
 
 /* Three more courses: first from the same category, then the most popular ones */

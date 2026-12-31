@@ -72,6 +72,7 @@ function addSaved(info, { places, sections }, page) {
 const PATHS = {
     courses: '/courses',
     batches: '/batches',
+    seminar: '/seminars',
     offers: '/offers',
     about: '/about',
     contact: '/contact',

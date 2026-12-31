@@ -37,7 +37,7 @@ export default function BatchList({ openBatches }) {
 
             <ul className="batch-list">
                 {shown.map((item) => (
-                    <BatchRow key={`${item.course.id} ${item.batch.id}`} {...item} />
+                    <BatchRow key={`${item.course.id} ${item.batch.number ?? item.batch.id}`} {...item} />
                 ))}
             </ul>
         </>
@@ -55,6 +55,8 @@ function BatchRow({ course, batch, price }) {
         navigate('/cart');
     }
 
+    const isOpen = batch.status === 'open';
+
     return (
         <li className="batch-row">
             <SmartLink link={link} className="batch-row-photo">
@@ -63,7 +65,9 @@ function BatchRow({ course, batch, price }) {
 
             <div className="batch-row-course">
                 <span className={`batch-row-mode ${batch.type}`}>{t(batch.name)}</span>
-                <span className="batch-row-open">{t(batchesPage.open)}</span>
+                <span className={isOpen ? 'batch-row-open' : 'batch-row-upcoming'}>
+                    {t(isOpen ? batchesPage.open : batches.upcomingText)}
+                </span>
                 {batch.number && (
                     <span className="batch-row-number">
                         {t(batches.batchText)} {batch.number}
@@ -76,12 +80,16 @@ function BatchRow({ course, batch, price }) {
             </div>
 
             <ul className="batch-row-times">
-                <li>
-                    <i className="fa-regular fa-calendar"></i> {t(batches.startText)}: <b>{t(batch.startDate)}</b>
-                </li>
-                <li>
-                    <i className="fa-regular fa-clock"></i> {t(batch.time)}
-                </li>
+                {batch.startDate && (
+                    <li>
+                        <i className="fa-regular fa-calendar"></i> {t(batches.startText)}: <b>{t(batch.startDate)}</b>
+                    </li>
+                )}
+                {batch.time && (
+                    <li>
+                        <i className="fa-regular fa-clock"></i> {t(batch.time)}
+                    </li>
+                )}
                 {batch.seats && (
                     <li>
                         <i className="fa-solid fa-chair"></i> <b>{formatNumber(batch.seatsLeft)}</b>{' '}
@@ -92,7 +100,13 @@ function BatchRow({ course, batch, price }) {
 
             <div className="batch-row-book">
                 <b>৳{formatNumber(price)}</b>
-                <Button onClick={book}>{t(batches.bookText)}</Button>
+                {isOpen ? (
+                    <Button onClick={book}>{t(batches.bookText)}</Button>
+                ) : (
+                    <Button link={link} color="outline">
+                        {t(batches.closed.button)}
+                    </Button>
+                )}
             </div>
         </li>
     );

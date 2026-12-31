@@ -19,6 +19,7 @@ import '../../views/HomePage';
 import '../../views/CoursesPage';
 import '../../views/CourseDetailsPage';
 import '../../views/BatchesPage';
+import '../../views/SeminarsPage';
 import '../../views/OffersPage';
 import '../../views/AboutPage';
 import '../../views/ContactPage';
