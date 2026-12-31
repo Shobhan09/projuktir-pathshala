@@ -77,7 +77,7 @@ function CourseDetails({ course }) {
 
     return (
         <>
-            <CourseHero course={course} />
+            <CourseHero course={course} mode={mode} />
 
             <Container className="course-details">
                 {/* Left: everything about the course */}

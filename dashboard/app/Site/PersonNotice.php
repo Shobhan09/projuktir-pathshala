@@ -57,6 +57,15 @@ class PersonNotice
         return $batches->map(fn ($batch) => $batch->name.($batch->starts_on ? ' ('.Batch::dateText($batch->starts_on)[$language].')' : ''))->implode(', ');
     }
 
+    /* $answer: approved or rejected */
+    public static function admission(string $answer, Admission $admission, User $teacher): void
+    {
+        OfficeNotice::mail($teacher->email, "teacher-batch-$answer", [
+            'name' => $teacher->name, 'email' => $teacher->email, 'language' => 'en', 'link' => config('website.url').'/instructor/batches',
+            'rows' => ['Reason' => (string) $admission->reason] + $admission->describe(),
+        ]);
+    }
+
     /* After every change of a user */
     public static function reviewed(User $user): void
     {

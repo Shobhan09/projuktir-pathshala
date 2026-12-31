@@ -181,6 +181,7 @@ class SiteContent
             ])->values()->all(),
             'students' => (int) ($more['start_students'] ?? 0) + $course->enrollments_count,
             'classes' => (int) ($more['classes'] ?? $lessons),
+            'projects' => (int) ($more['projects'] ?? 0) ?: null,
             'months' => (int) ($more['months'] ?? 1),
             'days' => (int) ($more['days'] ?? 0) ?: null, // shorter than a month
             'price' => $isFree ? 0 : (float) ($course->sale_price ?? $oldPrice),

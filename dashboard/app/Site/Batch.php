@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /* A batch of an online or offline course: WEB-05. Every course counts its own batches, online and offline together, and
    a number never changes.
@@ -22,6 +24,7 @@ class Batch extends Model
         'draft' => ['খসড়া', 'Draft'],
         'upcoming' => ['আসছে', 'Upcoming'],
         'open' => ['ভর্তি চলছে', 'Admission open'],
+        'closed' => ['ভর্তি শেষ', 'Admission closed'],
         'running' => ['ক্লাস চলছে', 'Classes running'],
         'finished' => ['শেষ', 'Finished'],
     ];
@@ -40,7 +43,7 @@ class Batch extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['starts_on' => 'date', 'ends_on' => 'date', 'days' => 'array', 'has_next' => 'boolean', 'seats' => 'integer'];
+    protected $casts = ['admission_ends_on' => 'date', 'support' => 'array', 'starts_on' => 'date', 'ends_on' => 'date', 'days' => 'array', 'has_next' => 'boolean', 'seats' => 'integer'];
 
     public function course(): BelongsTo
     {
@@ -73,6 +76,7 @@ class Batch extends Model
             $this->status === 'draft' => 'draft',
             $this->ends_on !== null && $this->ends_on->toDateString() < $today => 'finished',
             $this->starts_on !== null && $this->starts_on->toDateString() <= $today => 'running',
+            $this->status === 'open' && $this->admission_ends_on !== null && $this->admission_ends_on->toDateString() < $today => 'closed',
             default => $this->status,
         };
     }
@@ -97,23 +101,75 @@ class Batch extends Model
     /* Any batch that has not started yet and has no students can be deleted in one click */
     public function canDelete(): bool
     {
-        return in_array($this->state(), ['draft', 'upcoming', 'open'], true) && (int) $this->taken === 0;
+        return in_array($this->state(), ['draft', 'upcoming', 'open', 'closed'], true) && (int) $this->taken === 0;
     }
 
-    /* "Sat, Mon, Wed · 8:30 PM–10:00 PM" in both languages, or null when nothing is filled in */
+    /* "Sat, Mon, Wed · 8:30 PM – 10:00 PM" in both languages, or null when nothing is filled in */
     public function time(): ?array
     {
-        $days = array_filter(self::DAYS, fn ($day) => in_array($day, $this->days, true), ARRAY_FILTER_USE_KEY);
-        $clock = $this->time_from && $this->time_to;
+        return self::timeText($this->days, $this->time_from, $this->time_to);
+    }
+
+    public static function timeText(?array $chosen, ?string $from, ?string $to): ?array
+    {
+        $days = array_filter(self::DAYS, fn ($day) => in_array($day, $chosen ?? [], true), ARRAY_FILTER_USE_KEY);
+        $clock = $from && $to;
         if (! $days && ! $clock) {
             return null;
         }
         [$bn, $en] = [implode(', ', array_column($days, 0)), implode(', ', array_column($days, 1))];
 
         return [
-            'bn' => implode(' · ', array_filter([$bn, $clock ? self::clockBn($this->time_from).' – '.self::clockBn($this->time_to) : ''])),
-            'en' => implode(' · ', array_filter([$en, $clock ? self::clock($this->time_from).' – '.self::clock($this->time_to) : ''])),
+            'bn' => implode(' · ', array_filter([$bn, $clock ? self::clockBn($from).' – '.self::clockBn($to) : ''])),
+            'en' => implode(' · ', array_filter([$en, $clock ? self::clock($from).' – '.self::clock($to) : ''])),
         ];
+    }
+
+    /* The support classes: a list of texts like time() */
+    public static function supportTexts(?array $support): array
+    {
+        return array_map(fn ($one) => self::timeText($one['days'], $one['from'], $one['to']), $support ?? []);
+    }
+
+    /* The rules of the fields "support[0][days][]", "[from]" and "[to]". There is room for two */
+    public const SUPPORT_RULES = [
+        'support' => 'nullable|array|max:2',
+        'support.*' => 'array',
+        'support.*.days' => 'nullable|array',
+        'support.*.days.*' => 'integer|between:0,6',
+        'support.*.from' => 'nullable|date_format:H:i',
+        'support.*.to' => 'nullable|date_format:H:i',
+    ];
+
+    /* Checked fields to what is kept, or null. $problem: the text when one of them is filled in only half */
+    public static function readSupport(?array $fields, string $problem): ?array
+    {
+        $support = [];
+        foreach ($fields ?? [] as $one) {
+            $days = array_values(array_unique(array_map('intval', $one['days'] ?? [])));
+            $filled = array_filter([$days, $one['from'] ?? null, $one['to'] ?? null]);
+            if ($filled && count($filled) < 3) {
+                throw ValidationException::withMessages(['support' => $problem]);
+            }
+            if ($filled) {
+                $support[] = ['days' => $days, 'from' => $one['from'], 'to' => $one['to']];
+            }
+        }
+
+        return $support ?: null;
+    }
+
+    /* How long the admission goes on: 0 is its last day. null: it has none, or is not open */
+    public function daysLeft(): ?int
+    {
+        $last = $this->admission_ends_on ?? $this->starts_on?->copy()->subDay();
+
+        return $last && $this->isOpen() ? (int) Carbon::parse(self::today())->diffInDays(Carbon::parse($last->toDateString())) : null;
+    }
+
+    public static function dayText(?Carbon $date): ?array
+    {
+        return $date ? ['bn' => self::DAYS[$date->dayOfWeek][0].'বার', 'en' => $date->format('l')] : null;
     }
 
     public static function dateText(?Carbon $date): ?array
@@ -248,6 +304,39 @@ class Batch extends Model
         });
     }
 
+    /* The batch of a teacher has the number the teacher gave it. The draft of prepareNext() makes room for it.
+       false: another batch has this number */
+    public static function open(int $course, int $number, array $values): self|false
+    {
+        return DB::transaction(function () use ($course, $number, $values) {
+            $code = DB::table('site_course_codes')->where('course_id', $course)->lockForUpdate()->first();
+            $batch = self::where(['course_id' => $course, 'number' => $number])->first();
+            if ($batch && ($batch->status !== 'draft' || $batch->taken > 0)) {
+                return false;
+            }
+            $values = ['status' => 'open'] + $values;
+            $batch
+                ? $batch->update($values)
+                : $batch = self::create(['course_id' => $course, 'number' => $number, 'name' => self::makeName($code->code, $number)] + $values);
+            DB::table('site_course_codes')->where('course_id', $course)->update(['last_number' => max($code->last_number, $number)]);
+
+            return $batch;
+        });
+    }
+
+    /* A free code for a course: "Web Design" gives WEB */
+    public static function suggestCode(string $title, int $id): string
+    {
+        $used = DB::table('site_course_codes')->pluck('code')->all();
+        preg_match('/[A-Za-z]{2,}/', $title, $word);
+        $code = Str::upper(substr($word[0] ?? "C$id", 0, 3));
+        for ($number = 2, $free = $code; in_array($free, $used, true); $number++) {
+            $free = $code.$number;
+        }
+
+        return $free;
+    }
+
     private static function makeName(string $code, int $number): string
     {
         return sprintf('%s-%02d', $code, $number);
@@ -258,7 +347,7 @@ class Batch extends Model
     {
         return DB::transaction(function () {
             $code = DB::table('site_course_codes')->where('course_id', $this->course_id)->lockForUpdate()->first();
-            if (! in_array($this->state(), ['draft', 'upcoming', 'open'], true)
+            if (! in_array($this->state(), ['draft', 'upcoming', 'open', 'closed'], true)
                 || DB::table('site_batch_students')->where('batch_id', $this->id)->exists()) {
                 return false;
             }
@@ -313,7 +402,7 @@ class Batch extends Model
             ->when($course, fn ($query) => $query->where('course_id', $course));
 
         foreach ($ready(self::query())->get() as $batch) {
-            if (! $batch->isFull() && ! in_array($batch->state(), ['running', 'finished'], true)) {
+            if (! $batch->isFull() && ! in_array($batch->state(), ['closed', 'running', 'finished'], true)) {
                 continue;
             }
             DB::transaction(function () use ($batch) {
@@ -324,7 +413,7 @@ class Batch extends Model
                 $batch->update(['has_next' => true]);
                 $hasOther = self::where(['course_id' => $batch->course_id, 'mode' => $batch->mode])->where('number', '>', $batch->number)->exists();
                 if (! $hasOther) {
-                    self::add($batch->course_id, ['status' => 'draft'] + $batch->only(['mode', 'days', 'time_from', 'time_to', 'seats']));
+                    self::add($batch->course_id, ['status' => 'draft'] + $batch->only(['mode', 'days', 'time_from', 'time_to', 'support', 'seats']));
                 }
             });
         }
@@ -338,13 +427,19 @@ class Batch extends Model
         $batches = self::orderBy('number')->get()->groupBy('course_id');
 
         return DB::table('site_course_codes')->pluck('course_id')->mapWithKeys(fn ($course) => [$course => ($batches[$course] ?? collect())
-            ->filter(fn ($batch) => in_array($batch->state(), ['open', 'upcoming'], true))
+            ->filter(fn ($batch) => in_array($batch->state(), ['open', 'upcoming', 'closed'], true))
             ->map(fn ($batch) => array_filter([
                 'name' => $batch->name,
                 'mode' => $batch->mode,
+                'number' => $batch->number,
                 'status' => $batch->isFull() ? 'full' : $batch->state(),
+                'admissionEnds' => self::dateText($batch->admission_ends_on),
+                'daysLeft' => $batch->daysLeft(),
+                'startDay' => self::dayText($batch->starts_on),
                 'startDate' => self::dateText($batch->starts_on),
+                'endDate' => self::dateText($batch->ends_on),
                 'time' => $batch->time(),
+                'support' => self::supportTexts($batch->support) ?: null,
                 'seats' => $batch->seats,
                 'seatsLeft' => $batch->seatsLeft(),
             ], fn ($value) => $value !== null))->values()->all()]);

@@ -145,6 +145,20 @@ class SiteMail extends Mailable
                 'button' => 'See my application',
             ],
         ],
+        'teacher-batch-approved' => [
+            'en' => [
+                'subject' => 'Your batch is approved',
+                'text' => 'Your new batch is approved. Students can enrol as soon as the course is on the website, until the last day of admission or until all seats are taken.',
+                'button' => 'See my batches',
+            ],
+        ],
+        'teacher-batch-rejected' => [
+            'en' => [
+                'subject' => 'Your batch needs a change',
+                'text' => 'We could not open the admission of your batch yet. Please read the reason, change the batch and send it again.',
+                'button' => 'Change my batch',
+            ],
+        ],
         'reply' => ['en' => ['subject' => ':subject', 'text' => ':text'], 'bn' => ['subject' => ':subject', 'text' => ':text']],
         'office-signed-up' => [
             'en' => ['subject' => 'New sign-up: :name', 'text' => 'Somebody opened a new account.', 'button' => 'Open the dashboard'],
@@ -157,6 +171,9 @@ class SiteMail extends Mailable
         ],
         'office-teacher-form' => [
             'en' => ['subject' => 'Application form from :name', 'text' => 'A new teacher sent the form and the documents. Please review them.', 'button' => 'Review the application'],
+        ],
+        'office-admission' => [
+            'en' => ['subject' => 'New batch from :name', 'text' => 'A teacher wants to open the admission of a batch. Please check it.', 'button' => 'Review the batch'],
         ],
         'office-message' => [
             'en' => ['subject' => 'New message from :name', 'text' => 'Somebody wrote to you on the contact page and waits for a call.', 'button' => 'Call :name'],
@@ -199,6 +216,7 @@ class SiteMail extends Mailable
     private const PICTURES = [
         'welcome' => 'welcome', 'welcome-teacher' => 'application', 'verify-email' => 'new-message', 'reset-password' => 'password', 'message-received' => 'new-message',
         'order-pending' => 'new-order', 'order-confirmed' => 'new-order', 'order-cancelled' => 'new-order', 'teacher-approved' => 'welcome', 'teacher-review' => 'new-message', 'teacher-rejected' => 'application',
+        'teacher-batch-approved' => 'welcome', 'teacher-batch-rejected' => 'application', 'office-admission' => 'new-account',
         'office-signed-up' => 'new-account', 'office-signed-in' => 'new-login', 'office-teacher-form' => 'new-account', 'office-order' => 'new-order', 'office-message' => 'new-message',
     ];
 
@@ -349,7 +367,7 @@ class SiteMail extends Mailable
         if ($this->kind === 'message-received') {
             return array_filter([self::QUOTE[$language] => $this->details['message'] ?? '']);
         }
-        if (str_starts_with($this->kind, 'order-') || in_array($this->kind, ['teacher-rejected', 'teacher-review'], true)) {
+        if (str_starts_with($this->kind, 'order-') || in_array($this->kind, ['teacher-rejected', 'teacher-review', 'teacher-batch-approved', 'teacher-batch-rejected'], true)) {
             return array_filter($this->details['rows'] ?? []);
         }
         $isOffice = str_starts_with($this->kind, 'office-');

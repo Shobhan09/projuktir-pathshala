@@ -76,8 +76,10 @@ export function getModes(course) {
         .map(({ id, name, startDate }) => ({ id, name, start: startDate }));
 }
 
-/* { ...the texts of online or offline, number, startDate, time, seats, seatsLeft, status }
-   status  "open", "upcoming" or "full"
+/* { ...the texts of online or offline, number, place, startDay, startDate, endDate, time, support, seats, seatsLeft,
+     admissionEnds, daysLeft, status }
+   status  "open", "upcoming", "full" or "closed"
+   place   5 of WEB-05
    number  WEB-05. A course without numbered batches has the dates of the section "batches"
 
    Two open batches of the same kind come one after the other. The server takes the same one (utils/prices.js) */
@@ -89,9 +91,9 @@ export function getBatches(course) {
 
     return course.batches
         .filter((batch) => batch.status !== 'open' || batch === firstOpen(batch.mode))
-        .map(({ name: number, mode, status, startDate, time, seats, seatsLeft }) => {
+        .map(({ name: number, number: place, mode, ...batch }) => {
             const { id, type, name, title, extraPrice } = batches.list.find((item) => item.id === mode);
-            return { id, type, name, title, extraPrice, number, status, startDate, time, seats, seatsLeft };
+            return { ...batch, id, type, name, title, extraPrice, number, place };
         });
 }
 

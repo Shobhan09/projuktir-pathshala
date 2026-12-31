@@ -90,6 +90,11 @@ function BatchRow({ course, batch, price }) {
                         <i className="fa-regular fa-clock"></i> {t(batch.time)}
                     </li>
                 )}
+                {batch.admissionEnds && (
+                    <li>
+                        <i className="fa-solid fa-hourglass-half"></i> {t(batches.lastDayText)}: <b>{t(batch.admissionEnds)}</b>
+                    </li>
+                )}
                 {batch.seats && (
                     <li>
                         <i className="fa-solid fa-chair"></i> <b>{formatNumber(batch.seatsLeft)}</b>{' '}

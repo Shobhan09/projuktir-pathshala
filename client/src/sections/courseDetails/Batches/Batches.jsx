@@ -71,6 +71,18 @@ function Batch({ batch, course, onBook }) {
                         {t(batch.time)}
                     </li>
                 )}
+                {batch.support?.map((time) => (
+                    <li key={time.en}>
+                        <i className="fa-solid fa-headset"></i>
+                        {t(batches.supportText)}: {t(time)}
+                    </li>
+                ))}
+                {batch.admissionEnds && (
+                    <li>
+                        <i className="fa-solid fa-hourglass-half"></i>
+                        {t(batches.lastDayText)}: <b>{t(batch.admissionEnds)}</b>
+                    </li>
+                )}
                 <li>
                     <i className="fa-solid fa-tag"></i>
                     <b>৳{formatNumber(getPrices(course, batch.id).price)}</b>

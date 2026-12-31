@@ -162,6 +162,8 @@ class BatchController
             'batches' => $batches,
             'batch' => $batch,
             'search' => $search,
+            'admissions' => Admission::with('course:id,title,status', 'batch')->ofTeacher($request->user()->id)->latest('id')->limit(30)->get(),
+            'canAsk' => Admission::coursesOf($request->user()->id)->isNotEmpty(),
             'students' => self::find($query, $search, ['r.roll', 'u.name', 'b.name', 'c.title']), // the emails and phones are hidden from them
         ]);
     }
@@ -198,14 +200,17 @@ class BatchController
             'status' => ['required', Rule::in(['draft', 'upcoming', 'open'])],
             'starts_on' => "$needed|date_format:Y-m-d",
             'ends_on' => ['nullable', 'date_format:Y-m-d', ...($request->filled('starts_on') ? ['after_or_equal:starts_on'] : [])],
+            'admission_ends_on' => ['nullable', 'date_format:Y-m-d', ...($request->filled('starts_on') ? ['before:starts_on'] : [])],
             'days' => [$isOld ? 'nullable' : $needed, 'array'],
             'days.*' => 'integer|between:0,6',
             'time_from' => [$isOld ? 'nullable' : $needed, 'required_with:time_to', 'date_format:H:i'],
             'time_to' => [$isOld ? 'nullable' : $needed, 'required_with:time_from', 'date_format:H:i'],
             'seats' => [$isOld ? 'nullable' : $needed, 'integer', 'between:1,10000'],
+            ...Batch::SUPPORT_RULES,
         ], [
             'required' => AdminLanguage::pick('ভর্তি চালু করতে এটি লাগবে', 'Needed to open the admission'),
             'required_with' => AdminLanguage::pick('শুরু ও শেষ দুটি সময়ই দিন', 'Fill in both times'),
+            'before' => AdminLanguage::pick('ভর্তির শেষ দিন ক্লাস শুরুর আগে হতে হবে', 'The admission ends before the first day'),
             'after_or_equal' => AdminLanguage::pick('শেষের তারিখ শুরুর আগে হতে পারে না', 'The last day can not be before the first day'),
         ]);
         if ($batch && $form['status'] === 'draft' && $batch->taken > 0) {
@@ -216,11 +221,13 @@ class BatchController
         return [
             'mode' => $form['mode'],
             'status' => $form['status'],
+            'admission_ends_on' => $form['admission_ends_on'] ?? null,
             'starts_on' => $start,
             'ends_on' => $form['ends_on'] ?? ($start ? Batch::lastDay($course, $start) : null),
             'days' => array_values(array_unique(array_map('intval', $form['days'] ?? []))),
             'time_from' => $form['time_from'] ?? null,
             'time_to' => $form['time_to'] ?? null,
+            'support' => Batch::readSupport($form['support'] ?? null, AdminLanguage::pick('সাপোর্ট ক্লাসের দিন ও দুটি সময়ই দিন', 'A support class needs its days and both times')),
             'seats' => $form['seats'] ?? null,
         ];
     }

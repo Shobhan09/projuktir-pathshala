@@ -1,6 +1,6 @@
-{{-- "Edit website", "Orders", "Batches", "Seminars" and "Messages" in the menu of the admin area: app/Site/AddMenuItem.php --}}
+{{-- "Edit website", "Orders", "Admission", "Batches", "Seminars" and "Messages" in the menu of the admin area: app/Site/AddMenuItem.php --}}
 @php($isSeminars = request()->routeIs('admin.website.items*') && request()->route('list') === 'seminars')
-<li class="{{ request()->routeIs('admin.website.*') && ! $isSeminars && ! request()->routeIs('admin.website.orders', 'admin.website.batches*', 'admin.website.messages*') ? 'active' : '' }}">
+<li class="{{ request()->routeIs('admin.website.*') && ! $isSeminars && ! request()->routeIs('admin.website.orders', 'admin.website.batches*', 'admin.website.admissions*', 'admin.website.messages*') ? 'active' : '' }}">
     <a href="{{ route('admin.website.index') }}" class="nav-link">
         <i class="fas fa-edit"></i><span>{{ \App\Site\AdminLanguage::pick('ওয়েবসাইট এডিট', 'Edit website') }}</span>
     </a>
@@ -8,6 +8,15 @@
 <li class="{{ request()->routeIs('admin.website.orders') ? 'active' : '' }}">
     <a href="{{ route('admin.website.orders') }}" class="nav-link">
         <i class="fas fa-receipt"></i><span>{{ \App\Site\AdminLanguage::pick('অর্ডার', 'Orders') }}</span>
+    </a>
+</li>
+<li class="{{ request()->routeIs('admin.website.admissions*') ? 'active' : '' }}">
+    <a href="{{ route('admin.website.admissions') }}" class="nav-link">
+        <i class="fas fa-user-check"></i><span>{{ \App\Site\AdminLanguage::pick('ভর্তি অনুমোদন', 'Admission') }}
+            @if ($waiting = \App\Site\Admission::countWaiting())
+                <b data-waiting="{{ $waiting }}" style="margin-left:6px;padding:1px 8px;border-radius:10px;background:#c9252d;color:#fff;font-size:11px;font-weight:600;line-height:1.6;">{{ $waiting }}</b>
+            @endif
+        </span>
     </a>
 </li>
 <li class="{{ request()->routeIs('admin.website.batches*') ? 'active' : '' }}">

@@ -1,12 +1,15 @@
 import { useLanguage } from '../../../context/LanguageContext';
 import { pageText } from '../../../content/sections';
+import { isShown } from '../../../utils/places';
 import { findCategory, findType, getCourseDetails, getLength } from '../../../utils/courses';
 import Container from '../../../components/Container/Container';
 import Breadcrumb from '../../../components/Breadcrumb/Breadcrumb';
 import Stars from '../../../components/Stars/Stars';
+import AdmissionBox from '../AdmissionBox/AdmissionBox';
 import './CourseHero.css';
 
-export default function CourseHero({ course }) {
+/* mode: online or offline, for the box of the batch */
+export default function CourseHero({ course, mode }) {
     const { t, formatNumber } = useLanguage();
     const length = getLength(course);
     const category = findCategory(course.category);
@@ -62,6 +65,12 @@ export default function CourseHero({ course }) {
                             <i className="fa-solid fa-video"></i>
                             {formatNumber(course.classes) + t(pageText.classes)}
                         </span>
+                        {course.projects && (
+                            <span>
+                                <i className="fa-solid fa-list-check"></i>
+                                {formatNumber(course.projects) + t(pageText.projects)}
+                            </span>
+                        )}
                         <span>
                             <i className="fa-regular fa-calendar"></i>
                             {formatNumber(length.count)} {t(pageText[length.unit])}
@@ -83,6 +92,8 @@ export default function CourseHero({ course }) {
                             <b>{mentorName}</b>
                         </div>
                     </div>
+
+                    {isShown('courseDetails.batches') && <AdmissionBox course={course} mode={mode} />}
                 </div>
             </Container>
         </section>

@@ -21,6 +21,9 @@
                     <div>{{ ['running' => 'Started', 'finished' => 'Finished'][$state] ?? 'Starts' }}: {{ ($state === 'finished' ? $batch->ends_on : $batch->starts_on)->format('j F Y') }}</div>
                 @endif
                 <div>{{ $batch->time()['en'] ?? '' }}</div>
+                @foreach (App\Site\Batch::supportTexts($batch->support) as $text)
+                    <div>Support: {{ $text['en'] }}</div>
+                @endforeach
             </div>
         </div>
     @endforeach
