@@ -4,7 +4,7 @@ export const hero = {
     cards: [
         {
             icon: 'fa-solid fa-book',
-            title: { bn: '১১টি কোর্স', en: '11 Courses' },
+            title: { bn: '১২+ টি কোর্স', en: '12+ Courses' },
             text: { bn: 'প্রফেশনাল কোর্স', en: 'Professional Courses' },
         },
         {
@@ -41,8 +41,8 @@ export const hero = {
         en: ['Top Mentors', 'Hands-on Projects', 'Lifetime Support', 'Career Guidance'],
     },
     subtitle: {
-        bn: 'প্র্যাকটিক্যাল প্রজেক্ট, অভিজ্ঞ মেন্টর আর সুবিধামতো শেখার মোডসহ ১১টি প্রফেশনাল কোর্স।',
-        en: '11 professional courses with practical projects, experienced mentors, and flexible learning modes.',
+        bn: 'প্র্যাকটিক্যাল প্রজেক্ট, অভিজ্ঞ মেন্টর আর সুবিধামতো শেখার মোডসহ ১২+ টি প্রফেশনাল কোর্স।',
+        en: '12+ professional courses with practical projects, experienced mentors, and flexible learning modes.',
     },
     search: {
         placeholder: {
