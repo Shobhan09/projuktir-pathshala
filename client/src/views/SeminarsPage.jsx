@@ -1,9 +1,10 @@
 'use client';
 
+import { useNow } from '../context/BrowserContext';
 import { useLanguage } from '../context/LanguageContext';
 import { seminarsPage } from '../content/sections';
-import { seminars } from '../content/siteData';
 import { getDescription } from '../utils/places';
+import { getVisibleSeminars } from '../utils/seminars';
 import { usePageTitle } from '../hooks/usePageTitle';
 import Button from '../components/Button/Button';
 import Container from '../components/Container/Container';
@@ -12,9 +13,11 @@ import PageTitle from '../components/PageTitle/PageTitle';
 import Section from '../components/Section/Section';
 import SeminarList from '../sections/seminars/SeminarList/SeminarList';
 
-/* /seminars: all upcoming and past free seminars managed from the dashboard */
+/* /seminars: active upcoming seminars managed from the dashboard (expired ones auto-hide) */
 export default function SeminarsPage() {
     const { t } = useLanguage();
+    const now = useNow();
+    const visibleSeminars = getVisibleSeminars(now);
     const { nothing } = seminarsPage;
     usePageTitle(seminarsPage.pageTitle, getDescription('seminar'));
 
@@ -26,8 +29,8 @@ export default function SeminarsPage() {
                     highlight={t(seminarsPage.titleHighlight)}
                     text={t(seminarsPage.text)}
                 />
-                {seminars.length > 0 ? (
-                    <SeminarList items={seminars} />
+                {visibleSeminars.length > 0 ? (
+                    <SeminarList items={visibleSeminars} />
                 ) : (
                     <EmptyMessage
                         icon="fa-solid fa-chalkboard-user"

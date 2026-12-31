@@ -101,7 +101,7 @@ function SeminarCard({ seminar, now }) {
                 <h2>
                     <SmartLink link={seminarLink(seminar)}>{t(seminar.title)}</SmartLink>
                 </h2>
-                <p className="seminar-row-about">{t(seminar.about)}</p>
+                {seminar.about && t(seminar.about) && <p className="seminar-row-about">{t(seminar.about)}</p>}
                 {course && <p className="seminar-row-mentor">{t(course.mentor)}</p>}
             </div>
 
