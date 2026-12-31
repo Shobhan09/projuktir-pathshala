@@ -131,6 +131,13 @@ class SiteMail extends Mailable
                 'button' => 'Go to my dashboard',
             ],
         ],
+        'teacher-review' => [
+            'en' => [
+                'subject' => 'You have a new review',
+                'text' => 'A student wrote about your course. You can answer in your dashboard.',
+                'button' => 'See my reviews',
+            ],
+        ],
         'teacher-rejected' => [
             'en' => [
                 'subject' => 'Your application needs a change',
@@ -191,7 +198,7 @@ class SiteMail extends Mailable
     /* The picture at the top: client/public/images/email of the website */
     private const PICTURES = [
         'welcome' => 'welcome', 'welcome-teacher' => 'application', 'verify-email' => 'new-message', 'reset-password' => 'password', 'message-received' => 'new-message',
-        'order-pending' => 'new-order', 'order-confirmed' => 'new-order', 'order-cancelled' => 'new-order', 'teacher-approved' => 'welcome', 'teacher-rejected' => 'application',
+        'order-pending' => 'new-order', 'order-confirmed' => 'new-order', 'order-cancelled' => 'new-order', 'teacher-approved' => 'welcome', 'teacher-review' => 'new-message', 'teacher-rejected' => 'application',
         'office-signed-up' => 'new-account', 'office-signed-in' => 'new-login', 'office-teacher-form' => 'new-account', 'office-order' => 'new-order', 'office-message' => 'new-message',
     ];
 
@@ -342,7 +349,7 @@ class SiteMail extends Mailable
         if ($this->kind === 'message-received') {
             return array_filter([self::QUOTE[$language] => $this->details['message'] ?? '']);
         }
-        if (str_starts_with($this->kind, 'order-') || $this->kind === 'teacher-rejected') {
+        if (str_starts_with($this->kind, 'order-') || in_array($this->kind, ['teacher-rejected', 'teacher-review'], true)) {
             return array_filter($this->details['rows'] ?? []);
         }
         $isOffice = str_starts_with($this->kind, 'office-');

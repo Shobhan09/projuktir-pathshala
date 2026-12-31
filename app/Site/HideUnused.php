@@ -21,6 +21,7 @@ class HideUnused
 
     private const SETTINGS = ['admin/settings/tax', 'admin/settings/contact'];
 
+    /* What the checkout of the website has. The other gateways of EduEx are on the page too, with a note */
     private const GATEWAYS = ['eps', 'bkash', 'offline'];
 
     public function handle(Request $request, Closure $next): Response
@@ -33,7 +34,7 @@ class HideUnused
         $html = $this->clean($response->getContent());
         $html = match ($request->route()?->getName()) {
             'admin.settings.index' => $this->hideCards($html, 'col-lg-4 col-md-6 mb-4', fn ($card) => preg_match('~href="[^"]*/('.implode('|', self::SETTINGS).')"~', $card)),
-            'admin.settings.gateways.index' => $this->nameCash($this->hideCards($html, 'col-lg-6 mb-4', fn ($card) => ! preg_match('~/gateways/('.implode('|', self::GATEWAYS).')"~', $card))),
+            'admin.settings.gateways.index' => $this->noteOthers($this->nameCash($html)),
             default => $html,
         };
         $view = $response->original ?? null;
@@ -69,6 +70,14 @@ class HideUnused
         }
 
         return implode('', $parts);
+    }
+
+    /* So nobody waits for a payment that the checkout does not offer */
+    private function noteOthers(string $html): string
+    {
+        $note = AdminLanguage::pick('ওয়েবসাইটের চেকআউটে এটি এখনো যুক্ত নয়। চালু করলেও শিক্ষার্থীরা দেখবে না।', 'Not in the checkout of the website yet. Students do not see it, even when it is switched on.');
+
+        return preg_replace('~(<form action="[^"]*/gateways/(?!(?:'.implode('|', self::GATEWAYS).')")[^"]+".*?</label>\s*</div>)~s', '$1<small class="text-warning d-block mb-3">'.e($note).'</small>', $html) ?? $html;
     }
 
     /* "Offline" is the cash payment of the website */

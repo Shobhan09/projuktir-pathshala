@@ -14,6 +14,8 @@ use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -49,6 +51,7 @@ class SiteServiceProvider extends ServiceProvider
         Payment::updated(fn (Payment $payment) => TeacherShare::changed($payment));
         Payment::updated(fn (Payment $payment) => OrderSync::saved($payment));
         Review::saving(fn (Review $review) => StudentReviewController::saving($review));
+        Event::listen(MessageSending::class, [StudentReviewController::class, 'mailing']);
         User::updated(fn (User $user) => PersonNotice::reviewed($user));
         User::deleting(fn (User $user) => TeacherForm::where('user_id', $user->id)->first()?->delete());
         Enrollment::saved(fn (Enrollment $enrollment) => Batch::enrolled($enrollment));

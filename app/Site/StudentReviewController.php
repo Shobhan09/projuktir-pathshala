@@ -5,6 +5,7 @@ namespace App\Site;
 use App\Models\Enrollment;
 use App\Models\Review;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Events\MessageSending;
 use Illuminate\View\View;
 
 /* /student/reviews: a student writes about the own courses. EduEx had this on its public course page, which is not used.
@@ -29,5 +30,13 @@ class StudentReviewController
         if (config('website.url') !== '' && (! $review->exists || $review->isDirty(['comment', 'rating']))) {
             $review->is_approved = false;
         }
+    }
+
+    /* The teacher hears of a review once: when the admin approved it. EduEx also writes when the student sends it */
+    public static function mailing(MessageSending $event): ?false
+    {
+        $review = $event->data['review'] ?? null;
+
+        return config('website.url') !== '' && $review instanceof Review && ! $review->is_approved ? false : null;
     }
 }

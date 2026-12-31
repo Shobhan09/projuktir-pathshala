@@ -16,6 +16,11 @@ use Illuminate\Support\Str;
    server/src/models in the project of the website. */
 class SiteContent
 {
+    private const STARS = [5, 4, 3, 2, 1];
+
+    /* As in server/src/content/signInPage.js */
+    private const YEARS = ['Less than 1 year' => '১ বছরের কম', '1 – 3 years' => '১ – ৩ বছর', '3 – 5 years' => '৩ – ৫ বছর', 'More than 5 years' => '৫ বছরের বেশি'];
+
     private const MOST_REVIEWS = 9; // of a course
 
     public function get(): array
@@ -124,6 +129,10 @@ class SiteContent
                 'reviews',
                 'enrollments' => fn ($query) => $query->whereIn('status', ['approved', 'completed']),
             ])
+            ->withCount(array_combine(
+                array_map(fn ($star) => "reviews as star_$star", self::STARS),
+                array_map(fn ($star) => fn ($query) => $query->where('rating', $star), self::STARS),
+            ))
             ->withAvg('reviews', 'rating')
             ->orderBy('id')
             ->get();
@@ -160,8 +169,13 @@ class SiteContent
             'image' => $this->file($course->featured_image)
                 ?? asset('assets/front/img/home-1/courses/courses-01.jpg'),
             'mentor' => $this->both($course->instructor->name, $mentor['name_en'] ?? null),
+            'mentorAbout' => $this->both($course->instructor->bio, $mentor['about_en'] ?? null),
+            'mentorYears' => $this->years($course->instructor->years_experience),
             'rating' => $this->rating($course, (float) ($more['start_rating'] ?? 5), $startReviews),
             'reviews' => $startReviews + $course->reviews_count,
+            'earlierReviews' => $startReviews ?: null, // from before the website: there are no texts of them
+            // How many gave five, four … one star
+            'stars' => $startReviews || ! $course->reviews_count ? null : array_map(fn ($star) => (int) $course["star_$star"], self::STARS),
             'studentReviews' => $course->reviews->filter(fn ($review) => $review->user && trim($review->comment) !== '')->map(fn ($review) => [
                 'name' => $review->user->name, 'text' => $review->comment, 'rating' => $review->rating, 'date' => $review->created_at->toIso8601String(),
             ])->values()->all(),
@@ -175,6 +189,7 @@ class SiteContent
             'searchWords' => $course->tags,
             'video' => $this->links($more['video'] ?? null)[0] ?? $this->introVideo($course),
             'freeVideos' => $this->links($more['free_videos'] ?? null),
+            'freeLessons' => $this->freeLessons($course),
             'details' => $this->filled([
                 'description' => $this->both($this->plain($course->description), $more['description_en'] ?? null),
                 'learn' => $this->pairs($course->objectives, $more['learn_en'] ?? null),
@@ -183,6 +198,37 @@ class SiteContent
                 'jobs' => $this->pairs($more['jobs'] ?? null, $more['jobs_en'] ?? null),
             ]),
         ]);
+    }
+
+    /* The classes with "Free preview" that have a video the website can play. "module" and "lesson" count from 0 */
+    private function freeLessons(Course $course): array
+    {
+        $free = [];
+        foreach ($course->topics->values() as $module => $topic) {
+            foreach ($topic->lessons->values() as $place => $lesson) {
+                $video = ! $lesson->is_preview ? null : match ($lesson->video_type) {
+                    'upload' => $this->file($lesson->video_path),
+                    'live' => null,
+                    default => $lesson->video_url,
+                };
+                if ($video && preg_match('~^https?://(?:(?:www\.|m\.)?(?:youtu\.be|youtube(?:-nocookie)?\.com)/|\S+\.(?:mp4|webm|ogg|mov|m4v)(?:\?|$))~i', $video)) {
+                    $free[] = ['module' => $module, 'lesson' => $place, 'video' => $video];
+                }
+            }
+        }
+
+        return $free;
+    }
+
+    /* The answer of the sign-up form in both languages, or the number of years from the admin */
+    private function years(?string $years): ?array
+    {
+        $years = trim((string) $years);
+        if (ctype_digit($years)) {
+            return (int) $years === 0 ? null : ['bn' => strtr($years, ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯']).' বছর', 'en' => $years.((int) $years === 1 ? ' year' : ' years')];
+        }
+
+        return $this->both(self::YEARS[$years] ?? $years, $years);
     }
 
     private function mentors(): Collection
@@ -264,9 +310,10 @@ class SiteContent
     private function rating(Course $course, float $startRating, int $startReviews): float
     {
         $count = $startReviews + $course->reviews_count;
-        $rating = $count === 0
-            ? $startRating
-            : ($startRating * $startReviews + $course->reviews_avg_rating * $course->reviews_count) / $count;
+        if ($count === 0) {
+            return 0; // the website says that there are no reviews yet
+        }
+        $rating = ($startRating * $startReviews + $course->reviews_avg_rating * $course->reviews_count) / $count;
 
         return round(min(5, max(1, $rating)), 1);
     }
