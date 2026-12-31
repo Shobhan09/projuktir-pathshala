@@ -111,6 +111,7 @@ class SiteServiceProvider extends ServiceProvider
         Route::pushMiddlewareToGroup('web', AddBatches::class);
         Route::pushMiddlewareToGroup('web', AddAdmission::class);
         Route::pushMiddlewareToGroup('web', CourseFiles::class);
+        Route::pushMiddlewareToGroup('web', AddVideoLink::class);
         Route::pushMiddlewareToGroup('web', AddTeacherForm::class);
         Route::pushMiddlewareToGroup('web', AddPendingOrders::class);
         Route::pushMiddlewareToGroup('web', HideUnused::class); // before the next one: it ends later

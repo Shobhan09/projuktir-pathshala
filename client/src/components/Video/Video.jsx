@@ -1,22 +1,20 @@
 import { pauseOtherVideos } from '../../utils/pauseOtherVideos';
-import { getYouTubeId } from '../../utils/youTube';
+import { getPlayer } from '../../utils/youTube';
 import './Video.css';
 
-/* A video file (/uploads/… or https://….mp4) or a YouTube link.
+/* A video file (/uploads/… or https://….mp4) or a link of YouTube, Vimeo or Google Drive.
 
-   poster    the photo before it starts. YouTube shows its own
+   poster    the photo before it starts. The others show their own
    title     for screen readers
    autoPlay  starts at once, after a click of the visitor (optional) */
 export default function Video({ video, poster, title, autoPlay = false }) {
-    const youTubeId = getYouTubeId(video);
+    const player = getPlayer(video, autoPlay);
 
-    if (youTubeId) {
-        const play = autoPlay ? '&autoplay=1' : '';
-
+    if (player) {
         return (
             <iframe
                 className="video"
-                src={`https://www.youtube-nocookie.com/embed/${youTubeId}?rel=0${play}`}
+                src={player}
                 title={title}
                 allow="autoplay; encrypted-media; picture-in-picture"
                 allowFullScreen

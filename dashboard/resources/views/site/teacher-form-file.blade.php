@@ -10,4 +10,12 @@
     @isset($help)<small class="text-muted d-block">{{ $help }}</small>@endisset
     @if ($sent)<small class="text-success d-block">Sent before: {{ $sent['name'] }}. Choose a file only to change it.</small>@endif
     <div class="invalid-feedback" data-error="{{ $key === 'video' ? 'video' : "files.$key" }}"></div>
+    @if ($key === 'video')
+        <div class="mt-2">
+            <label for="video_link" class="form-label small mb-1">Or paste a video link</label>
+            <input type="url" id="video_link" name="video_link" value="{{ $form?->details['video_link'] ?? '' }}" maxlength="500" class="form-control" placeholder="https://">
+            <small class="text-muted d-block">YouTube (unlisted is fine) or Google Drive (shared with everyone who has the link)</small>
+            <div class="invalid-feedback" data-error="video_link"></div>
+        </div>
+    @endif
 </div>

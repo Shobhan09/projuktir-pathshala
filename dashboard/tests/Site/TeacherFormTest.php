@@ -201,6 +201,29 @@ class TeacherFormTest extends TestCase
         $wrong(['address_type' => 'bank', 'address_date' => '2026-09-30'], 'address_date');
     }
 
+    public function test_the_video_can_be_a_link(): void
+    {
+        $this->actingAs($this->teacher)->get('/instructor/application')->assertOk()->assertSee('name="video_link"', false);
+        $this->send(['video_link' => 'javascript:alert(1)'])->assertSessionHasErrors('video_link');
+        $this->sendVideo()->assertOk(); // then the teacher takes a link
+        $link = 'https://youtu.be/dQw4w9WgXcQ';
+        $this->send(['video_link' => $link])->assertSessionHasNoErrors();
+        $form = TeacherForm::sole();
+        $this->assertSame($link, $form->details['video_link']);
+        $this->assertNull($form->fileOf('video'));
+        $this->assertCount(6, Storage::disk('local')->allFiles());
+        $this->actingAs($this->admin)->get("/admin/instructors/{$this->teacher->id}")->assertOk()->assertSee('href="'.$link.'"', false);
+
+        // Sent again with a file
+        $this->post("/admin/instructors/{$this->teacher->id}/reject", ['reason' => 'The video is private']);
+        $this->actingAs($this->teacher->fresh())->get('/instructor/application')->assertSee('value="'.$link.'"', false);
+        $this->send(['files' => []])->assertSessionHasErrors('video');
+        $this->sendVideo()->assertOk();
+        $this->send(['files' => []])->assertSessionHasNoErrors();
+        $this->assertArrayNotHasKey('video_link', $form->fresh()->details);
+        $this->assertNotNull($form->fresh()->fileOf('video'));
+    }
+
     public function test_the_admin_sees_who_has_not_confirmed_the_email(): void
     {
         $this->teacher->forceFill(['email_verified_at' => null])->save();

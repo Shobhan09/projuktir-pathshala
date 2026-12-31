@@ -50,13 +50,21 @@ export default function AdmissionBox({ course, mode }) {
 
             {hasSeats && (
                 <Item icon="fa-solid fa-chair" title={t(box.seats)}>
-                    <b className="admission-big">{t(box.seatsCount).replace('{count}', formatNumber(batch.seatsLeft))}</b>
+                    <b className="admission-big">
+                        {t(box.seatsCount).replace('{count}', formatNumber(batch.seatsLeft))}
+                    </b>
                 </Item>
             )}
 
-            <Item icon="fa-solid fa-graduation-cap" title={t(batches[`${batch.status}Text`])} className={isOpen ? 'open' : 'closed'}>
+            <Item
+                icon="fa-solid fa-graduation-cap"
+                title={t(batches[`${batch.status}Text`])}
+                className={isOpen ? 'open' : 'closed'}
+            >
                 <b className={batch.place ? 'admission-big' : ''}>
-                    {batch.place ? toDigits(t(box.batch).replace('{number}', t(getOrdinal(batch.place)))) : t(batch.name)}
+                    {batch.place
+                        ? toDigits(t(box.batch).replace('{number}', t(getOrdinal(batch.place))))
+                        : t(batch.name)}
                 </b>
             </Item>
 

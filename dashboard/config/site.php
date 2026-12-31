@@ -60,7 +60,7 @@ return [
             'tools' => ['label' => ['টুলস', 'Tools'], 'kind' => 'lines', 'hint' => ['যেমন: Figma', 'For example: Figma']],
             'jobs_en' => ['label' => ['কোর্স শেষে চাকরি (ইংরেজি)', 'Jobs after the course (English)'], 'kind' => 'lines', 'hint' => $sameOrder],
             'jobs' => ['label' => ['কোর্স শেষে চাকরি (বাংলা)', 'Jobs after the course (Bangla)'], 'kind' => 'lines'],
-            'video' => ['label' => ['কোর্সের ভিডিও', 'Video of the course'], 'kind' => 'text', 'hint' => ['https:// দিয়ে শুরু হওয়া লিংক', 'A link that starts with https://']],
+            'video' => ['label' => ['কোর্সের ভিডিও', 'Video of the course'], 'kind' => 'text', 'hint' => ['ইউটিউব, ভিমিও, গুগল ড্রাইভ বা MP4 এর লিংক, https:// দিয়ে শুরু', 'A link of YouTube, Vimeo, Google Drive or an MP4 file. It starts with https://']],
             'free_videos' => ['label' => ['ফ্রি লেসনের ভিডিও', 'Videos of the free lessons'], 'kind' => 'lines', 'hint' => ['https:// দিয়ে শুরু হওয়া লিংক', 'Links that start with https://']],
             'start_students' => ['label' => ['আগের শিক্ষার্থী', 'Students before'], 'kind' => 'number', 'hint' => ['নতুন ভর্তি এর সাথে যোগ হবে।', 'New enrolments are added to it.']],
             'start_rating' => ['label' => ['আগের রেটিং', 'Rating before'], 'kind' => 'number', 'hint' => ['১ থেকে ৫। নতুন রিভিউ এর সাথে হিসাব হবে।', '1 to 5. New reviews count with it.']],
