@@ -14,6 +14,19 @@ export function isSeminarOver(seminar, now = Date.now()) {
     return new Date(seminar.date) <= now;
 }
 
+/* Auto-remove from the website once removeAfter (when set) or the seminar date has passed */
+export function isSeminarVisible(seminar, now = Date.now()) {
+    const cutoff = seminar.removeAfter ? new Date(seminar.removeAfter) : new Date(seminar.date);
+    return cutoff.getTime() > now;
+}
+
+/* Active seminars shown on the home page and /seminars, soonest first */
+export function getVisibleSeminars(now = Date.now()) {
+    return seminars
+        .filter((seminar) => isSeminarVisible(seminar, now))
+        .sort((a, b) => new Date(a.date) - new Date(b.date));
+}
+
 /* The next free seminar of a course. A course without one in the list
    gets a sample seminar a few days from now: it has no id and no page. now: Date.now() */
 export function getCourseSeminar(course, now = Date.now()) {

@@ -1,9 +1,8 @@
 import { useNow } from '../../../context/BrowserContext';
 import { useLanguage } from '../../../context/LanguageContext';
 import { seminars as text } from '../../../content/sections';
-import { seminars } from '../../../content/siteData';
 import { getClock, getDayName, getDayText } from '../../../utils/dates';
-import { isSeminarOver, seminarLink } from '../../../utils/seminars';
+import { getVisibleSeminars, isSeminarOver, seminarLink } from '../../../utils/seminars';
 import Section from '../../../components/Section/Section';
 import Container from '../../../components/Container/Container';
 import SectionTitle from '../../../components/SectionTitle/SectionTitle';
@@ -16,10 +15,11 @@ import './Seminars.css';
 export default function Seminars() {
     const { t } = useLanguage();
     const now = useNow();
+    const visibleSeminars = getVisibleSeminars(now);
 
-    const nextLive = [...seminars]
-        .filter((seminar) => seminar.venue === 'online' && !isSeminarOver(seminar, now))
-        .sort((a, b) => new Date(a.date) - new Date(b.date))[0];
+    if (visibleSeminars.length === 0) return null;
+
+    const nextLive = visibleSeminars.find((seminar) => seminar.venue === 'online' && !isSeminarOver(seminar, now));
     const allLink = !text.allButton.link || text.allButton.link === '#' ? '/seminars' : text.allButton.link;
     const liveLink =
         !text.liveButton.link || text.liveButton.link === '#' || text.liveButton.link === '/seminars'
@@ -43,7 +43,7 @@ export default function Seminars() {
                             </tr>
                         </thead>
                         <tbody>
-                            {seminars.map((seminar) => (
+                            {visibleSeminars.map((seminar) => (
                                 <SeminarRow key={seminar.id} seminar={seminar} />
                             ))}
                         </tbody>

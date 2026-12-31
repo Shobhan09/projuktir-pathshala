@@ -37,7 +37,7 @@ export default function SeminarDetails({ seminar }) {
 
                 <span className="seminar-details-label">{t(text.label)}</span>
                 <h1>{t(seminar.title)}</h1>
-                <p>{t(seminar.about)}</p>
+                {seminar.about && t(seminar.about) && <p>{t(seminar.about)}</p>}
 
                 <dl className="seminar-facts">
                     {facts.map((fact) => (
@@ -49,12 +49,16 @@ export default function SeminarDetails({ seminar }) {
                     ))}
                 </dl>
 
-                <h2>{t(text.pointsTitle)}</h2>
-                <TickList color="blue">
-                    {seminar.points.map((point) => (
-                        <li key={point.en}>{t(point)}</li>
-                    ))}
-                </TickList>
+                {seminar.points?.length > 0 && (
+                    <>
+                        <h2>{t(text.pointsTitle)}</h2>
+                        <TickList color="blue">
+                            {seminar.points.map((point) => (
+                                <li key={point.en || point.bn}>{t(point)}</li>
+                            ))}
+                        </TickList>
+                    </>
+                )}
 
                 {course && (
                     <SmartLink link={courseLink(course)} className="seminar-details-course">
