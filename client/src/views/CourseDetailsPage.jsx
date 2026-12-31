@@ -8,7 +8,7 @@ import { batches, pageText, studentVideos, seminarText } from '../content/sectio
 import { isShown } from '../utils/places';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useToast } from '../hooks/useToast';
-import { findCourse, getBatches, getModes, getPrices } from '../utils/courses';
+import { findCourseAt, getBatches, getModes, getPrices } from '../utils/courses';
 import Button from '../components/Button/Button';
 import Container from '../components/Container/Container';
 import EmptyMessage from '../components/EmptyMessage/EmptyMessage';
@@ -33,10 +33,10 @@ import SisterConcerns from '../sections/shared/SisterConcerns/SisterConcerns';
 import PaymentMethods from '../sections/shared/PaymentMethods/PaymentMethods';
 import './CourseDetailsPage.css';
 
-/* /courses/3 shows the course with id 3 */
+/* /courses/advanced-excel-with-ai. app/courses/[id]/page.jsx sends old links on to it */
 export default function CourseDetailsPage() {
     const { id } = useParams();
-    const course = findCourse(Number(id));
+    const course = findCourseAt(id);
 
     return (
         <>

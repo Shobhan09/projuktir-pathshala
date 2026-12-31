@@ -35,7 +35,7 @@
     @else
         <div class="row g-4">
             @foreach($courses as $course)
-                @php $link = $website.'/courses/'.$course['id']; @endphp
+                @php $link = $website.'/courses/'.($course['slug'] ?? $course['id']); @endphp
                 <div class="col-xl-4 col-lg-6 col-md-6">
                     <div class="eduex-course-card h-100">
                         <div class="eduex-card-thumb">

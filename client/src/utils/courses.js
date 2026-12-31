@@ -5,6 +5,14 @@ export function findCourse(id) {
     return courses.find((course) => course.id === id);
 }
 
+/* The course of /courses/advanced-excel-with-ai. Also with its number or an earlier name: old links */
+export function findCourseAt(address, list = courses) {
+    return (
+        list.find((course) => course.slug === address) ??
+        list.find((course) => String(course.id) === address || course.oldSlugs?.includes(address))
+    );
+}
+
 export function findCategory(id) {
     return courseCategories.find((category) => category.id === id);
 }
@@ -20,8 +28,9 @@ export function getCourseDetails(course) {
     return { ...details, ...course.details };
 }
 
+/* /courses/advanced-excel-with-ai. Without a name of its own: /courses/3 */
 export function courseLink(course) {
-    return `/courses/${course.id}`;
+    return `/courses/${course.slug ?? course.id}`;
 }
 
 /* All courses of a category */
@@ -55,12 +64,11 @@ export function isSelfPaced(course) {
 /* The ways to learn: { id, name } */
 const modes = [];
 whenFilled(() => {
-    modes.splice(
-        0,
-        modes.length,
-        ...batches.list.map(({ id, name }) => ({ id, name })),
-        { id: 'recorded', name: batches.recorded.name, start: batches.selfPaced.start }
-    );
+    modes.splice(0, modes.length, ...batches.list.map(({ id, name }) => ({ id, name })), {
+        id: 'recorded',
+        name: batches.recorded.name,
+        start: batches.selfPaced.start,
+    });
 });
 
 export function findMode(id) {
@@ -120,10 +128,7 @@ export function getOpenBatches() {
         .sort((a, b) => (b.addedOrder ?? 0) - (a.addedOrder ?? 0))
         .flatMap((course) =>
             getBatches(course)
-                .filter(
-                    ({ status, seatsLeft }) =>
-                        (status === 'open' && seatsLeft !== 0) || status === 'upcoming'
-                )
+                .filter(({ status, seatsLeft }) => (status === 'open' && seatsLeft !== 0) || status === 'upcoming')
                 .map((batch) => ({ course, batch, price: getPrices(course, batch.id).price }))
         )
         .sort((a, b) => (a.batch.status === b.batch.status ? 0 : a.batch.status === 'open' ? -1 : 1));
@@ -133,9 +138,7 @@ export function getOpenBatches() {
 export function getRelatedCourses(course) {
     const others = courses.filter((item) => item.id !== course.id);
     const sameCategory = others.filter((item) => item.category === course.category);
-    const popular = others
-        .filter((item) => item.category !== course.category)
-        .sort((a, b) => b.students - a.students);
+    const popular = others.filter((item) => item.category !== course.category).sort((a, b) => b.students - a.students);
 
     return [...sameCategory, ...popular].slice(0, 3);
 }

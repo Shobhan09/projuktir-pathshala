@@ -197,7 +197,7 @@ export function useNavigate() {
     return useContext(NavigateContext);
 }
 
-/* On /courses/:id it gives { id: '3' } */
+/* On /courses/:id it gives { id: 'advanced-excel-with-ai' } */
 export function useParams() {
     const params = useNextParams() || {};
     const decoded = {};

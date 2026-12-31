@@ -1,6 +1,6 @@
 import { useLanguage } from '../../../context/LanguageContext';
 import { batches, cartPage, ordersPage } from '../../../content/sections';
-import { findCategory, findCourse, findMode } from '../../../utils/courses';
+import { courseLink, findCategory, findCourse, findMode } from '../../../utils/courses';
 import SmartLink from '../../../components/SmartLink/SmartLink';
 
 /* One course of an order, with its photo */
@@ -8,7 +8,7 @@ export default function OrderItem({ item }) {
     const { t, formatNumber } = useLanguage();
     const { courseId, title, mode, batch, price, isClosed } = item;
     const course = findCourse(courseId);
-    const link = `/courses/${courseId}`;
+    const link = courseLink(course ?? { id: courseId });
 
     return (
         <li className="order-item">

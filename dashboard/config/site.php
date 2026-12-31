@@ -50,6 +50,7 @@ return [
                 'new' => ['নতুন', 'New'],
             ]],
             'short_title' => ['label' => ['ছোট শিরোনাম', 'Short title'], 'kind' => 'text', 'hint' => ['ছোট জায়গার জন্য। ফাঁকা রাখলে পুরো শিরোনাম।', 'For small places. Empty: the title.']],
+            'slug' => ['label' => ['পেজের ঠিকানা', 'Address of the page'], 'kind' => 'text', 'hint' => ['ছোট হাতের ইংরেজি: digital-marketing দিলে /courses/digital-marketing। ফাঁকা রাখলে কোর্সের নাম থেকে হবে। আগের লিংকও চলবে।', 'Small letters: digital-marketing becomes /courses/digital-marketing. Empty: made from the title. Old links still work.']],
             'months' => ['label' => ['কত মাসের কোর্স', 'Length in months'], 'kind' => 'number'],
             'days' => ['label' => ['কত দিনের কোর্স', 'Length in days'], 'kind' => 'number', 'hint' => ['শুধু এক মাসের ছোট কোর্সের জন্য, যেমন ৭। ফাঁকা রাখলে মাস দেখাবে।', 'Only for a course shorter than a month, for example 7. Empty: the months are shown.']],
             'classes' => ['label' => ['ক্লাসের সংখ্যা', 'Number of classes'], 'kind' => 'number', 'hint' => ['ফাঁকা রাখলে কারিকুলামের লেসন গোনা হবে।', 'Empty: the lessons of the curriculum are counted.']],

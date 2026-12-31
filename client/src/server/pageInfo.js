@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { findCourseAt } from '../utils/courses';
 import { FIRST_LANGUAGE } from '../utils/firstLanguage';
 import { loadContent, loadLanguage, SITE_URL } from './website';
 
@@ -137,7 +138,7 @@ export function homeInfo({ sections }) {
 
 export function courseInfo({ sections, courses }, { id }) {
     const { pageText } = sections;
-    const course = courses.find((item) => item.id === Number(id));
+    const course = findCourseAt(id, courses);
     if (!course) return { title: pageText.notFound };
 
     return {

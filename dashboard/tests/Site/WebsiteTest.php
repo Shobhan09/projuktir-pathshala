@@ -198,6 +198,37 @@ class WebsiteTest extends TestCase
         $this->assertSame(['New name', 'published'], [$course->refresh()->title, $course->status]);
     }
 
+    public function test_a_course_has_its_name_in_the_address(): void
+    {
+        [$first, $second, $bangla] = [$this->makeCourse(), $this->makeCourse(), $this->makeCourse()];
+        $first->forceFill(['title' => 'Advanced Excel & AI (Online)'])->save();
+        $second->forceFill(['title' => 'Advanced Excel & AI (Online)'])->save();
+        $bangla->forceFill(['title' => '৪ মাসের কোর্স | SEO, AEO ও Freelancing'])->save();
+        $addresses = fn () => collect($this->getJson('/api/site-content')->assertOk()->json('courses'))
+            ->mapWithKeys(fn ($course) => [$course['id'] => [$course['slug'], $course['oldSlugs']]])->all();
+
+        $this->assertSame([
+            $first->id => ['advanced-excel-ai-online', []],
+            $second->id => ['advanced-excel-ai-online-2', []],
+            $bangla->id => ['seo-aeo-freelancing', []],
+        ], $addresses());
+
+        // A new title keeps the address. The admin can type another one, and the old one still opens the course
+        $first->forceFill(['title' => 'Excel for everybody'])->save();
+        $this->assertSame(['advanced-excel-ai-online', []], $addresses()[$first->id]);
+        SiteDetail::store('course', $first->id, ['slug' => 'Excel Course']);
+        $this->assertSame(['excel-course', ['advanced-excel-ai-online']], $addresses()[$first->id]);
+
+        // An address of another course is not taken away, and a number is the id of a course
+        SiteDetail::store('course', $second->id, ['slug' => 'excel-course']);
+        SiteDetail::store('course', $bangla->id, ['slug' => '7']);
+        $this->assertSame('excel-course-2', $addresses()[$second->id][0]);
+        $this->assertSame('course-7', $addresses()[$bangla->id][0]);
+
+        SiteDetail::store('course', $first->id, []);
+        $this->assertSame(['advanced-excel-ai-online', ['excel-course']], $addresses()[$first->id]);
+    }
+
     public function test_the_courses_are_in_two_parts(): void
     {
         [$offline, $video, $free] = [$this->makeCourse(), $this->makeCourse(), $this->makeCourse()];

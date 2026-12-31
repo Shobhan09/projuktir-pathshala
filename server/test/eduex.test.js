@@ -11,7 +11,9 @@ const eduex = {
     content: {
         courseCategories: [{ id: 'robotics', icon: 'fa-solid fa-robot', name: both('Robotics') }],
         blogCategories: [{ id: 'news', icon: 'fa-solid fa-newspaper', name: both('News') }],
-        courses: [{ id: 3, title: 'Robots', category: 'robotics', type: 'video', price: 700, oldPrice: 900 }],
+        courses: [
+            { id: 3, slug: 'robots', title: 'Robots', category: 'robotics', type: 'video', price: 700, oldPrice: 900 },
+        ],
         mentors: [{ id: 'mentor-9', name: both('Mentor Nine') }],
         posts: [{ id: 'from-eduex', category: 'news', author: 'mentor-9', courseId: 3 }],
     },
@@ -51,8 +53,7 @@ test('nothing points to a course that EduEx does not have', async () => {
     const { reviews, stories, seminars } = (await openBrowser()('GET', '/content')).data;
 
     assert.ok(reviews.length > 0);
-    for (const { courseId } of [...reviews, ...stories, ...seminars])
-        assert.ok([3, undefined].includes(courseId));
+    for (const { courseId } of [...reviews, ...stories, ...seminars]) assert.ok([3, undefined].includes(courseId));
 });
 
 test('a comment needs a post of EduEx', async () => {
@@ -75,6 +76,7 @@ test('the sitemap has the pages of EduEx', async () => {
     const sitemap = await (await fetch(`${address}/sitemap.xml`)).text();
     assert.ok(sitemap.includes('/blog/from-eduex</loc>'));
     assert.ok(sitemap.includes('/mentors/mentor-9</loc>'));
+    assert.ok(sitemap.includes('/courses/robots</loc>'));
     assert.equal(sitemap.includes('/courses/1</loc>'), false);
 });
 

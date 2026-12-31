@@ -32,7 +32,10 @@ async function loadContent() {
         headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(WAIT_FOR),
     });
-    if (!response.ok) throw new Error(`GET /api/site-content: ${response.status}`);
+    if (!response.ok) {
+        await response.arrayBuffer(); // Node.js can stop the whole server when an answer is not read to its end
+        throw new Error(`GET /api/site-content: ${response.status}`);
+    }
 
     const answer = await response.json();
     if (!answer.courses?.length || !answer.mentors?.length || !answer.posts?.length) {

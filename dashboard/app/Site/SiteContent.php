@@ -136,8 +136,9 @@ class SiteContent
             ->withAvg('reviews', 'rating')
             ->orderBy('id')
             ->get();
+        $addresses = CourseAddress::of($courses, $details);
 
-        return $this->inOrder($courses, $details)->map(fn ($course) => $this->course(
+        return $this->inOrder($courses, $details)->map(fn ($course) => $addresses[$course->id] + $this->course(
             $course,
             $details[$course->id] ?? [],
             $mentorDetails[$course->instructor_id] ?? [],

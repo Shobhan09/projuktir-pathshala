@@ -41,7 +41,7 @@ export default function Menu({ isOpen, onClose }) {
         }
     }
 
-    // /courses is also blue on the page of one course, /courses/3
+    // /courses is also blue on the page of one course, /courses/advanced-excel-with-ai
     function isOpenPage(link) {
         return pathname === link || (link !== '/' && pathname.startsWith(`${link}/`));
     }
