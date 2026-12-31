@@ -5,6 +5,7 @@ import ContentBlock from '../../../components/ContentBlock/ContentBlock';
 import IconBox from '../../../components/IconBox/IconBox';
 import ToolLogo from '../../../components/ToolLogo/ToolLogo';
 import VideoPlayer from '../../../components/VideoPlayer/VideoPlayer';
+import About from './About';
 import './Overview.css';
 
 export default function Overview({ course }) {
@@ -30,6 +31,8 @@ export default function Overview({ course }) {
             ) : (
                 <img className="overview-video overview-photo" src={course.image} alt="" loading="lazy" />
             )}
+
+            {details.about && <About pieces={t(details.about)} />}
 
             <h2 className="line-above">
                 <i className="fa-solid fa-lightbulb"></i>

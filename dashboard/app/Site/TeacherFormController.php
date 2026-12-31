@@ -223,7 +223,7 @@ class TeacherFormController
             'whatsapp' => $rule('whatsapp', 'max:200', 'regex:~^https://(wa\.me|(api\.|www\.|chat\.)?whatsapp\.com)/[^\s"<>]+$~iD'),
             'previous' => $rule('previous', 'string', 'max:300', 'url:http,https'),
             'note' => 'nullable|string|max:1000',
-            'video_link' => $items['video'] === 'off' ? 'exclude' : AddVideoLink::RULES,
+            'video_link' => $items['video'] === 'off' ? 'exclude' : AddCourseFields::LINK_RULES,
             'agree' => 'accepted',
         ];
         $messages = [

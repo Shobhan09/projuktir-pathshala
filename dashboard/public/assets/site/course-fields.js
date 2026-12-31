@@ -1,11 +1,16 @@
-/* A promo video is a file or a link: app/Site/AddVideoLink.php. The form itself is
-   assets/front/js/instructor/course-builder.js, it does not know the link */
+/* The short description, and a promo video as a link: app/Site/AddCourseFields.php. The form itself is
+   assets/front/js/instructor/course-builder.js, it does not know them */
 (() => {
     const link = document.getElementById('introVideoLink');
     const file = document.getElementById('introVideo');
     const preview = document.getElementById('introVideoPreviewContent');
     const empty = preview.innerHTML;
 
+    const text = document.getElementById('shortDescription');
+
+    text.addEventListener('input', () => {
+        document.getElementById('shortDescriptionCount').textContent = text.value.length;
+    });
     file.addEventListener('change', () => {
         if (file.files[0]) link.value = '';
     });
@@ -17,6 +22,8 @@
 
     jQuery.ajaxPrefilter((options, original) => {
         const form = original.data;
-        if (form instanceof FormData && form.has('topics_json')) form.set(link.name, link.value.trim());
+        if (!(form instanceof FormData) || !form.has('topics_json')) return;
+        form.set(link.name, link.value.trim());
+        form.set(text.name, text.value.replace(/\s+/g, ' ').trim());
     });
 })();

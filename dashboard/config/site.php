@@ -55,6 +55,8 @@ return [
             'days' => ['label' => ['কত দিনের কোর্স', 'Length in days'], 'kind' => 'number', 'hint' => ['শুধু এক মাসের ছোট কোর্সের জন্য, যেমন ৭। ফাঁকা রাখলে মাস দেখাবে।', 'Only for a course shorter than a month, for example 7. Empty: the months are shown.']],
             'classes' => ['label' => ['ক্লাসের সংখ্যা', 'Number of classes'], 'kind' => 'number', 'hint' => ['ফাঁকা রাখলে কারিকুলামের লেসন গোনা হবে।', 'Empty: the lessons of the curriculum are counted.']],
             'projects' => ['label' => ['প্রজেক্টের সংখ্যা', 'Number of projects'], 'kind' => 'number', 'hint' => ['ফাঁকা রাখলে ওয়েবসাইটে দেখাবে না।', 'Empty: not shown on the website.']],
+            'summary' => ['label' => ['ছোট বিবরণ', 'Short description'], 'kind' => 'text', 'hint' => ['কোর্স পেজের ওপরে, ১৬০ অক্ষরের মধ্যে। ফাঁকা রাখলে বিবরণের শুরুটা দেখাবে।', 'At the top of the course page, at most 160 letters. Empty: the beginning of the description.']],
+            'summary_en' => ['label' => ['ছোট বিবরণ (ইংরেজি)', 'Short description (English)'], 'kind' => 'text'],
             'description_en' => ['label' => ['বিবরণ (ইংরেজি)', 'Description (English)'], 'kind' => 'textarea'],
             'learn_en' => ['label' => ['যা শিখবেন (ইংরেজি)', 'What students will learn (English)'], 'kind' => 'lines', 'hint' => $sameOrder],
             'tools' => ['label' => ['টুলস', 'Tools'], 'kind' => 'lines', 'hint' => ['যেমন: Figma', 'For example: Figma']],

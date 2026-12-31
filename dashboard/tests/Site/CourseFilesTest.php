@@ -4,6 +4,7 @@ namespace Tests\Site;
 
 use App\Models\Course;
 use App\Models\User;
+use App\Site\CourseText;
 use App\Site\SiteDetail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -61,7 +62,7 @@ class CourseFilesTest extends TestCase
         $form = ['title' => 'Draft', 'visibility' => 'public', 'pricing_model' => 'free', 'status' => 'draft'];
         $video = fn () => SiteDetail::of('course', $course->id);
 
-        $this->actingAs($this->teacher)->get('/instructor/courses/create')->assertOk()->assertSee('name="intro_video_link"', false)->assertSee('video-link.js');
+        $this->actingAs($this->teacher)->get('/instructor/courses/create')->assertOk()->assertSee('name="intro_video_link"', false)->assertSee('course-fields.js');
         foreach (['javascript:alert(1)', 'my video'] as $wrong) {
             $this->putJson("/instructor/courses/$course->id", $form + ['intro_video_link' => $wrong])->assertJsonValidationErrors('intro_video_link');
         }
@@ -76,6 +77,32 @@ class CourseFilesTest extends TestCase
         $this->actingAs($admin)->get("/admin/website/courses/$course->id/edit")->assertOk()->assertSee('value="'.$link.'"', false);
         $this->putJson("/admin/website/courses/$course->id", $form + ['mentor_id' => $this->teacher->id, 'intro_video_link' => ''])->assertOk();
         $this->assertSame(['months' => '3'], $video());
+    }
+
+    public function test_the_course_has_a_short_and_a_long_description(): void
+    {
+        $course = $this->course();
+        $course->update(['status' => 'published', 'description' => '<h2>Course&nbsp;Overview</h2><p>Learn to design professional websites with WordPress and AI, step by step. Want more?<br>'
+            .str_repeat('Many words. ', 20).'</p><ul><li><p>One project</p></li><li>Two <b>projects</b></li></ul><script>alert(1)</script>']);
+        $form = ['title' => 'Draft', 'visibility' => 'public', 'pricing_model' => 'free', 'status' => 'draft'];
+        $shown = fn () => collect($this->getJson('/api/site-content')->assertOk()->json('courses'))->firstWhere('id', $course->id);
+
+        $short = $shown()['summary']['en'];
+        $this->assertStringStartsWith('Course Overview Learn to design', $short);
+        $this->assertStringEndsWith('.', $short); // whole sentences
+        $this->assertLessThanOrEqual(CourseText::SHORT, mb_strlen($short));
+        $about = $shown()['details']['about']['bn'];
+        $this->assertSame(['title', 'text', 'text', 'item', 'item'], array_column($about, 'kind'));
+        $this->assertSame(['Course Overview', 'One project', 'Two projects'], [$about[0]['text'], $about[3]['text'], $about[4]['text']]);
+
+        $this->actingAs($this->teacher)->get("/instructor/courses/$course->id/edit")->assertOk()->assertSee('name="short_description"', false);
+        $this->putJson("/instructor/courses/$course->id", $form + ['short_description' => str_repeat('ক', 161)])->assertJsonValidationErrors('short_description');
+        $this->putJson("/instructor/courses/$course->id", $form + ['short_description' => str_repeat('ক', 160)])->assertOk();
+        $this->putJson("/instructor/courses/$course->id", $form + ['short_description' => 'WordPress in 3 months'])->assertOk();
+        $course->fresh()->update(['status' => 'published', 'description' => "First line\n- a point\nLast & line"]);
+        $this->assertSame(['bn' => 'WordPress in 3 months', 'en' => 'WordPress in 3 months'], $shown()['summary']);
+        $this->assertSame([['text', 'First line'], ['item', 'a point'], ['text', 'Last & line']], array_map('array_values', $shown()['details']['about']['en']));
+        $this->assertStringEndsWith('…', CourseText::short(str_repeat('word ', 60)));
     }
 
     public function test_a_draft_without_lessons_is_saved(): void

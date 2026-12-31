@@ -31,16 +31,14 @@ export default function CourseHero({ course, mode }) {
                             {t(type.name)}
                         </span>
                         {course.label === 'best' && <span className="course-flag">★ {t(pageText.best)}</span>}
-                        {course.label === 'new' && (
-                            <span className="course-flag new">✦ {t(pageText.new)}</span>
-                        )}
+                        {course.label === 'new' && <span className="course-flag new">✦ {t(pageText.new)}</span>}
                         <span>
                             <i className={category.icon}></i> {t(category.name)}
                         </span>
                     </div>
 
                     <h1>{course.title}</h1>
-                    <p className="course-hero-about">{t(getCourseDetails(course).description)}</p>
+                    <p className="course-hero-about">{t(course.summary ?? getCourseDetails(course).description)}</p>
 
                     <div className="course-hero-info">
                         <span>
