@@ -10,5 +10,6 @@ export const courseCardText = {
     month: { bn: 'মাস', en: 'Month' },
     days: { bn: 'দিন', en: 'Days' },
     reviews: { bn: 'রিভিউ', en: 'reviews' },
+    noReviews: { bn: 'এখনো রিভিউ নেই', en: 'No reviews yet' },
     details: { bn: 'বিস্তারিত', en: 'Details' },
 };
