@@ -45,6 +45,24 @@
     font-size: 21px;
 }
 
+.admission-start {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+}
+
+.admission-mode {
+    min-width: 58px;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 14.5px;
+}
+
+.admission-start.chosen .admission-mode {
+    color: #ffffff;
+    font-weight: 700;
+}
+
 .admission-date {
     padding: 5px 12px;
     border-radius: 8px;

@@ -4,26 +4,34 @@ import { getBatches, isSelfPaced } from '../../../utils/courses';
 import { getOrdinal } from '../../../utils/ordinals';
 import './AdmissionBox.css';
 
-/* The batch of the chosen mode at the top of the page: when it starts, the times, the free seats and how long the
-   admission goes on. A course without own batches shows no seats: the common ones are not counted */
+/* The top of the page: when the online and the offline batch start, and of the chosen one the times, the free seats and
+   how long the admission goes on. A course without own batches shows no seats: the common ones are not counted */
 export default function AdmissionBox({ course, mode }) {
     const { t, toDigits, formatNumber } = useLanguage();
     const { box } = batches;
-    const list = isSelfPaced(course) ? [] : getBatches(course).filter(({ id }) => id === mode);
-    const batch = list.find(({ status }) => status === 'open') ?? list[0];
+    const list = isSelfPaced(course) ? [] : getBatches(course);
+    const findBatch = (id) => {
+        const same = list.filter((batch) => batch.id === id);
+        return same.find(({ status }) => status === 'open') ?? same[0];
+    };
+    const batch = findBatch(mode);
     if (!batch) return null;
 
     const isOpen = batch.status === 'open';
+    const starts = batches.list.map(({ id }) => findBatch(id)).filter((one) => one?.startDate);
     const hasSeats = batch.number && batch.seats;
 
     return (
         <div className="admission-box">
             <Item icon="fa-solid fa-calendar-check" title={t(box.start)}>
-                {batch.startDate && (
-                    <b className="admission-date">
-                        {batch.startDay && <span>{t(batch.startDay)}</span>} {t(batch.startDate)}
-                    </b>
-                )}
+                {starts.map((one) => (
+                    <span key={one.id} className={one === batch ? 'admission-start chosen' : 'admission-start'}>
+                        <span className="admission-mode">{t(one.name)}</span>
+                        <b className="admission-date">
+                            {one.startDay && <span>{t(one.startDay)}</span>} {t(one.startDate)}
+                        </b>
+                    </span>
+                ))}
             </Item>
 
             {batch.time && (
