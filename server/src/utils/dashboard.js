@@ -31,7 +31,7 @@ export async function openDashboard(user, page) {
 }
 
 /* Asks EduEx with the secret key. body may be a promise. Gives { response, answer }, or 503 when EduEx does not answer */
-async function callEduex(path, body) {
+async function callEduex(path, body, headers) {
     try {
         const response = await fetch(`${config.eduexUrl}${path}`, {
             method: 'POST',
@@ -39,6 +39,7 @@ async function callEduex(path, body) {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
                 'X-Dashboard-Key': config.dashboardKey,
+                ...headers,
             },
             body: JSON.stringify(await body),
             signal: AbortSignal.timeout(WAIT_FOR),
@@ -50,11 +51,11 @@ async function callEduex(path, body) {
     }
 }
 
-/* For everything that only works or does not work */
-export async function askDashboard(path, body) {
+/* For everything that only works or does not work. headers: more than the usual ones (optional) */
+export async function askDashboard(path, body, headers) {
     if (!hasDashboard) throw new ApiError(503, messages.serviceUnavailable);
 
-    const { response, answer } = await callEduex(path, body);
+    const { response, answer } = await callEduex(path, body, headers);
     if (!response.ok) {
         console.error(`EduEx answered ${response.status} to ${path}:`, answer.message);
         throw new ApiError(503, messages.serviceUnavailable);

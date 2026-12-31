@@ -3,14 +3,13 @@ import { Order } from '../../models/Order.js';
 import { User } from '../../models/User.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { checkForm, email, phone, text } from '../../utils/checkForm.js';
-import { isPasswordCorrect } from '../../utils/password.js';
+import { BCRYPT, isPasswordCorrect } from '../../utils/password.js';
 import { findOwnedCourses } from '../../utils/ownedCourses.js';
 import { toPlain } from '../../utils/toPlain.js';
 
 /* What changes in EduEx changes here too: the account, and the courses of a student (app/Site/AccountSync.php and
    OrderSync.php there). EduEx waits for the answer, so nothing here may ask EduEx */
 
-const BCRYPT = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
 const RULES = { name: text(2, 60), email, phone };
 
 /* PUT /api/admin/users/:id/account  { name, email, phone, passwordHash }: only what has changed.

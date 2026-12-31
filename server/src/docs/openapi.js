@@ -350,6 +350,12 @@ export const openApi = {
                 errors: [401],
             }),
         },
+        '/account/from-dashboard': {
+            post: request('Account', 'Sign in who is signed in as a student in the dashboard. "user" is null when nobody is', {
+                answer: object({ user: use('User') }),
+                errors: [503],
+            }),
+        },
         '/account/sign-out': { post: request('Account', 'Sign out') },
         '/account/wishlist/{courseId}': {
             put: request('Account', 'Add a course to the wishlist of the student', {

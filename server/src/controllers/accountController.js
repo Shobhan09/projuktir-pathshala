@@ -6,7 +6,8 @@ import { checkForm, email, oneOf, phone, realEmail, realPhone, text } from '../u
 import { askDashboard, hasDashboard, openDashboard } from '../utils/dashboard.js';
 import { confirmEmail, sendEmailCheck } from '../utils/emailCheck.js';
 import { readLanguage, sendSignedIn, sendWelcome } from '../utils/emails.js';
-import { checkPassword, hashPassword, isPasswordCorrect } from '../utils/password.js';
+import { oneAtATime } from '../utils/oneAtATime.js';
+import { BCRYPT, checkPassword, hashPassword, isPasswordCorrect } from '../utils/password.js';
 import { changePassword, sendResetLink } from '../utils/passwordReset.js';
 import { endSession, findSignedInUser, startSession } from '../utils/session.js';
 
@@ -136,6 +137,27 @@ export async function askVerifyEmail(request, response) {
     response.json({ user: user.toPublic() });
 }
 
+/* POST /api/account/from-dashboard: { user }. Who is signed in as a student in EduEx, but not here: signed in there
+   at /ppi-admin, or the cookie from here is too old. Both have the same address, so the browser sends us the cookies
+   of EduEx, and EduEx says who it is. user is null when it is nobody, or no student */
+export async function signInFromDashboard(request, response) {
+    response.set('Cache-Control', 'no-store');
+    let user = await findSignedInUser(request);
+    if (!user && hasDashboard && request.headers.cookie) {
+        user = await oneAtATime(`from dashboard ${request.headers.cookie}`, () => findInDashboard(request.headers.cookie));
+        if (user) startSession(response, user, false);
+    }
+    response.json({ user: user?.toPublic() ?? null });
+}
+
+async function findInDashboard(cookie) {
+    const ask = (body) => askDashboard('/api/site/session', body, { Cookie: cookie });
+    const { account, user } = await ask({});
+    if (account) return User.findById(account);
+    if (!user || !BCRYPT.test(user.passwordHash)) return null;
+    return addStudent(user, user.passwordHash, async ({ id }) => (await ask({ account: id })).account === id);
+}
+
 /* POST /api/account/sign-out */
 export function signOut(request, response) {
     endSession(response);
@@ -168,27 +190,34 @@ async function signInToDashboard(request, address) {
 
     const answer = await askDashboard('/api/site/sign-in', { email: address, password });
     if (answer.status === 'active') sendSignedIn(request, answer.user);
-    const user = answer.status === 'active' && answer.user.role === 'student' && (await addStudent(answer.user, address, password));
+    const user = answer.status === 'active' && answer.user.role === 'student' && (await linkStudent(answer.user, address, password));
     if (user) return { user };
     return answer.address ? { address: answer.address } : null;
 }
 
+async function linkStudent(student, address, password) {
+    return addStudent({ ...student, email: address }, await hashPassword(password), async ({ id }) => {
+        const answer = await askDashboard('/api/site/sign-in', { email: address, password, account: id });
+        return answer.status === 'active';
+    });
+}
+
 /* The account here belongs to the user that EduEx has already. From now on the password is only here.
+   link  tells EduEx the new account, and gives false when it says no
    Gives null when it did not work: the student still gets into the dashboard */
-async function addStudent({ name, phone: number }, address, password) {
+async function addStudent({ name, email: address, phone: number }, passwordHash, link) {
     const { value: mobile } = phone(String(number ?? ''));
     const isFree = mobile && !(await User.exists({ phone: mobile }));
     let user;
     try {
         user = await User.create({
             name,
-            email: address,
+            email: address.toLowerCase(),
             ...(isFree && { phone: mobile }), // the admin does not have to give one
             isInDashboard: true,
-            passwordHash: await hashPassword(password),
+            passwordHash,
         });
-        const answer = await askDashboard('/api/site/sign-in', { email: address, password, account: user.id });
-        if (answer.status === 'active') return user;
+        if (await link(user)) return user;
     } catch (error) {
         console.error('The student got no account on the website:', error.message);
     }
