@@ -5,7 +5,7 @@
 <div class="eduex-assignments-container">
     <div class="mb-4">
         <h3 class="eduex-greeting-title mb-1" style="font-size: 22px;">{{ $admission->exists ? 'Change the batch' : 'New batch' }}</h3>
-        <p class="text-muted mb-0 small">The admin checks it. After the approval the admission is open, until its last day or until all seats are taken.</p>
+        <p class="text-muted mb-0 small">The admin checks it. After the approval the admission is open, until its last day or until all seats are taken. A batch of the same course can be running at the same time.</p>
     </div>
     @if ($admission->status === 'rejected')
         <div class="alert alert-warning rounded-4"><strong>Please change:</strong> {{ $admission->reason }}</div>
