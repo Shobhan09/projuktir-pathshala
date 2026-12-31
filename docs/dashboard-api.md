@@ -221,7 +221,7 @@ confirms the cash orders. An online order is confirmed by itself.
   one) and the first order is `confirmed`.
 - A course from EduEx can have numbered batches (`batches: [{ name: 'WEB-05', mode, status, startDate, time, seats, seatsLeft }]`,
   `status`: `open`, `upcoming` or `full`). Then it is only sold while a batch of that kind is `open`, and the item of the
-  order has `batch`. A course without `batches` uses the dates of the section `batches`.
+  order has `batch`. A course without `batches` can be bought, but the website shows no dates and seats for it.
 - The prices come from the course: online and offline add `extraPrice` of the section `batches`.
 
 ## 5. What visitors send

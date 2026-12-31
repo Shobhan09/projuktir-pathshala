@@ -201,6 +201,8 @@ class SiteContent
                 'description' => $this->both($this->plain($course->description), $more['description_en'] ?? null),
                 'learn' => $this->pairs($course->objectives, $more['learn_en'] ?? null),
                 'tools' => $this->lines($more['tools'] ?? null),
+                'audience' => $this->pairs($more['audience'] ?? null, $more['audience_en'] ?? null),
+                'needs' => $this->pairs($course->requirements, $more['needs_en'] ?? null),
                 'modules' => $modules->all(),
                 'jobs' => $this->pairs($more['jobs'] ?? null, $more['jobs_en'] ?? null),
             ]),

@@ -8,10 +8,11 @@ import './SectionTabs.css';
 /* The section of every tab (server/src/content/layout.js) */
 const SECTIONS = { mentor: 'courseMentor', reviews: 'courseReviews', faq: 'courseFaq' };
 
-/* Tabs that stay on top. The tab of the block on the screen is blue. */
-export default function SectionTabs() {
+/* Tabs that stay on top. The tab of the block on the screen is blue.
+   hidden: the ids of the blocks this course does not have */
+export default function SectionTabs({ hidden = [] }) {
     const { t } = useLanguage();
-    const tabs = sectionTabs.filter(({ id }) => isShown(`courseDetails.${SECTIONS[id] || id}`));
+    const tabs = sectionTabs.filter(({ id }) => !hidden.includes(id) && isShown(`courseDetails.${SECTIONS[id] || id}`));
     const activeId = useActiveId(
         tabs.map((tab) => tab.id),
         180

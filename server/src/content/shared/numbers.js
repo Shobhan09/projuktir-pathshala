@@ -11,8 +11,8 @@ export const numbers = [
     {
         icon: 'fa-solid fa-layer-group',
         color: 'red',
-        number: 11,
-        suffix: { bn: 'টি', en: '' },
+        number: 12,
+        suffix: '+',
         text: { bn: 'প্রফেশনাল কোর্স', en: 'Professional Courses' },
     },
     {

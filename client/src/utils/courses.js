@@ -21,11 +21,11 @@ export function findType(id) {
     return courseTypes.find((type) => type.id === id);
 }
 
-/* What the course teaches: { description, learn, tools, modules, jobs }.
-   What the course does not have itself comes from its category. */
+/* What the course teaches: { description, learn, tools, audience, needs, modules, jobs }.
+   What the course does not have itself comes from its category, but not the tools: only the ones the teacher gave */
 export function getCourseDetails(course) {
     const details = categoryDetails.find((item) => item.id === course.category);
-    return { ...details, ...course.details };
+    return { ...details, tools: [], ...course.details };
 }
 
 /* /courses/advanced-excel-with-ai. Without a name of its own: /courses/3 */
@@ -84,16 +84,26 @@ export function getModes(course) {
         .map(({ id, name, startDate }) => ({ id, name, start: startDate }));
 }
 
+/* Without batches of its own the page of the course shows none. Recorded and free courses show "Start now" */
+export function showsBatches(course) {
+    return isSelfPaced(course) || Boolean(course.batches);
+}
+
 /* { ...the texts of online or offline, number, place, startDay, startDate, endDate, time, support, seats, seatsLeft,
      admissionEnds, daysLeft, status }
    status  "open", "upcoming", "full" or "closed"
    place   5 of WEB-05
-   number  WEB-05. A course without numbered batches has the dates of the section "batches"
+   number  WEB-05
+
+   A course without batches of its own can be bought, online and offline, but it has no dates, times and seats
 
    Two open batches of the same kind come one after the other. The server takes the same one (utils/prices.js) */
 export function getBatches(course) {
     if (!course.batches) {
-        return batches.list.map((batch) => ({ ...batch, status: 'open' }));
+        return batches.list.map(({ id, type, name, title, extraPrice }) => ({
+            ...{ id, type, name, title, extraPrice },
+            status: 'open',
+        }));
     }
     const firstOpen = (mode) => course.batches.find((batch) => batch.mode === mode && batch.status === 'open');
 
@@ -124,7 +134,7 @@ export function getPrices(course, mode) {
 /* Open batches (with seats left) and upcoming batches announced in the dashboard: [{ course, batch, price }] */
 export function getOpenBatches() {
     return courses
-        .filter((course) => !isSelfPaced(course))
+        .filter((course) => !isSelfPaced(course) && course.batches)
         .sort((a, b) => (b.addedOrder ?? 0) - (a.addedOrder ?? 0))
         .flatMap((course) =>
             getBatches(course)

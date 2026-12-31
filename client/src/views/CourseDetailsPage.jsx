@@ -8,7 +8,7 @@ import { batches, pageText, studentVideos, seminarText } from '../content/sectio
 import { isShown } from '../utils/places';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useToast } from '../hooks/useToast';
-import { findCourseAt, getBatches, getModes, getPrices } from '../utils/courses';
+import { findCourseAt, getBatches, getModes, getPrices, showsBatches } from '../utils/courses';
 import Button from '../components/Button/Button';
 import Container from '../components/Container/Container';
 import EmptyMessage from '../components/EmptyMessage/EmptyMessage';
@@ -59,7 +59,7 @@ function CourseDetails({ course }) {
     const isClosed = modes.length === 0; // no batch is open right now
     const [chosen, setMode] = useState(modeInCart);
     // online, offline or recorded. The price of a closed course is the one of its next batch
-    const mode = modes.includes(chosen) ? chosen : modes[0] ?? getBatches(course)[0]?.id ?? 'online';
+    const mode = modes.includes(chosen) ? chosen : (modes[0] ?? getBatches(course)[0]?.id ?? 'online');
     const [toast, showToast] = useToast();
 
     usePageTitle({
@@ -82,11 +82,13 @@ function CourseDetails({ course }) {
             <Container className="course-details">
                 {/* Left: everything about the course */}
                 <div className="course-details-main">
-                    {isShown('courseDetails.sectionTabs') && <SectionTabs />}
+                    {isShown('courseDetails.sectionTabs') && <SectionTabs hidden={showsBatches(course) ? [] : ['batches']} />}
                     {isShown('courseDetails.overview') && <Overview course={course} />}
-                    {isShown('courseDetails.curriculum') && <Curriculum course={course} onEnroll={() => enroll(mode)} />}
-                    {isShown('courseDetails.batches') && <Batches course={course} onEnroll={enroll} />}
-                    {isShown('courseDetails.requirements') && <Requirements />}
+                    {isShown('courseDetails.curriculum') && (
+                        <Curriculum course={course} onEnroll={() => enroll(mode)} />
+                    )}
+                    {isShown('courseDetails.batches') && showsBatches(course) && <Batches course={course} onEnroll={enroll} />}
+                    {isShown('courseDetails.requirements') && <Requirements course={course} />}
                     {isShown('courseDetails.courseMentor') && <CourseMentor course={course} />}
                     {isShown('courseDetails.career') && <Career course={course} />}
                     {isShown('courseDetails.courseReviews') && <CourseReviews course={course} />}

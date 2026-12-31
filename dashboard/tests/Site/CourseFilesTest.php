@@ -105,6 +105,29 @@ class CourseFilesTest extends TestCase
         $this->assertStringEndsWith('…', CourseText::short(str_repeat('word ', 60)));
     }
 
+    public function test_the_page_has_only_the_lists_the_teacher_gave(): void
+    {
+        $course = $this->course();
+        $form = ['title' => 'Draft', 'visibility' => 'public', 'pricing_model' => 'free', 'status' => 'draft'];
+        $shown = function () use ($course) {
+            Course::whereKey($course->id)->update(['status' => 'published']);
+            $details = collect($this->getJson('/api/site-content')->assertOk()->json('courses'))->firstWhere('id', $course->id)['details'] ?? [];
+
+            return array_intersect_key($details, array_flip(['tools', 'audience', 'needs']));
+        };
+        $this->assertSame([], $shown());
+
+        $this->actingAs($this->teacher)->get("/instructor/courses/$course->id/edit")->assertOk()
+            ->assertSee('name="course_audience"', false)->assertSee('name="course_tools"', false);
+        $lists = ['course_audience' => "Beginners\r\n\r\nStudents", 'course_tools' => "Canva\nFigma", 'requirements' => 'A laptop'];
+        $this->putJson("/instructor/courses/$course->id", $form + $lists)->assertOk();
+        $both = fn (string $text) => ['bn' => $text, 'en' => $text];
+        $this->assertEquals(['tools' => ['Canva', 'Figma'], 'audience' => [$both('Beginners'), $both('Students')], 'needs' => [$both('A laptop')]], $shown());
+
+        $this->putJson("/instructor/courses/$course->id", $form + ['course_audience' => '', 'course_tools' => '', 'requirements' => ''])->assertOk();
+        $this->assertSame([], $shown());
+    }
+
     public function test_a_draft_without_lessons_is_saved(): void
     {
         $course = $this->course();

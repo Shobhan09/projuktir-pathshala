@@ -47,6 +47,12 @@
     margin-right: 6px;
 }
 
+/* The title of a card of the hero section */
+.ticker-track b {
+    margin-right: 4px;
+    font-weight: 700;
+}
+
 .ticker:hover .ticker-track {
     animation-play-state: paused;
 }

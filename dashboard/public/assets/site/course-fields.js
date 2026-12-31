@@ -1,4 +1,4 @@
-/* The short description, and a promo video as a link: app/Site/AddCourseFields.php. The form itself is
+/* The short description, the lists, and a promo video as a link: app/Site/AddCourseFields.php. The form itself is
    assets/front/js/instructor/course-builder.js, it does not know them */
 (() => {
     const link = document.getElementById('introVideoLink');
@@ -24,6 +24,10 @@
         const form = original.data;
         if (!(form instanceof FormData) || !form.has('topics_json')) return;
         form.set(link.name, link.value.trim());
+        ['courseAudience', 'courseTools'].forEach((id) => {
+            const list = document.getElementById(id);
+            form.set(list.name, list.value.trim());
+        });
         form.set(text.name, text.value.replace(/\s+/g, ' ').trim());
     });
 })();

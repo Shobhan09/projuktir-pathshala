@@ -149,8 +149,8 @@ website needs its new version first); the number in the menu is how many are not
 
 The website shows the numbered batches that are open or upcoming, and sells one online and one offline batch of a course
 at a time: the lowest number that is open. While none is open, the course can not be ordered. The order and its emails
-have the batch, and after the payment also the roll number. A course without a code keeps the dates of "Upcoming
-batches" in "Edit website", which are the same for all courses.
+have the batch, and after the payment also the roll number. A course without batches
+can be bought too, but the website shows no batches, dates and seats for it.
 
 **Roll numbers** look like `PPI-12260026`: PPI, the month and year, and a serial number that never starts again. A
 student gets one with the first paid course, for all courses. A number is never used twice, also when the student is

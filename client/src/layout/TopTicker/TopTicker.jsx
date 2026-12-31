@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import { tickerItems } from '../../content/sections';
+import { hero, tickerItems } from '../../content/sections';
 import './TopTicker.css';
 
 const PIXELS_PER_SECOND = 35;
 
+/* The cards of the hero section and then the items of the strip itself */
 export default function TopTicker() {
     const { t } = useLanguage();
     const groupRef = useRef(null);
@@ -21,11 +22,12 @@ export default function TopTicker() {
         return () => observer.disconnect();
     }, []);
 
-    /* The items are repeated, so the strip is never empty on a wide screen */
-    const repeatedItems = [...tickerItems, ...tickerItems, ...tickerItems, ...tickerItems];
+    /* The items are shown twice, so the strip is never empty on a wide screen */
+    const allItems = [...hero.cards, ...tickerItems];
+    const repeatedItems = [...allItems, ...allItems];
     const items = repeatedItems.map((item, index) => (
         <span key={index}>
-            <i className={item.icon}></i> {t(item.text)}
+            <i className={item.icon}></i> {item.title && <b>{t(item.title)}</b>} {t(item.text)}
         </span>
     ));
 

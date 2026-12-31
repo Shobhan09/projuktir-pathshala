@@ -5,11 +5,11 @@ import { getOrdinal } from '../../../utils/ordinals';
 import './AdmissionBox.css';
 
 /* The top of the page: when the online and the offline batch start, and of the chosen one the times, the free seats and
-   how long the admission goes on. A course without own batches shows no seats: the common ones are not counted */
+   how long the admission goes on. A course without batches of its own has no box */
 export default function AdmissionBox({ course, mode }) {
     const { t, toDigits, formatNumber } = useLanguage();
     const { box } = batches;
-    const list = isSelfPaced(course) ? [] : getBatches(course);
+    const list = isSelfPaced(course) || !course.batches ? [] : getBatches(course);
     const findBatch = (id) => {
         const same = list.filter((batch) => batch.id === id);
         return same.find(({ status }) => status === 'open') ?? same[0];

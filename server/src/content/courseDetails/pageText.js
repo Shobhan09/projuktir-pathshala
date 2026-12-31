@@ -142,8 +142,7 @@ export const curriculum = {
     },
 };
 
-/* A course with numbered batches (WEB-05) has its own dates, times and seats from "Batches" in the dashboard. The ones
-   of this list are for the courses without.
+/* The dates, times and seats are the ones of the batches of a course (WEB-05), from "Batches" in the dashboard.
    extraPrice is added to the price of the course (campus facilities).
    recorded: the name of the way to learn of the recorded and free courses */
 export const batches = {
@@ -186,10 +185,6 @@ export const batches = {
             type: 'live',
             name: { bn: 'অনলাইন', en: 'Online' },
             title: { bn: 'লাইভ ক্লাস', en: 'Live classes' },
-            startDate: { bn: '১৬ জানুয়ারি ২০২৭', en: '16 January 2027' },
-            time: { bn: 'শনি, সোম, বুধ · রাত ৮:৩০–১০:০০', en: 'Sat, Mon, Wed · 8:30–10:00 PM' },
-            seatsLeft: 8,
-            seats: 40,
             extraPrice: 0,
         },
         {
@@ -197,10 +192,6 @@ export const batches = {
             type: 'offline',
             name: { bn: 'অফলাইন', en: 'Offline' },
             title: { bn: 'ক্যাম্পাসে ক্লাস', en: 'Classes on campus' },
-            startDate: { bn: '২২ জানুয়ারি ২০২৭', en: '22 January 2027' },
-            time: { bn: 'শুক্র ও শনি · সকাল ১০:০০–১:০০', en: 'Fri & Sat · 10:00 AM–1:00 PM' },
-            seatsLeft: 5,
-            seats: 25,
             extraPrice: 1000,
         },
     ],
@@ -219,35 +210,17 @@ export const batches = {
     },
 };
 
+/* The titles. The items are the ones of each course: "Who This Course Is For" and "Course Requirements" in its form */
 export const requirements = [
     {
         icon: 'fa-solid fa-users',
         color: 'blue',
         title: { bn: 'কাদের জন্য এই কোর্স', en: 'Who this course is for' },
-        items: [
-            { bn: 'একদম নতুন যারা শুরু করতে চান', en: 'Complete beginners who want to start' },
-            { bn: 'শিক্ষার্থী ও সদ্য গ্র্যাজুয়েট', en: 'Students and recent graduates' },
-            {
-                bn: 'চাকরির পাশাপাশি দক্ষতা বাড়াতে চান যারা',
-                en: 'Professionals building skills alongside work',
-            },
-            { bn: 'ফ্রিল্যান্সিং ক্যারিয়ার গড়তে আগ্রহী', en: 'Anyone aiming for a freelancing career' },
-            { bn: 'নিজের ব্যবসা অনলাইনে বড় করতে চান যারা', en: 'Business owners growing online' },
-        ],
     },
     {
         icon: 'fa-solid fa-laptop',
         color: 'red',
         title: { bn: 'শুরু করতে যা লাগবে', en: 'What you need to start' },
-        items: [
-            {
-                bn: 'কম্পিউটার বা ল্যাপটপ (না থাকলে ক্যাম্পাস ল্যাব)',
-                en: 'A computer or laptop (or use our campus lab)',
-            },
-            { bn: 'ইন্টারনেট সংযোগ', en: 'An internet connection' },
-            { bn: 'কম্পিউটারের প্রাথমিক ধারণা', en: 'Basic computer knowledge' },
-            { bn: 'প্রতিদিন ১–২ ঘণ্টা অনুশীলনের আগ্রহ', en: 'Willingness to practise 1–2 hours a day' },
-        ],
     },
 ];
 

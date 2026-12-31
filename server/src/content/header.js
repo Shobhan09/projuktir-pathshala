@@ -1,5 +1,6 @@
 /* Moving strip, main menu and header buttons */
 
+/* The strip shows the cards of the hero section first (content/home/hero.js), so both say the same. These come after them */
 export const tickerItems = [
     {
         icon: 'fa-solid fa-phone',
@@ -7,18 +8,6 @@ export const tickerItems = [
             bn: 'ভর্তি ও কোর্সের বিস্তারিত জানতে যোগাযোগ করুন',
             en: 'Contact Us for Admission & Course Details',
         },
-    },
-    {
-        icon: 'fa-solid fa-gift',
-        text: { bn: '১২.১২ — আসছে একটি বিশেষ ইভেন্ট!', en: '12.12 — A Special Event Is Coming!' },
-    },
-    {
-        icon: 'fa-solid fa-graduation-cap',
-        text: { bn: '১১টি প্রফেশনাল কোর্স', en: '11 Professional Courses' },
-    },
-    {
-        icon: 'fa-solid fa-laptop',
-        text: { bn: 'অফলাইন · অনলাইন · রেকর্ডেড', en: 'Offline · Online · Recorded' },
     },
 ];
 

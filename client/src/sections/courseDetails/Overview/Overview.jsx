@@ -59,7 +59,7 @@ export default function Overview({ course }) {
                 ))}
             </div>
 
-            <p className="tools-title">{t(overview.toolsTitle)}</p>
+            {details.tools.length > 0 && <p className="tools-title">{t(overview.toolsTitle)}</p>}
             <div className="tools">
                 {details.tools.map((tool) => (
                     <span key={tool}>
