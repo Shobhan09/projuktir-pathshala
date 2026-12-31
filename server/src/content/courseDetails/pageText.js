@@ -14,6 +14,7 @@ export const pageText = {
     updated: { bn: 'আপডেট: ডিসেম্বর ২০২৬', en: 'Updated: December 2026' },
     mentor: { bn: 'মেন্টর', en: 'Mentor' },
     reviews: { bn: 'রিভিউ', en: 'reviews' },
+    noReviews: { bn: 'এখনো রিভিউ নেই', en: 'No reviews yet' },
     free: { bn: 'ফ্রি', en: 'FREE' },
     discount: { bn: 'ছাড়', en: 'OFF' },
     best: { bn: 'বেস্টসেলার', en: 'Bestseller' },
@@ -72,13 +73,11 @@ export const enrollCard = {
 
 export const overview = {
     title: { bn: 'কোর্স ওভারভিউ', en: 'Course Overview' },
-    video: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
     videoTag: { bn: 'ভিডিও পরিচিতি', en: 'Video intro' },
     videoText: {
         bn: 'ভর্তির আগে দেখে নিন পুরো কোর্সে কী কী থাকছে',
         en: 'See everything this course covers before you enrol',
     },
-    videoLength: { bn: '৩:২৪ মিনিট', en: '3:24 min' },
     learnTitle: { bn: 'এই কোর্সে যা শিখবেন', en: 'What you will learn' },
     toolsTitle: { bn: 'যেসব টুলস শিখবেন', en: 'Tools you will learn' },
     benefits: [
@@ -123,9 +122,8 @@ export const overview = {
 
 export const curriculum = {
     title: { bn: 'কোর্স কারিকুলাম', en: 'Course Curriculum' },
-    freeLessons: 2,
-    video: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
     modules: { bn: 'টি মডিউল', en: ' modules' },
+    freeVideo: { bn: 'টি ফ্রি ভিডিও', en: ' free video' },
     freeVideos: { bn: 'টি ফ্রি ভিডিও', en: ' free videos' },
     openAll: { bn: 'সব খুলুন', en: 'Expand all' },
     closeAll: { bn: 'সব বন্ধ করুন', en: 'Collapse all' },
@@ -238,13 +236,9 @@ export const requirements = [
 
 export const courseMentor = {
     title: { bn: 'আপনার মেন্টর', en: 'Your Mentor' },
-    about: {
-        bn: 'ইন্ডাস্ট্রিতে বহু বছরের অভিজ্ঞতাসম্পন্ন মেন্টর। দেশি-বিদেশি ক্লায়েন্টের সাথে কাজ করেছেন এবং হাজারো শিক্ষার্থীকে হাতে-কলমে শিখিয়েছেন।',
-        en: 'A mentor with many years of industry experience who has worked with local and international clients and taught thousands of students hands-on.',
-    },
     rating: { bn: 'রেটিং', en: 'rating' },
     taught: { bn: 'শিক্ষার্থী শিখিয়েছেন', en: 'students taught' },
-    experience: { bn: '৮+ বছর অভিজ্ঞতা', en: '8+ years experience' },
+    experience: { bn: 'অভিজ্ঞতা', en: 'experience' }, // after the years of the mentor
 };
 
 export const career = {
@@ -261,6 +255,7 @@ export const career = {
 export const courseReviews = {
     title: { bn: 'শিক্ষার্থীদের রিভিউ', en: 'Student Reviews' },
     basedOn: { bn: 'টি রিভিউয়ের ভিত্তিতে', en: ' reviews' },
+    empty: { bn: 'এই কোর্সে এখনো কোনো রিভিউ নেই।', en: 'This course has no reviews yet.' },
     list: [
         {
             name: { bn: 'সাদিয়া রহমান', en: 'Sadia Rahman' },

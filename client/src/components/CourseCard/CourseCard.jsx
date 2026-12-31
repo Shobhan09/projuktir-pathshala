@@ -76,11 +76,17 @@ export default function CourseCard({ course, order = 0, onWishlistChange }) {
                 </div>
 
                 <div className="course-rating">
-                    <b>{course.rating.toFixed(1)}</b>
-                    <Stars rating={course.rating} />
-                    <small>
-                        ({formatNumber(course.reviews)} {t(text.reviews)})
-                    </small>
+                    {course.reviews > 0 ? (
+                        <>
+                            <b>{course.rating.toFixed(1)}</b>
+                            <Stars rating={course.rating} />
+                            <small>
+                                ({formatNumber(course.reviews)} {t(text.reviews)})
+                            </small>
+                        </>
+                    ) : (
+                        <small>{t(text.noReviews)}</small>
+                    )}
                 </div>
 
                 <div className="course-mentor">

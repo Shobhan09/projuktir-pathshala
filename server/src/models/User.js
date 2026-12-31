@@ -4,7 +4,7 @@ const userSchema = new Schema(
     {
         name: { type: String, required: true },
         email: { type: String, required: true, unique: true },
-        phone: { type: String, required: true, unique: true }, // always 01XXXXXXXXX
+        phone: { type: String, unique: true }, // always 01XXXXXXXXX. Only a student the admin added in EduEx can have none
         passwordHash: { type: String, required: true, select: false },
         passwordChangedAt: Date, // who signed in before it has to sign in again
         resetHash: { type: String, select: false }, // of the link in the email, see utils/passwordReset.js
@@ -27,7 +27,7 @@ const userSchema = new Schema(
 
 /* What the browser may know about the user */
 userSchema.methods.toPublic = function () {
-    const { id, name, email, phone, role, subject } = this;
+    const { id, name, email, phone = '', role, subject } = this;
     const status = this.mustVerifyEmail ? 'unverified' : this.status;
     return { id, name, email, phone, role, status, subject, wishlist: [...(this.wishlist ?? [])] };
 };

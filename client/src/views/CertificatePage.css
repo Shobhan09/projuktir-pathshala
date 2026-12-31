@@ -1,0 +1,64 @@
+/* =========================================================
+   /verify-certificate
+   ========================================================= */
+
+.certificate-check {
+    max-width: 620px;
+    margin: 0 auto;
+    padding: 30px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: #fff;
+    box-shadow: var(--shadow);
+}
+
+.certificate-check form .button {
+    width: 100%;
+    margin-top: 18px;
+    justify-content: center;
+}
+
+.certificate-answer {
+    margin-top: 24px;
+    padding: 22px;
+    border-radius: var(--radius);
+}
+
+.certificate-answer.real {
+    background: #ecfdf3;
+    color: #14532d;
+}
+
+.certificate-answer.unknown {
+    background: #fef2f2;
+    color: #991b1b;
+}
+
+.certificate-answer h2 {
+    font-size: 20px;
+    color: inherit;
+}
+
+.certificate-answer p {
+    margin-top: 6px;
+}
+
+.certificate-answer dl {
+    margin: 14px 0 0;
+}
+
+.certificate-answer dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 9px 0;
+    border-top: 1px solid #14532d22;
+}
+
+.certificate-answer dd {
+    margin: 0;
+    color: var(--ink);
+    font-weight: 600;
+    text-align: right;
+    overflow-wrap: anywhere;
+}

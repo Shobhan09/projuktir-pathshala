@@ -10,6 +10,7 @@ import { User } from '../../models/User.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { checkForm, oneOf, text } from '../../utils/checkForm.js';
 import { getMentors } from '../../utils/lists.js';
+import { findOwnedCourses } from '../../utils/ownedCourses.js';
 import { readWords } from '../../utils/readWords.js';
 import { toPlain } from '../../utils/toPlain.js';
 
@@ -129,12 +130,12 @@ export async function changeOrder(request, response) {
             throw error.code === 11000 ? new ApiError(409, messages.paymentUsed) : error;
         });
     if (!old) throw new ApiError(404, messages.notFound);
-    const [order, confirmed] = await Promise.all([
-        Order.findById(old._id).lean(),
-        Order.find({ user: old.user, status: 'confirmed' }).select('items').lean(),
-    ]);
-    const courses = confirmed.flatMap(({ items }) => items.map(({ courseId }) => courseId));
-    response.json({ item: toPlain(order), before: old.status, courses: [...new Set(courses)] });
+    // Confirmed again: also the course that was closed alone counts again
+    if (old.status !== form.status && old.items.some(({ isClosed }) => isClosed)) {
+        await Order.updateOne({ _id: old._id }, { items: old.items.map(({ isClosed, ...item }) => item) });
+    }
+    const [order, courses] = await Promise.all([Order.findById(old._id).lean(), findOwnedCourses(old.user)]);
+    response.json({ item: toPlain(order), before: old.status, courses });
 }
 
 /* PUT /api/admin/users/:id  { status }: "active" accepts a teacher */

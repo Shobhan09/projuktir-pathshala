@@ -30,9 +30,11 @@ export default function SearchItem({ course, query, isActive }) {
                 ) : (
                     <span>৳{formatNumber(course.price)}</span>
                 )}
-                <small>
-                    <i className="fa-solid fa-star"></i> {toDigits(course.rating)}
-                </small>
+                {course.reviews > 0 && (
+                    <small>
+                        <i className="fa-solid fa-star"></i> {toDigits(course.rating)}
+                    </small>
+                )}
             </span>
         </SmartLink>
     );

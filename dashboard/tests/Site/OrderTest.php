@@ -7,6 +7,7 @@ use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Payment;
 use App\Models\User;
+use App\Site\OrderSync;
 use App\Site\SiteMail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -82,7 +83,7 @@ class OrderTest extends TestCase
         $this->assertSame(['completed'], $this->statuses($logo));
 
         // The admin closed it under "Enrollments": the next visit does not open it again
-        $enrollment->update(['status' => 'cancelled']);
+        OrderSync::without(fn () => $enrollment->update(['status' => 'cancelled'])); // with the website: SyncTest
         $this->website('/api/site/accounts/'.str_repeat('b', 24), ['isNew' => false, 'role' => 'student', 'name' => 'S', 'email' => 's@company.com', 'phone' => '01733662435', 'courses' => [$logo]])->assertOk();
         $this->assertSame(['cancelled'], $this->statuses($logo));
     }

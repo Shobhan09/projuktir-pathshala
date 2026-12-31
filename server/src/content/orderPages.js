@@ -33,6 +33,10 @@ export const checkoutPage = {
     phone: { bn: 'মোবাইল নম্বর', en: 'Mobile Number' },
     paymentTitle: { bn: 'পেমেন্ট', en: 'Payment' },
     chooseMethod: { bn: 'কীভাবে পেমেন্ট করবেন?', en: 'How will you pay?' },
+    noMethod: {
+        bn: 'এখন কোনো পেমেন্ট চালু নেই। একটু পরে আবার চেষ্টা করুন, অথবা হটলাইনে কল করুন।',
+        en: 'No payment is open right now. Please try again later, or call our hotline.',
+    },
     paymentMethods: [
         {
             id: 'cash',
@@ -44,6 +48,17 @@ export const checkoutPage = {
             logo: '/images/payment/cash.png',
             color: '#137a38',
             button: { bn: 'অর্ডার সম্পন্ন করুন', en: 'Place Order' },
+        },
+        {
+            id: 'bkash',
+            name: { bn: 'বিকাশ পেমেন্ট', en: 'bKash Payment' },
+            text: {
+                bn: 'বিকাশের নিরাপদ পেজে আপনার বিকাশ নম্বর থেকে পেমেন্ট করুন। ভর্তি সাথে সাথে নিশ্চিত হবে।',
+                en: 'Pay from your bKash number on the secure page of bKash. Your admission is confirmed at once.',
+            },
+            logo: '/images/payment/bkash.png',
+            color: '#e2136e',
+            button: { bn: 'বিকাশ দিয়ে পেমেন্ট করুন', en: 'Pay with bKash' },
         },
         {
             id: 'eps',
@@ -72,6 +87,10 @@ export const checkoutPage = {
             ],
         },
     ],
+    testNote: {
+        bn: 'টেস্ট মোড: এখানে আসল টাকা কাটা হবে না।',
+        en: 'Test mode: no real money is taken.',
+    },
     servicesTitle: { bn: 'EPS এ যেগুলো দিয়ে পেমেন্ট করা যায়', en: 'You can pay on EPS with' },
     paymentFailed: {
         bn: 'পেমেন্টটি সম্পন্ন হয়নি। আবার চেষ্টা করুন, অথবা ক্যাশ পেমেন্ট বেছে নিন।',
@@ -118,8 +137,8 @@ export const ordersPage = {
     confirmed: { bn: 'ভর্তি নিশ্চিত', en: 'Confirmed' },
     cancelled: { bn: 'বাতিল', en: 'Cancelled' },
     cancelledText: {
-        bn: 'পেমেন্টটি মেলানো যায়নি। সাহায্যের জন্য হটলাইনে কল করুন।',
-        en: 'We could not find the payment. Please call our hotline for help.',
+        bn: 'এই অর্ডারটি বাতিল হয়েছে। সাহায্যের জন্য হটলাইনে কল করুন।',
+        en: 'This order was cancelled. Please call our hotline for help.',
     },
     empty: { bn: 'এখনো কোনো কোর্স নেননি', en: 'You have no courses yet' },
     emptyText: { bn: 'আজই একটি কোর্স দিয়ে শুরু করুন।', en: 'Start with a course today.' },

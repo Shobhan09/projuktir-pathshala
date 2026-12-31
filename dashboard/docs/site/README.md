@@ -58,6 +58,9 @@ off; the arrows change the order. Without any video there the whole part is left
 
 The dashboard has no public website of its own any more: `/`, `/courses`, `/blog` … go to the same page of
 `WEBSITE_URL` (`app/Site/ToWebsite.php`), so signing out ends on our website.
+That is also so for a signed in student: courses are bought on the website. `/verify-certificate` is a page of the website.
+A wrong address shows the 404 page of the website, and 403, 419, 429, 500 and 503 a page that looks like it
+(`app/Site/ErrorPages.php`).
 
 **Staff sign in at `/ppi-admin`**, like `/wp-admin` of WordPress. Who is signed in already goes on to the
 dashboard.
@@ -88,16 +91,23 @@ here signs out on the website too.
 
 1. A new teacher first opens the link in our email (`server/src/utils/emailCheck.js`), and is then signed in here. The
    dashboard is locked until the approval (`app/Site/LockedTeacher.php`, also for the API of the apps): there is only
-   "under review" and a form with the full name, NID number and documents (`app/Site/TeacherFormController.php`).
-   **Instructors > Application Form** turns the form on or off and has the names of the documents. The form is on the
+   "under review" and a form (`app/Site/TeacherFormController.php`) with the name, phone, own selfie and 30 second
+   video, NID or passport, bank statement of the last 90 days, TIN, address proof (a bill of this month or a statement), CV,
+   WhatsApp, a link to an older video, a note and the tick for the Privacy Policy and Terms. The video is sent before the rest.
+   **Instructors > Application Form** turns the form on or off, and makes each of these required, optional or not asked. The form is on the
    page of the teacher, and **Pending Instructors** shows who has sent it. "Approve" unlocks the dashboard. "Reject" shows the
-   reason, and the teacher can send the form again. Both send an email. The number is encrypted with `APP_KEY`, and the files are
+   reason, and the teacher can send the form again. Both send an email. The numbers are encrypted with `APP_KEY`, and the files are
    in `storage/app/private/site-teacher-forms`: only who may approve instructors can open them.
 2. Teachers add their courses in their dashboard here. A new course is in **Courses > Pending Courses** until the
    admin approves it.
 3. **Edit website > Orders** has the orders of the website. "Confirm" opens the course in the dashboard of the
    student at once, and a later "Cancel" closes it again. What the student did there is kept (`app/Site/OrderedCourses.php`).
    A course the admin closed in **Enrollments** stays closed until an order for it is confirmed again.
+   A confirmed order is also a payment here, one for each course (`app/Site/OrderPayments.php`): the student sees it under
+   **Transaction** with a receipt to print, the admin in **Payments**, **Reports** and the revenue. Cancelling the order makes it "Refunded". The
+   teacher of the course gets a share of what was paid (`app/Site/TeacherShare.php`), 15% at the start: **Revenue Settings** has the part
+   of the institute, 85%. A change there counts for new payments. A refund takes the share back, a sandbox test gives none.
+   Once after the update to v1.25, for the older orders: `php artisan site:add-payments`.
 
 Both sides need `WEBSITE_KEY` = `DASHBOARD_KEY`, the API of the website needs `EDUEX_URL`, and `APP_URL` here has to
 be the address the browser uses. These accounts have no password here, so the apps do not work with them until they
@@ -161,6 +171,37 @@ The teachers have "Batches" for their own courses, the students see both on thei
 | EPS: "Success" in the address counted as paid        | `EpsReturn.php`                                   |
 | The picture of an admin without a photo was missing  | `public/assets/images/avatar-1.png` (a new file)  |
 
+## EPS and bKash: on, off, sandbox and live
+
+**Settings > Payment Gateways > EPS** and **bKash** decide how the students pay on the website. Each has its own
+switch and its own two accounts (`GatewaySettings.php`, `AddGatewayForms.php`,
+`GatewayController.php`). Both accounts are kept there, encrypted with the `APP_KEY`, and one click changes between them. The
+website asks for them at `/api/site/payment-settings` with the secret key; the `EPS_...` lines of its `.env` do nothing.
+
+- **Sandbox** takes no real money. On the real website only the email addresses under "Who may test" see it.
+- An order keeps the account it was made with, also after a change. A test has a badge in **Orders**, and a note in its payment.
+- "Save and check the connection" only signs in, it makes no payment. For bKash the website does it
+  (`server/src/utils/bkash.js`): bKash allows two sign ins in an hour, and closes for an hour after more. So a refused
+  account is asked again after 30 minutes, or at once after a field changed.
+- With a new `APP_KEY` both accounts have to be typed again.
+
+## A change here is also a change on the website
+
+The website is told first. When it refuses or does not answer, nothing changes here, and the message says why
+(`WebsiteApi.php`). Tests: `tests/Site/SyncTest.php` and `server/test/sync.test.js`.
+
+- **People** (`AccountSync.php`): name, email, phone, password and deleting. A new password signs the person out of the
+  website on every device. The password is only on the website.
+- **Enrollments and Payments** (`OrderSync.php`): "Cancel" or "Refund" closes that course of the order, and the student can
+  buy it again. The order is cancelled when no course of it is open. A closed course is also a refunded payment. Approving
+  it again opens it again. "Pending" pages say how many orders of the website wait (`AddPendingOrders.php`).
+- **Coupons** (`CouponAnswer.php`): work in the checkout, once for each student.
+- **Payment Gateways > Offline**: off means no "Cash" on the website. The website sees it after 5 seconds.
+- **Reviews** (`StudentReviewController.php`): students write them in "Reviews". They are on the page of the course after
+  the approval, and wait again after a change.
+- Pages that do nothing for the website are not in the menus (`HideUnused.php`), but still open with their address.
+  `WEBSITE_SHOW_UNUSED=true` shows them.
+
 ## Settings (.env)
 
 | Setting       | Value                                                                       |
@@ -187,7 +228,7 @@ every sign in (a teacher also sees the course), and the link of
 (`app/Site/SignInEmail.php`). 
 `WEBSITE_OFFICE_EMAIL` of the `.env` is the main address of the office. It gets a notice of its own whenever a student,
 teacher or admin signs up or in (`app/Site/OfficeNotice.php`): name, role, email address, time, place and device. It also gets one for
-every new order of the website: a cash order at once, an EPS order when it is paid.
+every new order of the website: a cash order at once, an EPS or bKash order when it is paid.
 The messages of the contact page go to `WEBSITE_CONTACT_EMAIL`. Without it they go to `info@projuktirpathshala.com` (`config/website.php`).
 Who wrote the message and gave an email address gets a thank you, in the language of the website (`message-received`).
 A student gets an email after ordering, and when the order is confirmed or cancelled, in the language of the website on the day

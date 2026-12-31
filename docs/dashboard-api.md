@@ -161,7 +161,7 @@ The fields of every list, with comments: [`server/src/models/`](../server/src/mo
   `24`, when it is still free: EduEx does that.
 - **courses:** `category` is an id of `courseCategories`. `type` is `live`, `offline`, `video` or
   `free`. `price` is 0 for a free course. `details` (`description`, `learn`, `tools`, `modules`,
-  `jobs`) is optional: what is not there comes from `categoryDetails`. `video` and `freeVideos` are optional.
+  `jobs`) is optional: what is not there comes from `categoryDetails`. `video` and `freeVideos` are optional. `freeLessons` are the classes with "Free preview" (`module`, `lesson`, `video`), `stars` how many gave 5, 4, 3, 2 and 1 star.
 - **posts:** `category` is an id of `blogCategories`, `author` the id of a mentor, `courseId` the id
   of a course. `date` is `2026-12-19`. Deleting a post also deletes its comments.
 - **offers:** either `everyYear: { start: '12-01', end: '12-31' }` or
@@ -200,8 +200,8 @@ content.image = item.url; // "/uploads/1a2b3c.webp": save the url as it is
 ## 4. Orders
 
 A course of the type `live` or `offline` is bought online or offline, one of the type `video` or `free` only
-as recorded. The student pays in cash at the campus or online with EPS. Our team
-confirms the cash orders. An EPS order is confirmed by itself.
+as recorded. The student pays in cash at the campus or online with EPS or bKash. Our team
+confirms the cash orders. An online order is confirmed by itself.
 
 | Request                            | What it does                                          |
 | ---------------------------------- | ----------------------------------------------------- |
@@ -209,8 +209,13 @@ confirms the cash orders. An EPS order is confirmed by itself.
 | `GET /admin/orders?search=rahim+marketing&sort=oldest&limit=20` | `search`: order ID, name, phone, email or course. `sort`: `newest`, `oldest`, `total`. `limit`: 20, 50, 100 |
 | `PUT /admin/orders/:id`            | `{ status }`: `confirmed`, `cancelled` or `pending`   |
 
+- `payment.mode`: `sandbox` is a test without real money, `live` is real. The admin chooses it in the dashboard:
+  Settings > Payment Gateways.
 - `cash`: `confirmed` when the money is there. `eps`: `payment.paidAt` is there when EPS has the money. An `eps`
   order that stays `pending` was not paid, or EPS did not answer: look for `payment.transactionId` at EPS.
+- `bkash`: the same, with `payment.paymentId` and `payment.trxId` of bKash. Very old `bkash` orders have a `sender` and no
+  `paidAt`: our team looks for that money.
+- An item with `isClosed` was cancelled alone. The coupon is in `discount` of each item.
 - Orders can not be deleted. After `cancelled` the student can order the course again.
 - A student orders a course once. Again only after its modules or classes have changed (a new, removed or renamed
   one) and the first order is `confirmed`.
@@ -240,6 +245,9 @@ Long lists come in pages of 50, the newest first: `{ items, total, page, pages }
 | `DELETE /admin/comments/:id`                     | with its replies                                   |
 | `GET /admin/users?role=teacher&status=pending`   | accounts. Both filters are optional                |
 | `PUT /admin/users/:id`                           | `{ status: 'active' }` accepts a teacher           |
+| `PUT`, `DELETE /admin/users/:id/account`         | `{ name, email, phone, passwordHash }`, only what changes. `passwordHash` is bcrypt |
+| `POST /admin/users/:id/check-password`           | `{ password }`: is it the one of today?            |
+| `PUT /admin/users/:id/courses/:courseId`         | `{ isOpen, numbers }`: closes or opens the course in these orders |
 | `GET /admin/users/:id/wishlist`                  | courses the student likes                          |
 | `DELETE /admin/users/:id/wishlist/:courseId`     |                                                    |
 

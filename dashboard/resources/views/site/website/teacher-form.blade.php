@@ -21,12 +21,29 @@
                 </div>
                 <small class="form-text text-muted">{{ AdminLanguage::pick('বন্ধ থাকলে শুধু "আবেদন যাচাই হচ্ছে" নোটিশ দেখাবে।', 'When it is off there is only the notice "under review".') }}</small>
             </div>
+            <div class="form-group">
+                <label>{{ AdminLanguage::pick('ফর্মে যা চাওয়া হবে', 'What the form asks for') }}</label>
+                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <span>{{ AdminLanguage::pick('পুরো নাম, ফোন, NID বা পাসপোর্ট, শর্তে সম্মতি', 'Full name, phone, NID or passport, agreement to the terms') }}</span>
+                    <span class="text-muted">{{ AdminLanguage::pick('সব সময় লাগবে', 'Always required') }}</span>
+                </div>
+                @foreach (App\Site\TeacherForm::ITEMS as $key => [$english, $bangla])
+                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                        <label for="item_{{ $key }}" class="mb-0 mr-3 font-weight-normal">{{ AdminLanguage::pick($bangla, $english) }}</label>
+                        <select id="item_{{ $key }}" name="items[{{ $key }}]" class="form-control" style="width: 170px; flex: none;">
+                            @foreach (App\Site\TeacherForm::CHOICES as $choice => [$englishChoice, $banglaChoice])
+                                <option value="{{ $choice }}" @selected(old("items.$key", $settings['items'][$key]) === $choice)>{{ AdminLanguage::pick($banglaChoice, $englishChoice) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endforeach
+            </div>
             <div class="form-group mb-0">
-                <label for="documents">{{ AdminLanguage::pick('যে ডকুমেন্টগুলো লাগবে', 'Required documents') }}</label>
-                <textarea id="documents" name="documents" class="form-control" rows="6" style="height: 150px !important;" maxlength="1000">{{ old('documents', implode("\n", $settings['documents'])) }}</textarea>
+                <label for="documents">{{ AdminLanguage::pick('আরও ডকুমেন্ট লাগলে', 'More required documents') }}</label>
+                <textarea id="documents" name="documents" class="form-control" rows="3" style="height: 90px !important;" maxlength="1000">{{ old('documents', implode("\n", $settings['documents'])) }}</textarea>
                 <small class="form-text text-muted">{{ AdminLanguage::pick(
-                    "প্রতি লাইনে একটি নাম, সর্বোচ্চ {$most}টি। পুরো নাম ও NID নম্বর ফর্মে সব সময় থাকে।",
-                    "One name on each line, at most $most. The full name and NID number are always in the form.",
+                    "প্রতি লাইনে একটি নাম, যেমন শিক্ষাগত সনদ। সর্বোচ্চ {$most}টি।",
+                    "One name on each line, for example Degree certificate. At most $most.",
                 ) }}</small>
                 @error('documents')<small class="site-problem">{{ $message }}</small>@enderror
             </div>

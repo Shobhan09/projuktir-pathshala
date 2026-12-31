@@ -85,7 +85,7 @@ test('wrong orders are not saved', async () => {
         assert.equal((await student('POST', '/orders', makeOrder({ items }))).status, 400);
     }
 
-    for (const method of ['bkash', '', undefined]) {
+    for (const method of ['rocket', '', undefined]) {
         const { data } = await student('POST', '/orders', makeOrder({ method }));
         assert.deepEqual(Object.keys(data.fields), ['method']);
     }

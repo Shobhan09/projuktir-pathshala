@@ -27,6 +27,12 @@ export const loadUser = cache(async () => {
     return user;
 });
 
+/* How the signed in visitor can pay now, or null: { methods: ['cash', 'eps'], tests: ['eps'] } */
+export async function loadPayments() {
+    if (!(await loadUser())) return null;
+    return askApi('/orders/methods', { headers: { cookie: (await headers()).get('cookie') } });
+}
+
 /* What the browser keeps for the visitor, from the cookies: { 'pp-language': 'en', … } */
 export const loadSaved = cache(async () => {
     const cookieStore = await cookies();

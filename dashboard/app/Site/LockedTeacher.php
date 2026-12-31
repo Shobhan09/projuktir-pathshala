@@ -16,7 +16,7 @@ class LockedTeacher
     private const API = ['api/instructor/*'];
 
     /* Open for everybody */
-    private const OPEN = ['instructor/application', 'api/instructor/auth/*', 'api/instructor/user', 'api/instructor/logout', 'api/instructor/verify-certificate*'];
+    private const OPEN = ['instructor/application', 'instructor/application/video', 'api/instructor/auth/*', 'api/instructor/user', 'api/instructor/logout', 'api/instructor/verify-certificate*'];
 
     public function handle(Request $request, Closure $next): Response
     {

@@ -3,6 +3,7 @@ import { messages } from '../constants/messages.js';
 import { Order } from '../models/Order.js';
 import { ApiError } from './ApiError.js';
 import { getEduexContent } from './eduex.js';
+import { listCourses } from './ownedCourses.js';
 
 /* Students and teachers sign in here, and have their dashboard in EduEx. EduEx gets an account for each of
    them, and gives an address that signs them in there once. Its side is app/Site/AccountController.php.
@@ -30,7 +31,7 @@ export async function openDashboard(user, page) {
 }
 
 /* Asks EduEx with the secret key. body may be a promise. Gives { response, answer }, or 503 when EduEx does not answer */
-async function callEduex(path, body) {
+async function callEduex(path, body, headers) {
     try {
         const response = await fetch(`${config.eduexUrl}${path}`, {
             method: 'POST',
@@ -38,6 +39,7 @@ async function callEduex(path, body) {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
                 'X-Dashboard-Key': config.dashboardKey,
+                ...headers,
             },
             body: JSON.stringify(await body),
             signal: AbortSignal.timeout(WAIT_FOR),
@@ -49,11 +51,11 @@ async function callEduex(path, body) {
     }
 }
 
-/* For everything that only works or does not work */
-export async function askDashboard(path, body) {
+/* For everything that only works or does not work. headers: more than the usual ones (optional) */
+export async function askDashboard(path, body, headers) {
     if (!hasDashboard) throw new ApiError(503, messages.serviceUnavailable);
 
-    const { response, answer } = await callEduex(path, body);
+    const { response, answer } = await callEduex(path, body, headers);
     if (!response.ok) {
         console.error(`EduEx answered ${response.status} to ${path}:`, answer.message);
         throw new ApiError(503, messages.serviceUnavailable);
@@ -88,7 +90,18 @@ async function describe({ id, isInDashboard, role, name, email, phone, subject, 
     }
 
     // The courses the student bought here are in the dashboard too
-    const orders = await Order.find({ user: id, status: 'confirmed' }).select('items').lean();
-    const courses = orders.flatMap(({ items }) => items.map(({ courseId }) => courseId));
-    return { ...account, courses: [...new Set(courses)] };
+    const orders = await Order.find({ user: id, status: 'confirmed' }).lean();
+    return { ...account, courses: listCourses(orders), orders: orders.map(describePayment) };
+}
+
+/* What was paid for the courses of an order: EduEx makes its payments from it (app/Site/OrderPayments.php) */
+export function describePayment({ number, total, coupon, items, payment, updatedAt }) {
+    return {
+        ...{ number, total, coupon, updatedAt },
+        items: items.map(({ courseId, price, discount }) => ({ courseId, price, discount })),
+        payment: payment && {
+            ...{ method: payment.method, transactionId: payment.transactionId },
+            ...{ paymentId: payment.paymentId, trxId: payment.trxId, mode: payment.mode, paidAt: payment.paidAt },
+        },
+    };
 }

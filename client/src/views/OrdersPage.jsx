@@ -21,7 +21,7 @@ export default function OrdersPage() {
     const { t } = useLanguage();
     const { state, search } = useLocation();
     const { cart, emptyCart } = useCart();
-    const paidNumber = new URLSearchParams(search).get('new'); // back from the page of EPS
+    const paidNumber = new URLSearchParams(search).get('new'); // back from the page of EPS or bKash
     const [orders, setOrders] = useState(null); // null: still loading
     const [error, setError] = useState(null);
     const newOrder = orders?.find(({ number }) => number === (state?.newOrder ?? paidNumber));
@@ -33,7 +33,7 @@ export default function OrdersPage() {
             .catch((error) => setError(error.text));
     }, []);
 
-    // The cart was kept while the student was on the page of EPS
+    // The cart was kept while the student was on the page of EPS or bKash
     const isPaid = Boolean(paidNumber && newOrder);
     useEffect(() => {
         if (isPaid && cart.some(({ courseId }) => newOrder.items.some((item) => item.courseId === courseId))) {

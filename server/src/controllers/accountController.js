@@ -6,7 +6,8 @@ import { checkForm, email, oneOf, phone, realEmail, realPhone, text } from '../u
 import { askDashboard, hasDashboard, openDashboard } from '../utils/dashboard.js';
 import { confirmEmail, sendEmailCheck } from '../utils/emailCheck.js';
 import { readLanguage, sendSignedIn, sendWelcome } from '../utils/emails.js';
-import { checkPassword, hashPassword, isPasswordCorrect } from '../utils/password.js';
+import { oneAtATime } from '../utils/oneAtATime.js';
+import { BCRYPT, checkPassword, hashPassword, isPasswordCorrect } from '../utils/password.js';
 import { changePassword, sendResetLink } from '../utils/passwordReset.js';
 import { endSession, findSignedInUser, startSession } from '../utils/session.js';
 
@@ -14,6 +15,16 @@ import { endSession, findSignedInUser, startSession } from '../utils/session.js'
 export async function getAccount(request, response) {
     const user = await findSignedInUser(request);
     response.json({ user: user && user.toPublic() });
+}
+
+/* GET /api/account/photo: { photo }, the address of the picture in the dashboard, or null. The header asks for it
+   after the page is there, so a slow dashboard keeps nobody waiting */
+export async function getPhoto(request, response) {
+    const { user } = request;
+    response.set('Cache-Control', 'no-store');
+    if (!hasDashboard || user.role === 'admin') return response.json({ photo: null });
+    const { photo } = await askDashboard(`/api/site/accounts/${user.id}/photo`, {});
+    response.json({ photo: photo ?? null });
 }
 
 /* POST /api/account/sign-up */
@@ -56,7 +67,7 @@ export async function signUp(request, response) {
 }
 
 /* POST /api/account/sign-in  { login: email or phone, password, isRemembered }
-   Gives { user }, or { user: null, address } for who only has an account in EduEx: the browser goes there */
+   Gives { user }, or { user: null, address } for a teacher who only has an account in EduEx: the browser goes there */
 export async function signIn(request, response) {
     const login = String(request.body?.login ?? '').trim();
     const field = login.includes('@') ? 'email' : 'phone';
@@ -66,8 +77,9 @@ export async function signIn(request, response) {
     const isCorrect = await isPasswordCorrect(request.body?.password, user?.passwordHash);
 
     if (!isCorrect) {
-        const address = field === 'email' && value && (await signInToDashboard(request, value, user));
-        if (address) return response.set('Cache-Control', 'no-store').json({ user: null, address });
+        const added = field === 'email' && value && !user && (await signInToDashboard(request, value));
+        if (added?.user) startSession(response, added.user, request.body.isRemembered === true);
+        if (added) return response.set('Cache-Control', 'no-store').json({ ...added, user: added.user?.toPublic() ?? null });
         throw new ApiError(401, messages.wrongLogin, { password: messages.wrongLogin });
     }
 
@@ -125,6 +137,27 @@ export async function askVerifyEmail(request, response) {
     response.json({ user: user.toPublic() });
 }
 
+/* POST /api/account/from-dashboard: { user }. Who is signed in as a student in EduEx, but not here: signed in there
+   at /ppi-admin, or the cookie from here is too old. Both have the same address, so the browser sends us the cookies
+   of EduEx, and EduEx says who it is. user is null when it is nobody, or no student */
+export async function signInFromDashboard(request, response) {
+    response.set('Cache-Control', 'no-store');
+    let user = await findSignedInUser(request);
+    if (!user && hasDashboard && request.headers.cookie) {
+        user = await oneAtATime(`from dashboard ${request.headers.cookie}`, () => findInDashboard(request.headers.cookie));
+        if (user) startSession(response, user, false);
+    }
+    response.json({ user: user?.toPublic() ?? null });
+}
+
+async function findInDashboard(cookie) {
+    const ask = (body) => askDashboard('/api/site/session', body, { Cookie: cookie });
+    const { account, user } = await ask({});
+    if (account) return User.findById(account);
+    if (!user || !BCRYPT.test(user.passwordHash)) return null;
+    return addStudent(user, user.passwordHash, async ({ id }) => (await ask({ account: id })).account === id);
+}
+
 /* POST /api/account/sign-out */
 export function signOut(request, response) {
     endSession(response);
@@ -148,20 +181,48 @@ export async function getDashboard(request, response) {
 }
 
 /* The admin adds teachers and students in EduEx too. They have no account here, so EduEx checks the password.
-   Gives the address that signs them in there, or null when the password is wrong there too */
-async function signInToDashboard(request, address, user) {
+   Never for who has one: an old password that EduEx still has would work again.
+   A student gets an account here now: without one nobody can buy a course.
+   Gives { user }, or { address } that signs them in there, or null when the password is wrong there too */
+async function signInToDashboard(request, address) {
     const password = request.body?.password;
     if (!hasDashboard || typeof password !== 'string' || !password || password.length > 255) return null;
 
-    let answer;
-    try {
-        answer = await askDashboard('/api/site/sign-in', { email: address, password });
-    } catch (error) {
-        if (user) return null; // has an account here, and that password is wrong
-        throw error;
-    }
+    const answer = await askDashboard('/api/site/sign-in', { email: address, password });
     if (answer.status === 'active') sendSignedIn(request, answer.user);
-    return answer.address ?? null;
+    const user = answer.status === 'active' && answer.user.role === 'student' && (await linkStudent(answer.user, address, password));
+    if (user) return { user };
+    return answer.address ? { address: answer.address } : null;
+}
+
+async function linkStudent(student, address, password) {
+    return addStudent({ ...student, email: address }, await hashPassword(password), async ({ id }) => {
+        const answer = await askDashboard('/api/site/sign-in', { email: address, password, account: id });
+        return answer.status === 'active';
+    });
+}
+
+/* The account here belongs to the user that EduEx has already. From now on the password is only here.
+   link  tells EduEx the new account, and gives false when it says no
+   Gives null when it did not work: the student still gets into the dashboard */
+async function addStudent({ name, email: address, phone: number }, passwordHash, link) {
+    const { value: mobile } = phone(String(number ?? ''));
+    const isFree = mobile && !(await User.exists({ phone: mobile }));
+    let user;
+    try {
+        user = await User.create({
+            name,
+            email: address.toLowerCase(),
+            ...(isFree && { phone: mobile }), // the admin does not have to give one
+            isInDashboard: true,
+            passwordHash,
+        });
+        if (await link(user)) return user;
+    } catch (error) {
+        console.error('The student got no account on the website:', error.message);
+    }
+    await user?.deleteOne();
+    return null;
 }
 
 /* The admin sees the new student, or the application of the teacher, in EduEx. When EduEx does not answer, the

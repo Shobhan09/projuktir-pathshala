@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { after, test } from 'node:test';
+import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { startServer } from './helpers/startServer.js';
 
 /* Students and teachers sign in here and go on to their dashboard in EduEx. This small server answers in its place */
 const KEY = 'only-for-the-tests-0123456789abcdef';
 const both = (text) => ({ bn: text, en: text });
-const eduex = { isWorking: true, accounts: {}, asked: [], emails: [], orders: [], messages: [], added: {} };
+const eduex = { isWorking: true, accounts: {}, asked: [], emails: [], orders: [], messages: [], added: {}, sessions: {} };
 const content = {
     courseCategories: [{ id: 'design', icon: 'fa-solid fa-pen', name: both('Graphic Design') }],
     blogCategories: [],
@@ -38,7 +39,20 @@ const eduexServer = createServer(async (request, response) => {
     if (kind) return answer(200, eduex.emails.push({ kind, ...body }) && {});
     if (request.url === '/api/site/sign-in') {
         const { password, answer: found } = eduex.added[body.email] ?? {};
-        return answer(200, password && password === body.password ? found : { status: 'wrong' });
+        if (!password || password !== body.password) return answer(200, { status: 'wrong' });
+        if (!body.account) return answer(200, found);
+        if (found.isTaken) return answer(200, { status: 'wrong' });
+        eduex.accounts[body.account] = { status: 'active', reason: '' };
+        return answer(200, { status: 'active' });
+    }
+    if (request.url === '/api/site/session') {
+        const student = eduex.sessions[request.headers.cookie?.match(/edx=(\w+)/)?.[1]];
+        if (!student) return answer(200, { account: null, user: null });
+        if (body.account && !student.isTaken) {
+            student.account ??= body.account;
+            eduex.accounts[body.account] = { status: 'active', reason: '' };
+        }
+        return answer(200, { account: student.account ?? null, user: student.account ? null : student.user });
     }
     if (request.url === '/api/site/orders') return answer(200, eduex.orders.push(body) && {});
     if (request.url === '/api/site/messages') return answer(200, eduex.messages.push(body) && {});
@@ -91,6 +105,9 @@ test('a student goes on to the dashboard, with the courses that are paid', async
     const { password, passwordHash, ...sent } = eduex.asked.at(-1);
     assert.equal(password ?? passwordHash, undefined);
     assert.deepEqual([sent.role, sent.isNew, sent.courses], ['student', false, [26]]);
+    // What was paid, for the payments there: only the confirmed orders
+    assert.deepEqual(sent.orders.map(({ number }) => number).sort(), ['1', '3']);
+    assert.deepEqual(sent.orders[0].items, [{ courseId: 26, price: 0 }]);
     await student('POST', '/account/dashboard');
     assert.equal(eduex.asked.at(-1).isNew, false);
 });
@@ -423,6 +440,66 @@ test('the office gets the message of the contact page', async () => {
     assert.equal((await visitor('POST', '/messages', { ...message, subject: 'Again' })).status, 201);
     eduex.isWorking = true;
     assert.equal(await mongoose.models.Message.countDocuments({ subject: 'Again' }), 1);
+});
+
+test('a student the admin added in the dashboard gets an account here and can buy', async () => {
+    const add = (email, more, extra) => {
+        const user = { role: 'student', name: 'Added', email, phone: null, ...more };
+        eduex.added[email] = { password: 'secret-1', answer: { status: 'active', address: 'https://dashboard.test/door', user, ...extra } };
+    };
+    const signIn = async (browser, login) => (await browser('POST', '/account/sign-in', { login, password: 'secret-1' })).data;
+
+    const emails = ['added.one@gmail.com', 'added.two@gmail.com'];
+    for (const email of emails) add(email); // two without a mobile number
+    for (const email of emails) {
+        const browser = openBrowser();
+        const { user, address } = await signIn(browser, email);
+        assert.equal(address, undefined);
+        assert.deepEqual([user.email, user.role, user.phone], [email, 'student', '']);
+        assert.equal((await browser('GET', '/account')).data.user.id, user.id);
+        assert.equal((await browser('GET', '/orders/methods')).status, 200);
+        assert.equal((await browser('POST', '/account/dashboard')).data.address, `https://dashboard.test/${user.id}`);
+        assert.equal(eduex.asked.at(-1).isNew, false);
+        assert.equal((await signIn(openBrowser(), email)).user.id, user.id); // no second account
+    }
+
+    // The number of somebody else is left out
+    const other = account('student', 'has.number@gmail.com');
+    await openBrowser()('POST', '/account/sign-up', other);
+    add('same.number@gmail.com', { phone: other.phone });
+    assert.equal((await signIn(openBrowser(), 'same.number@gmail.com')).user.phone, '');
+
+    // EduEx says no: only the dashboard, as before
+    add('taken.there@gmail.com', {}, { isTaken: true });
+    assert.deepEqual(await signIn(openBrowser(), 'taken.there@gmail.com'), { user: null, address: 'https://dashboard.test/door' });
+    assert.equal(await mongoose.models.User.exists({ email: 'taken.there@gmail.com' }), null);
+});
+
+test('a student who is signed in in the dashboard is signed in here too', async () => {
+    const come = async (cookie) => {
+        const answer = await fetch(`${address}/api/account/from-dashboard`, { method: 'POST', headers: { cookie } });
+        return { user: (await answer.json()).user, cookie: answer.headers.get('set-cookie') };
+    };
+    const passwordHash = await bcrypt.hash('secret-1', 4);
+    const user = { name: 'Inside', email: 'inside.one@gmail.com', phone: null, passwordHash };
+    eduex.sessions = {
+        one: { user },
+        taken: { isTaken: true, user: { ...user, email: 'inside.two@gmail.com' } },
+        same: { user: { ...user, email: 'student.one@gmail.com' } }, // somebody else has the address here
+        broken: { user: { ...user, email: 'inside.three@gmail.com', passwordHash: 'plain' } },
+    };
+
+    const [first, again] = await Promise.all([come('edx=one'), come('edx=one')]); // two tabs
+    assert.equal(first.user.email, 'inside.one@gmail.com');
+    assert.equal(again.user.id, first.user.id);
+    assert.match(first.cookie, /^account=/);
+    const { data } = await openBrowser()('POST', '/account/sign-in', { login: user.email, password: 'secret-1' });
+    assert.equal(data.user.id, first.user.id); // the same password as before
+
+    for (const cookie of ['edx=nobody', 'edx=taken', 'edx=same', 'edx=broken', 'x=1']) {
+        assert.deepEqual(await come(cookie), { user: null, cookie: null });
+    }
+    assert.equal(await mongoose.models.User.exists({ email: 'inside.two@gmail.com' }), null);
 });
 
 test('who the admin added in the dashboard signs in here too', async () => {

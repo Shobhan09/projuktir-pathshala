@@ -267,6 +267,18 @@ const orders = {
             errors: [400, 404, 409],
         }),
     },
+    '/admin/payments/bkash/check': {
+        post: request('Orders', 'Signs in at bKash with an account, for "Save and check the connection" in the dashboard', {
+            body: json(
+                object({
+                    mode: { type: 'string', enum: ['sandbox', 'live'] },
+                    ...{ appKey: string, appSecret: string, username: string, password: string },
+                })
+            ),
+            answer: object({ problem: { type: 'string', nullable: true, description: 'null when bKash accepts it' } }),
+            errors: [400],
+        }),
+    },
 };
 
 const inbox = {
@@ -330,6 +342,18 @@ export const openApi = {
         '/account': {
             get: request('Account', 'Who is signed in. "user" is null when nobody is', {
                 answer: object({ user: use('User') }),
+            }),
+        },
+        '/account/photo': {
+            get: request('Account', 'The picture of the person in the dashboard, or null', {
+                answer: object({ photo: { ...string, nullable: true } }),
+                errors: [401],
+            }),
+        },
+        '/account/from-dashboard': {
+            post: request('Account', 'Sign in who is signed in as a student in the dashboard. "user" is null when nobody is', {
+                answer: object({ user: use('User') }),
+                errors: [503],
             }),
         },
         '/account/sign-out': { post: request('Account', 'Sign out') },
@@ -471,6 +495,32 @@ export const openApi = {
                 body: json(object({ status: { type: 'string', enum: ['active', 'pending'] } })),
                 answer: object({ item: use('User') }),
                 errors: [400, 404],
+            }),
+        },
+        '/admin/users/{id}/account': {
+            put: request('Inbox', 'The account was changed in EduEx: only the fields that are new', {
+                path: { id: objectId },
+                body: json(object({ name: string, email: string, phone: string, passwordHash: string })),
+                answer: object({ user: use('User') }),
+                errors: [400, 404, 409],
+            }),
+            delete: request('Inbox', 'The account was deleted in EduEx. The orders stay', {
+                path: { id: objectId },
+                errors: [404],
+            }),
+        },
+        '/admin/users/{id}/check-password': {
+            post: request('Inbox', 'Is this the password of the account?', {
+                path: { id: objectId },
+                body: json(object({ password: string })),
+                answer: object({ isRight: { type: 'boolean' } }),
+            }),
+        },
+        '/admin/users/{id}/courses/{courseId}': {
+            put: request('Inbox', 'Close or open one course of a student. Gives the orders that changed', {
+                path: { id: objectId, courseId: { type: 'integer' } },
+                body: json(object({ isOpen: { type: 'boolean' }, numbers: { type: 'array', items: string } })),
+                errors: [400, 409],
             }),
         },
         '/admin/users/{id}/wishlist': {

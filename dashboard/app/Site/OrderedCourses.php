@@ -40,10 +40,11 @@ class OrderedCourses
         ))->all();
     }
 
-    /* Never what was paid here in the dashboard */
+    /* Never what was paid here in the dashboard: that has a payment which did not come from the website */
     public static function close(User $student, array $courses): void
     {
-        Enrollment::where('user_id', $student->id)->whereIn('course_id', $courses)->whereNull('payment_id')
+        Enrollment::where('user_id', $student->id)->whereIn('course_id', $courses)
+            ->where(fn ($query) => $query->whereNull('payment_id')->orWhereIn('payment_id', OrderPayments::ids()))
             ->get()->each(function (Enrollment $enrollment) {
                 $enrollment->update(['status' => Enrollment::STATUS_CANCELLED]);
                 DB::table('site_batch_students')->where($enrollment->only(['user_id', 'course_id']))->delete(); // the seat is free

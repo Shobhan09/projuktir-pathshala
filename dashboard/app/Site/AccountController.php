@@ -9,6 +9,7 @@ use App\Services\OtpService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -22,11 +23,14 @@ use Illuminate\Support\Str;
    2. It gets an address that works once, for one minute. The browser goes there (enter) and is signed in.
 
    Who the admin added here has no account on the website: the sign-in page of the website asks signIn for them.
+   A student gets one there at the first sign-in, because only the website sells the courses.
 
    Never the staff: an admin only signs in with the own password, at /ppi-admin. */
 class AccountController
 {
     private const DASHBOARDS = ['student' => 'student.dashboard', 'instructor' => 'instructor.dashboard'];
+
+    private const NO_PHOTO = 'assets/front/img/home-1/courses/client-01.png'; // student/partials/header.blade.php
 
     /* …/site-door/{token}?page=settings: the menu of the website goes to these pages (server/src/utils/dashboard.js) */
     private const PAGES = [
@@ -42,12 +46,14 @@ class AccountController
             'role' => 'required|in:student,teacher',
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
-            'phone' => 'required|string|max:20',
+            'phone' => 'nullable|string|max:20', // a student the admin added can have none
             'subject' => 'required_if:role,teacher|string|max:255',
             'experience' => 'required_if:role,teacher|string|max:255',
             'isVerified' => 'boolean', // a teacher has opened the link in our email
             'courses' => 'array|max:500',
             'courses.*' => 'integer',
+            'orders' => 'array|max:500', // the same orders, with what was paid
+            ...OrderPayments::rules('orders.*'),
         ]);
 
         $user = $this->findUser($account);
@@ -68,6 +74,9 @@ class AccountController
         $isTeacher = $user->role === 'instructor';
         if (! $isTeacher) {
             OrderedCourses::add($user, $form['courses'] ?? []); // the orders with a confirmed payment
+            foreach ($form['orders'] ?? [] as $order) {
+                OrderPayments::add($user, $order);
+            }
         }
         $status = match (true) {
             ! $isTeacher, (bool) $user->is_approved => 'active',
@@ -82,13 +91,30 @@ class AccountController
         ]);
     }
 
+    /* POST /api/site/accounts/{account}/photo: the picture for the header of the website, the same one as in the header
+       here. Who has none gets the picture that EduEx shows then. null without an account.
+       Not asset(): the website asks at the address of this server, which no visitor can open (OneDomain.php) */
+    public function photo(string $account): JsonResponse
+    {
+        $user = $this->findUser($account);
+
+        return response()->json([
+            'photo' => $user ? rtrim(config('app.url'), '/').'/'.($user->profile_photo ? 'storage/'.$user->profile_photo : self::NO_PHOTO) : null,
+        ]);
+    }
+
     /* POST /api/site/sign-in: the email and password of somebody the admin added here.
+       account  the id of the new account on the website, which belongs to this student from now on
        An admin gets the same answer as a wrong password */
     public function signIn(Request $request, OtpService $code): JsonResponse
     {
-        $form = $request->validate(['email' => 'required|email|max:255', 'password' => 'required|string|max:255']);
+        $form = $request->validate([
+            'email' => 'required|email|max:255',
+            'password' => 'required|string|max:255',
+            'account' => ['nullable', 'regex:/^[a-f0-9]{24}$/D'],
+        ]);
 
-        $user = Auth::validate($form) ? User::where('email', $form['email'])->first() : null;
+        $user = Auth::validate(Arr::only($form, ['email', 'password'])) ? User::where('email', $form['email'])->first() : null;
         if (! $user || ! isset(self::DASHBOARDS[$user->role])) {
             return response()->json(['status' => 'wrong']);
         }
@@ -98,6 +124,10 @@ class AccountController
             return response()->json(['status' => 'more', 'address' => rtrim(config('app.url'), '/').'/ppi-admin']);
         }
 
+        if (isset($form['account'])) {
+            return response()->json(['status' => StudentSession::link($user, $form['account']) ? 'active' : 'wrong']);
+        }
+
         return response()->json([
             'status' => 'active',
             'address' => $this->makeAddress($user),
@@ -105,6 +135,7 @@ class AccountController
                 'role' => $user->role === 'instructor' ? 'teacher' : 'student',
                 'name' => $user->name,
                 'email' => $user->email,
+                'phone' => $user->phone,
                 'subject' => $user->specialization,
             ],
         ]);
@@ -140,7 +171,7 @@ class AccountController
         }
         if ($user->email !== $email && DB::table('site_accounts')->where('user_id', $user->id)->exists()) {
             abort_if(User::where('email', $email)->whereKeyNot($user->id)->exists(), 409, 'The email is used');
-            $user->update(['email' => $email]);
+            $user->updateQuietly(['email' => $email]); // the website knows it
         }
         if ($isVerified) {
             $user->markEmailAsVerified();
@@ -155,7 +186,7 @@ class AccountController
             $user = User::create([
                 'name' => $form['name'],
                 'email' => $form['email'],
-                'phone' => $form['phone'],
+                'phone' => $form['phone'] ?? null,
                 'password' => Str::random(40), // they sign in on the website, not here
                 'role' => $isTeacher ? 'instructor' : 'student',
                 'is_approved' => ! $isTeacher,

@@ -1,12 +1,12 @@
 import { useLanguage } from '../../../context/LanguageContext';
-import { batches, cartPage } from '../../../content/sections';
+import { batches, cartPage, ordersPage } from '../../../content/sections';
 import { findCategory, findCourse, findMode } from '../../../utils/courses';
 import SmartLink from '../../../components/SmartLink/SmartLink';
 
 /* One course of an order, with its photo */
 export default function OrderItem({ item }) {
     const { t, formatNumber } = useLanguage();
-    const { courseId, title, mode, batch, price } = item;
+    const { courseId, title, mode, batch, price, isClosed } = item;
     const course = findCourse(courseId);
     const link = `/courses/${courseId}`;
 
@@ -27,6 +27,7 @@ export default function OrderItem({ item }) {
                         {t(batches.batchText)} {batch}
                     </span>
                 )}
+                {isClosed && <span className="order-closed">{t(ordersPage.cancelled)}</span>}
             </div>
 
             <b>{price === 0 ? t(cartPage.free) : `৳${formatNumber(price)}`}</b>

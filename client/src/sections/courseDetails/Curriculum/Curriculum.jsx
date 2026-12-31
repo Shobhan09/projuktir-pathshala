@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLanguage } from '../../../context/LanguageContext';
 import { curriculum, pageText } from '../../../content/sections';
-import { getCourseDetails } from '../../../utils/courses';
+import { getCourseDetails, getFreeVideos } from '../../../utils/courses';
 import { pauseOtherVideos } from '../../../utils/pauseOtherVideos';
 import { twoDigits } from '../../../utils/dates';
 import Collapse from '../../../components/Collapse/Collapse';
@@ -12,6 +12,8 @@ import './Curriculum.css';
 export default function Curriculum({ course, onEnroll }) {
     const { t, formatNumber } = useLanguage();
     const { modules } = getCourseDetails(course);
+    const freeVideos = getFreeVideos(course);
+    const freeCount = Object.keys(freeVideos).length;
 
     const [openModules, setOpenModules] = useState([0]); // the first module is open at the start
     const [openLesson, setOpenLesson] = useState(null); // one lesson is open at a time
@@ -40,11 +42,18 @@ export default function Curriculum({ course, onEnroll }) {
             <div className="curriculum-info">
                 <span>
                     {formatNumber(modules.length) + t(curriculum.modules)} ·{' '}
-                    {formatNumber(course.classes) + t(pageText.classes)} ·{' '}
-                    <b className="free-videos">
-                        <i className="fa-solid fa-circle-play"></i>{' '}
-                        {formatNumber(curriculum.freeLessons) + t(curriculum.freeVideos)}
-                    </b>
+                    {formatNumber(course.classes) + t(pageText.classes)}
+                    {freeCount > 0 && (
+                        <>
+                            {' '}
+                            ·{' '}
+                            <b className="free-videos">
+                                <i className="fa-solid fa-circle-play"></i>{' '}
+                                {formatNumber(freeCount) +
+                                    t(freeCount === 1 ? curriculum.freeVideo : curriculum.freeVideos)}
+                            </b>
+                        </>
+                    )}
                 </span>
                 <button type="button" className="open-all-button" onClick={toggleAll}>
                     {t(isAllOpen ? curriculum.closeAll : curriculum.openAll)}
@@ -61,6 +70,7 @@ export default function Curriculum({ course, onEnroll }) {
                     onClick={() => toggleModule(index)}
                 >
                     {module.lessons.map((title, lessonIndex) => {
+                        const video = freeVideos[`${index}.${lessonIndex}`];
                         const number = `${index + 1}.${lessonIndex + 1}`; // 2.1 = first lesson of module 2
 
                         return (
@@ -68,9 +78,9 @@ export default function Curriculum({ course, onEnroll }) {
                                 key={number}
                                 title={title}
                                 number={number}
-                                video={course.freeVideos?.[lessonIndex] || curriculum.video}
+                                video={video}
                                 photo={course.image}
-                                isFree={index === 0 && lessonIndex < curriculum.freeLessons}
+                                isFree={Boolean(video)}
                                 isOpen={number === openLesson}
                                 onClick={() => toggleLesson(number)}
                                 onEnroll={onEnroll}

@@ -1,6 +1,6 @@
 import { useLanguage } from '../../../context/LanguageContext';
 import { overview } from '../../../content/sections';
-import { getCourseDetails } from '../../../utils/courses';
+import { getCourseDetails, getFreeVideos } from '../../../utils/courses';
 import ContentBlock from '../../../components/ContentBlock/ContentBlock';
 import IconBox from '../../../components/IconBox/IconBox';
 import ToolLogo from '../../../components/ToolLogo/ToolLogo';
@@ -10,24 +10,26 @@ import './Overview.css';
 export default function Overview({ course }) {
     const { t } = useLanguage();
     const details = getCourseDetails(course);
+    const video = course.video || Object.values(getFreeVideos(course))[0]; // without its own: a free class
 
     return (
         <ContentBlock id="overview" icon="fa-solid fa-circle-play" title={t(overview.title)}>
-            <VideoPlayer
-                className="overview-video"
-                video={course.video || overview.video}
-                photo={course.image}
-                title={t(overview.title)}
-                tag={t(overview.videoTag)}
-            >
-                <span className="overview-video-text">
-                    <b>{course.title}</b>
-                    <small>{t(overview.videoText)}</small>
-                </span>
-                <span className="overview-video-length">
-                    <i className="fa-regular fa-clock"></i> {t(overview.videoLength)}
-                </span>
-            </VideoPlayer>
+            {video ? (
+                <VideoPlayer
+                    className="overview-video"
+                    video={video}
+                    photo={course.image}
+                    title={t(overview.title)}
+                    tag={t(overview.videoTag)}
+                >
+                    <span className="overview-video-text">
+                        <b>{course.title}</b>
+                        <small>{t(overview.videoText)}</small>
+                    </span>
+                </VideoPlayer>
+            ) : (
+                <img className="overview-video overview-photo" src={course.image} alt="" loading="lazy" />
+            )}
 
             <h2 className="line-above">
                 <i className="fa-solid fa-lightbulb"></i>

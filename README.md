@@ -87,11 +87,12 @@ Course page (online, offline or recorded) > cart > checkout > `/orders`.
 
 - The cart is in the visitor's browser (`CartContext.jsx`). The checkout and `/orders` need an account.
 - **Cash payment:** the order is "pending" until the student pays at the campus and our team confirms it.
-- **EPS** (cards, bKash, Nagad ...): the student pays on the page of EPS and the order is confirmed at once.
-  Only the answer of the EPS server counts: `server/src/utils/eps.js`. It needs the `EPS_...` settings in
-  `server/.env`, and `SITE_URL`: EPS sends the student back there.
-  Who pays and does not come back is found by the server itself: `server/src/utils/epsOrders.js`. Without the
-  `EPS_...` settings the checkout only shows cash.
+- **bKash**: the student pays on the page of bKash and the order is confirmed at once: `server/src/utils/bkash.js`.
+- **EPS** (cards, bKash, Nagad ...): the same on the page of EPS: `server/src/utils/eps.js`.
+  The admin switches each on or off, and between sandbox and live, in the dashboard: Settings > Payment Gateways.
+  What is off is not in the checkout. Without the dashboard there is only EPS, from the `EPS_...` settings in `server/.env`.
+  Only the answer of their servers counts. `SITE_URL` has to be right: they send the student back there. Who pays and
+  does not come back is found by the server itself: `server/src/utils/paymentOrders.js`.
 - Only the prices of the server count: `server/src/utils/prices.js`.
 - The texts of the payment are in the section `checkoutPage` (`server/src/content/orderPages.js`).
 

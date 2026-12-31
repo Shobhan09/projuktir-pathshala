@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
-/* Puts "Wishlist" into the menu of the students, under "My Courses". Added to the finished page, as in AddMenuItem.php */
+/* Puts "Wishlist" and "Reviews" into the menu of the students, under "My Courses". Added to the finished page, as in AddMenuItem.php */
 class AddWishlist
 {
     private const MY_COURSES = '~<li class="eduex-menu-item">\s*<a href="[^"]*/student/my-courses".*?</li>~s';
@@ -19,7 +19,7 @@ class AddWishlist
             return $response;
         }
 
-        $item = view('site.wishlist-menu')->render();
+        $item = view('site.wishlist-menu')->render().view('site.reviews-menu')->render();
         $html = preg_replace_callback(self::MY_COURSES, fn ($place) => $place[0].$item, $response->getContent(), 1, $count);
 
         if ($count === 1) {

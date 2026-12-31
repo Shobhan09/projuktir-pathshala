@@ -33,8 +33,9 @@ const rules = {
     phone: (value) => (isPhoneNumber(value) ? null : errors.phone),
 };
 
-/* Only for signed in students, see app/checkout/page.jsx */
-export default function CheckoutPage() {
+/* Only for signed in students, see app/checkout/page.jsx
+   payments: { methods, tests }, how the student can pay now */
+export default function CheckoutPage({ payments }) {
     const { t } = useLanguage();
     const { items } = useCart();
     usePageTitle(checkoutPage.pageTitle);
@@ -43,19 +44,20 @@ export default function CheckoutPage() {
         <Section background="light">
             <Container>
                 <PageTitle title={t(checkoutPage.title)} />
-                {items.length > 0 ? <Checkout items={items} /> : <EmptyCart />}
+                {items.length > 0 ? <Checkout items={items} payments={payments} /> : <EmptyCart />}
             </Container>
         </Section>
     );
 }
 
-function Checkout({ items }) {
+function Checkout({ items, payments }) {
     const { t } = useLanguage();
     const { user } = useAccount();
     const { cart, emptyCart } = useCart();
     const navigate = useNavigate();
     const isBackFromEps = new URLSearchParams(useLocation().search).get('payment') === 'failed';
-    const [method, setMethod] = useState(checkoutPage.paymentMethods[0]);
+    const methods = checkoutPage.paymentMethods.filter(({ id }) => !payments || payments.methods.includes(id));
+    const [method, setMethod] = useState(methods[0]);
     const [coupon, setCoupon] = useState(null); // { code, discount }
     const [message, setMessage] = useState(isBackFromEps ? checkoutPage.paymentFailed : null); // why it did not work
 
@@ -67,13 +69,13 @@ function Checkout({ items }) {
         setMessage(null);
         const { order, payUrl } = await callApi('POST', '/orders', {
             ...values,
-            method: method.id,
+            method: method?.id,
             items: cart,
             coupon: coupon?.code,
             total,
         });
         if (payUrl) {
-            window.location.assign(payUrl); // EPS. The cart stays until the payment is there: OrdersPage.jsx
+            window.location.assign(payUrl); // EPS or bKash. The cart stays until the payment is there: OrdersPage.jsx
             return;
         }
         navigate('/orders', { state: { newOrder: order.number }, replace: true });
@@ -111,7 +113,11 @@ function Checkout({ items }) {
                 {!isFree && (
                     <div className="order-box">
                         <h2>{t(checkoutPage.paymentTitle)}</h2>
-                        <PaymentChoice method={method} onChange={setMethod} />
+                        {method ? (
+                            <PaymentChoice methods={methods} method={method} tests={payments?.tests} onChange={setMethod} />
+                        ) : (
+                            <p>{t(checkoutPage.noMethod)}</p>
+                        )}
                     </div>
                 )}
             </div>
@@ -134,9 +140,11 @@ function Checkout({ items }) {
                         {t(message)}
                     </p>
                 )}
-                <Button type="submit" color="red" iconFirst="fa-solid fa-lock">
-                    {t(isFree ? checkoutPage.orderButton : method.button)}
-                </Button>
+                {(isFree || method) && (
+                    <Button type="submit" color="red" iconFirst="fa-solid fa-lock">
+                        {t(isFree ? checkoutPage.orderButton : method.button)}
+                    </Button>
+                )}
 
                 <p className="checkout-terms">
                     {t(checkoutPage.terms)}{' '}

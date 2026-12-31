@@ -9,6 +9,10 @@ import { startServer } from './helpers/startServer.js';
 const HASH_KEY = 'hash key of the tests';
 const payments = new Map(); // what our EPS knows: { transactionId: { Status, TotalAmount } }
 let isDown = false;
+let tokens = 0; // how many our EPS gave
+const makeToken = (seconds) => `head.${Buffer.from(JSON.stringify({ exp: Date.now() / 1000 + seconds })).toString('base64url')}.sign`;
+let lifetime = 60;
+let lastToken = '';
 
 const sign = (text) => createHmac('sha512', HASH_KEY).update(text).digest('base64');
 
@@ -22,12 +26,15 @@ const epsServer = createServer(async (request, response) => {
     if (isDown) return send(500, {});
     if (pathname === '/v1/Auth/GetToken') {
         const isRight = body.password === 'secret' && request.headers['x-hash'] === sign('shop');
-        return send(200, { token: isRight ? 'token' : null, errorMessage: isRight ? null : 'wrong' });
+        tokens += 1;
+        lastToken = makeToken(lifetime);
+        return send(200, { token: isRight ? lastToken : null, errorMessage: isRight ? null : 'wrong' });
     }
     const id = body?.merchantTransactionId ?? searchParams.get('merchantTransactionId');
-    if (request.headers.authorization !== 'Bearer token' || request.headers['x-hash'] !== sign(id)) return send(401, {});
+    if (request.headers.authorization !== `Bearer ${lastToken}` || request.headers['x-hash'] !== sign(id)) return send(401, {});
     if (pathname === '/v1/EPSEngine/InitializeEPS') {
-        payments.set(id, { Status: 'Pending', TotalAmount: body.totalAmount.toFixed(2), returnUrl: body.successUrl, failUrl: body.failUrl });
+        // The real EPS says "Cancel" as long as nobody has paid
+        payments.set(id, { Status: 'Cancel', TotalAmount: body.totalAmount.toFixed(2), returnUrl: body.successUrl, failUrl: body.failUrl });
         return send(200, { RedirectURL: `https://eps.test/PG?data=${id}`, ErrorMessage: '' });
     }
     return send(200, { MerchantTransactionId: id, ...payments.get(id) });
@@ -125,11 +132,11 @@ test('another amount does not pay the order', async () => {
 });
 
 test('who goes back without paying can order again, and a late payment is not lost', async () => {
-    const { checkOpenPayments } = await import('../src/utils/epsOrders.js');
+    const { checkOpenPayments } = await import('../src/utils/paymentOrders.js');
     const student = await openStudent();
     const { id } = await startOrder(student);
     assert.equal(payments.get(id).failUrl, `http://website.test/api/orders/eps/${id}/back`);
-    assert.equal(await comeBack(`${id}/back`), '/checkout?payment=failed'); // EPS still says "Pending"
+    assert.equal(await comeBack(`${id}/back`), '/checkout?payment=failed'); // the student is back, so it is over
     assert.deepEqual(await getOrders(student), []);
     await checkOpenPayments();
     assert.deepEqual(await getOrders(student), []);
@@ -142,7 +149,7 @@ test('who goes back without paying can order again, and a late payment is not lo
 });
 
 test('who pays and closes the browser is found', async () => {
-    const { checkOpenPayments } = await import('../src/utils/epsOrders.js');
+    const { checkOpenPayments } = await import('../src/utils/paymentOrders.js');
     const student = await openStudent();
     const { order, id } = await startOrder(student);
     const readStatus = async () => (await Order.findOne({ number: order.number })).status;
@@ -159,17 +166,42 @@ test('who pays and closes the browser is found', async () => {
     assert.equal(await readStatus(), 'confirmed');
 });
 
+test('an order nobody pays waits for a day', async (context) => {
+    const { checkOpenPayments } = await import('../src/utils/paymentOrders.js');
+    const student = await openStudent();
+    const { order } = await startOrder(student);
+    const readStatus = async () => (await Order.findOne({ number: order.number })).status;
+    await checkOpenPayments();
+    assert.equal((await getOrders(student))[0].status, 'pending');
+    assert.equal(await readStatus(), 'pending');
+
+    context.mock.timers.enable({ apis: ['Date'], now: Date.now() + 25 * 60 * 60 * 1000 }); // tomorrow
+    await checkOpenPayments();
+    context.mock.timers.reset();
+    assert.equal(await readStatus(), 'cancelled');
+});
+
 test('the checkout has cash and EPS, also when older methods were saved', async () => {
     const { Section } = mongoose.models;
     const { getFirstContent } = await import('../src/content/sections.js');
     const readMethods = async () =>
         (await openBrowser()('GET', '/content')).data.sections.checkoutPage.paymentMethods.map(({ id }) => id);
-    assert.deepEqual(await readMethods(), ['cash', 'eps']);
+    assert.deepEqual(await readMethods(), ['cash', 'bkash', 'eps']);
 
     const old = { ...getFirstContent('checkoutPage'), paymentMethods: [{ id: 'bkash' }] };
     await Section.create({ _id: 'checkoutPage', content: old });
-    assert.deepEqual(await readMethods(), ['cash', 'eps']);
+    assert.deepEqual(await readMethods(), ['cash', 'bkash', 'eps']);
     await Section.deleteOne({ _id: 'checkoutPage' });
+    const before = getFirstContent('checkoutPage').paymentMethods.filter(({ id }) => id !== 'bkash');
+    await Section.create({ _id: 'checkoutPage', content: { ...getFirstContent('checkoutPage'), paymentMethods: before } });
+    assert.deepEqual(await readMethods(), ['cash', 'bkash', 'eps']);
+    await Section.deleteOne({ _id: 'checkoutPage' });
+});
+
+test('the checkout asks how the student can pay', async () => {
+    const { data } = await (await openStudent())('GET', '/orders/methods');
+    assert.deepEqual(data, { methods: ['cash', 'eps'], tests: ['eps'] });
+    assert.equal((await openBrowser()('GET', '/orders/methods')).status, 401);
 });
 
 test('who left the page of EPS can try again', async () => {
@@ -200,6 +232,23 @@ test('a paid order that an admin cancelled stays cancelled', async () => {
     await Order.updateOne({ 'payment.transactionId': id }, { status: 'cancelled' });
     await comeBack(id);
     assert.equal((await getOrders(student))[0].status, 'cancelled');
+});
+
+test('questions of the same moment use one token, but never an old one', async (context) => {
+    const { readPayment } = await import('../src/utils/eps.js');
+    const { id } = await startOrder(await openStudent());
+    const ask = () => readPayment({ mode: 'sandbox', transactionId: id, total: 4990 });
+    const before = tokens;
+    for (let i = 0; i < 5; i += 1) assert.deepEqual(await ask(), { answer: 'waiting' });
+    assert.equal(tokens, before);
+
+    context.mock.timers.enable({ apis: ['Date'], now: Date.now() + 48 * 60 * 60 * 1000 });
+    lifetime = 3; // almost over: only for one question
+    await ask();
+    await ask();
+    lifetime = 60;
+    assert.equal(tokens, before + 2);
+    context.mock.timers.reset();
 });
 
 test('EPS does not answer', async () => {

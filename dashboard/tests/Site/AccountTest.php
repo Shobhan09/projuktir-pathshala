@@ -6,6 +6,7 @@ use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Mhquickdev\LicenseClient\Http\Middleware\LicenseCheckMiddleware;
@@ -56,6 +57,18 @@ class AccountTest extends TestCase
 
         $this->get($address)->assertRedirect('http://website.test/sign-in'); // used
         $this->assertGuest();
+    }
+
+    public function test_the_website_shows_the_picture_of_the_dashboard(): void
+    {
+        config(['app.url' => 'https://public.test']);
+        $photo = fn () => $this->withHeader('X-Dashboard-Key', 'only-for-the-tests-only-for-the-tests')->postJson(self::URL.'/photo')->assertOk()->json('photo');
+        $this->postJson(self::URL.'/photo')->assertUnauthorized();
+        $this->assertNull($photo()); // no such account
+        $this->open()->assertOk();
+        $this->assertSame('https://public.test/assets/front/img/home-1/courses/client-01.png', $photo());
+        User::where('email', 'new@example.com')->update(['profile_photo' => 'profiles/me.png']);
+        $this->assertSame('https://public.test/storage/profiles/me.png', $photo());
     }
 
     public function test_an_address_can_open_another_page_of_the_dashboard(): void
@@ -179,9 +192,60 @@ class AccountTest extends TestCase
         $ask('added@example.com')->assertExactJson(['status' => 'wrong']); // the staff only signs in at /ppi-admin
     }
 
+    public function test_a_student_the_admin_added_gets_an_account_on_the_website(): void
+    {
+        $ask = fn (array $form) => $this->withHeader('X-Dashboard-Key', config('website.key'))->postJson('/api/site/sign-in', $form);
+        $account = 'abcdefabcdefabcdefabcdef';
+        $student = User::factory()->create(['role' => 'student', 'phone' => null, 'password' => bcrypt('secret-1')]);
+        $form = ['email' => $student->email, 'password' => 'secret-1'];
+
+        $ask($form)->assertJson(['status' => 'active', 'user' => ['role' => 'student', 'phone' => null]]);
+        $this->assertDatabaseMissing('site_accounts', ['user_id' => $student->id]);
+        $ask(['account' => 'abc'] + $form)->assertUnprocessable();
+        $ask(['account' => $account, 'password' => 'wrong-1'] + $form)->assertExactJson(['status' => 'wrong']);
+        $ask(['account' => $account] + $form)->assertExactJson(['status' => 'active']);
+        $this->assertDatabaseHas('site_accounts', ['user_id' => $student->id, 'website_id' => $account]);
+        $ask($form)->assertExactJson(['status' => 'wrong']); // the password is on the website now
+
+        // The same user, not a new one
+        $address = $this->open(['isNew' => false, 'email' => $student->email, 'phone' => null])->assertOk()->json('address');
+        $this->get($address)->assertRedirect(route('student.dashboard'));
+        $this->assertAuthenticatedAs($student);
+
+        $teacher = User::factory()->create(['role' => 'instructor', 'is_approved' => true, 'password' => bcrypt('secret-1')]);
+        $ask(['email' => $teacher->email, 'password' => 'secret-1', 'account' => str_repeat('b', 24)])->assertExactJson(['status' => 'wrong']);
+        $this->assertDatabaseMissing('site_accounts', ['user_id' => $teacher->id]);
+    }
+
+    public function test_a_student_who_is_signed_in_here_is_known_on_the_website(): void
+    {
+        $ask = fn (array $form = []) => $this->withHeader('X-Dashboard-Key', config('website.key'))->postJson('/api/site/session', $form);
+        $account = 'abcdefabcdefabcdefabcdef';
+        $student = User::factory()->create(['role' => 'student', 'password' => bcrypt('secret-1')]);
+
+        $this->postJson('/api/site/session')->assertUnauthorized();
+        $ask()->assertExactJson(['account' => null, 'user' => null]);
+        $this->actingAs(User::where('email', 'admin@eduex.com')->first());
+        $ask(['account' => $account])->assertExactJson(['account' => null, 'user' => null]);
+        $this->actingAs($student)->withSession(['impersonating_admin_id' => 1]); // "Login as" of the admin
+        $ask(['account' => $account])->assertExactJson(['account' => null, 'user' => null]);
+        $this->get('/student/dashboard')->assertOk()->assertCookieMissing('pp-dashboard');
+        $this->flushSession();
+        $this->assertDatabaseEmpty('site_accounts');
+
+        $this->actingAs($student)->get('/student/dashboard')->assertOk()->assertPlainCookie('pp-dashboard', '1');
+        $ask()->assertJson(['account' => null, 'user' => ['email' => $student->email, 'passwordHash' => $student->password]]);
+        $ask(['account' => 'abc'])->assertUnprocessable();
+        $ask(['account' => $account])->assertExactJson(['account' => $account, 'user' => null]);
+        $ask(['account' => str_repeat('b', 24)])->assertExactJson(['account' => $account, 'user' => null]); // the first one stays
+        $this->assertFalse(Hash::check('secret-1', $student->fresh()->password)); // the password is on the website now
+        $this->withUnencryptedCookie('pp-dashboard', '1')->get('/logout')->assertCookieExpired('pp-dashboard');
+    }
+
     public function test_a_deleted_account_does_not_come_back(): void
     {
         $this->open()->assertOk();
+        Http::fake(['website.test/*' => Http::response([])]);
         User::where('email', 'new@example.com')->first()->delete();
         $this->open(['isNew' => false])->assertNotFound();
     }
