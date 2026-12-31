@@ -100,6 +100,7 @@ export const checkoutPage = {
     couponButton: { bn: 'ব্যবহার করুন', en: 'Apply' },
     couponRemove: { bn: 'কুপন বাদ দিন', en: 'Remove the coupon' },
     orderButton: { bn: 'অর্ডার সম্পন্ন করুন', en: 'Place Order' },
+    processing: { bn: 'প্রসেসিং হচ্ছে…', en: 'Processing…' }, // after the click, until the page of EPS or bKash is there
     terms: { bn: 'অর্ডার করলে আপনি এগুলো মেনে নিচ্ছেন:', en: 'By placing the order you agree to:' },
     termsLinks: [
         { text: { bn: 'শর্তাবলি', en: 'Terms & Conditions' }, link: '/legal/terms' },

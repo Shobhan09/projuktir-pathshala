@@ -10,7 +10,7 @@ import { getCourses } from './lists.js';
 /* The prices of an order. The browser shows the same ones (client/src/utils/courses.js),
    but only these count: a visitor can change everything in the browser. */
 
-const MAX_ITEMS = 20;
+export const MAX_ITEMS = 20;
 
 /* The batch a student gets now, online or offline: the first one that is open. EduEx decides which ones are. A course
    without "batches" has no numbered ones, and is always open (the same in client/src/utils/courses.js) */
