@@ -5,6 +5,7 @@ import { config } from './config/env.js';
 import { allowDashboard } from './middleware/allowDashboard.js';
 import { handleErrors, notFound } from './middleware/errorHandler.js';
 import { needDatabase } from './middleware/needDatabase.js';
+import { passForms } from './middleware/passForms.js';
 import { accountRoutes } from './routes/accountRoutes.js';
 import { adminRoutes } from './routes/adminRoutes.js';
 import { commentRoutes } from './routes/commentRoutes.js';
@@ -44,7 +45,7 @@ function isForEduex({ path, headers }) {
 app.use((request, response, next) => {
     if (!showWebsite) return next();
     tellVisit(request);
-    return isForEduex(request) ? showWebsite(request, response) : next();
+    return isForEduex(request) ? passForms(request, response, () => showWebsite(request, response)) : next();
 });
 
 /* The API of the dashboard: docs/dashboard-api.md */
@@ -78,6 +79,9 @@ export function setWebsite(handler) {
     showWebsite = handler;
 }
 
-app.use((request, response, next) => (showWebsite ? showWebsite(request, response) : next()));
+app.use((request, response, next) => {
+    if (!showWebsite) return next();
+    return passForms(request, response, () => showWebsite(request, response));
+});
 
 app.use(handleErrors);

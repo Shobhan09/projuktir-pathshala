@@ -38,7 +38,9 @@ const dashboardAddresses = [
 const nextConfig = {
     turbopack: { root: import.meta.dirname }, // this folder, not the project folder above it
 
-    experimental: { proxyTimeout: 5 * 60 * 1000 }, // a teacher can send a big video to the dashboard
+    // A teacher can send a big video to the dashboard. Next.js keeps it in memory, so online our server hands
+    // forms with files over itself: server/src/middleware/passForms.js
+    experimental: { proxyTimeout: 5 * 60 * 1000, ...(isDevelopment && { proxyClientMaxBodySize: '256mb' }) },
 
     // The API, the pictures from the dashboard, robots.txt and sitemap.xml come from the API server
     async rewrites() {

@@ -32,6 +32,12 @@ button {
     transform: translateY(-2px);
 }
 
+.button:disabled {
+    transform: none;
+    opacity: 0.8;
+    cursor: progress;
+}
+
 .button-small {
     padding: 9px 18px;
     font-size: 15px;

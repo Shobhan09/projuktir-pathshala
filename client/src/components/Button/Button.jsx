@@ -12,7 +12,8 @@ import './Button.css';
    color      "primary", "red", "outline", "white" or "soft"
    size       "small" (optional)
    icon       icon after the text (optional)
-   iconFirst  icon before the text (optional) */
+   iconFirst  icon before the text (optional)
+   isBusy     it is working: a second click does nothing (optional, not for a link) */
 export default function Button({
     link,
     state,
@@ -22,6 +23,7 @@ export default function Button({
     size,
     icon,
     iconFirst,
+    isBusy = false,
     className = '',
     children,
 }) {
@@ -30,7 +32,7 @@ export default function Button({
 
     const content = (
         <>
-            {iconFirst && <i className={iconFirst}></i>}
+            {(isBusy || iconFirst) && <i className={isBusy ? 'fa-solid fa-spinner fa-spin' : iconFirst}></i>}
             {children}
             {icon && <i className={icon}></i>}
         </>
@@ -38,7 +40,13 @@ export default function Button({
 
     if (!link) {
         return (
-            <button type={type} className={buttonClass} onClick={onClick}>
+            <button
+                type={type}
+                className={buttonClass}
+                onClick={onClick}
+                disabled={isBusy}
+                aria-busy={isBusy || undefined}
+            >
                 {content}
             </button>
         );

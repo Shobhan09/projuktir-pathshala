@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from '../router/router';
 import { useLanguage } from '../context/LanguageContext';
 import { useAccount } from '../context/AccountContext';
@@ -60,6 +60,14 @@ function Checkout({ items, payments }) {
     const [method, setMethod] = useState(methods[0]);
     const [coupon, setCoupon] = useState(null); // { code, discount }
     const [message, setMessage] = useState(isBackFromEps ? checkoutPage.paymentFailed : null); // why it did not work
+    const [isSending, setIsSending] = useState(false);
+
+    // "Back" from the page of EPS can show this page as it was left
+    useEffect(() => {
+        const wakeUp = (event) => event.persisted && setIsSending(false);
+        window.addEventListener('pageshow', wakeUp);
+        return () => window.removeEventListener('pageshow', wakeUp);
+    }, []);
 
     const total = items.reduce((sum, { price }) => sum + price, 0) - (coupon?.discount || 0);
     const isFree = total === 0;
@@ -67,6 +75,7 @@ function Checkout({ items, payments }) {
 
     async function sendOrder(values) {
         setMessage(null);
+        setIsSending(true);
         const { order, payUrl } = await callApi('POST', '/orders', {
             ...values,
             method: method?.id,
@@ -85,7 +94,10 @@ function Checkout({ items, payments }) {
     return (
         <form
             className="order-layout"
-            onSubmit={form.handleSubmit(sendOrder, (error) => setMessage(error?.text))}
+            onSubmit={form.handleSubmit(sendOrder, (error) => {
+                setMessage(error?.text);
+                setIsSending(false);
+            })}
             noValidate
         >
             <div>
@@ -141,8 +153,8 @@ function Checkout({ items, payments }) {
                     </p>
                 )}
                 {(isFree || method) && (
-                    <Button type="submit" color="red" iconFirst="fa-solid fa-lock">
-                        {t(isFree ? checkoutPage.orderButton : method.button)}
+                    <Button type="submit" color="red" iconFirst="fa-solid fa-lock" isBusy={isSending}>
+                        {t(isSending ? checkoutPage.processing : isFree ? checkoutPage.orderButton : method.button)}
                     </Button>
                 )}
 
