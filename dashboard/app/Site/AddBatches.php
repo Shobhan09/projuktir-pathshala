@@ -47,9 +47,7 @@ class AddBatches
         }
         $details = ['roll' => Roll::of($user), 'batches' => Batch::ofStudent($user)];
 
-        return $details['roll'] || $details['batches']->isNotEmpty()
-            ? $this->add($response, $place, fn () => view('site.student-batches', $details)->render(), 'eduex-greeting-title')
-            : $response;
+        return $this->add($response, $place, fn () => view('site.student-batches', $details)->render(), 'eduex-greeting-title');
     }
 
     private function forAdmin(Request $request, Response $response): Response

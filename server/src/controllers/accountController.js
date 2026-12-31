@@ -66,7 +66,7 @@ export async function signUp(request, response) {
 }
 
 /* POST /api/account/sign-in  { login: email or phone, password, isRemembered }
-   Gives { user }, or { user: null, address } for who only has an account in EduEx: the browser goes there */
+   Gives { user }, or { user: null, address } for a teacher who only has an account in EduEx: the browser goes there */
 export async function signIn(request, response) {
     const login = String(request.body?.login ?? '').trim();
     const field = login.includes('@') ? 'email' : 'phone';
@@ -76,8 +76,9 @@ export async function signIn(request, response) {
     const isCorrect = await isPasswordCorrect(request.body?.password, user?.passwordHash);
 
     if (!isCorrect) {
-        const address = field === 'email' && value && !user && (await signInToDashboard(request, value));
-        if (address) return response.set('Cache-Control', 'no-store').json({ user: null, address });
+        const added = field === 'email' && value && !user && (await signInToDashboard(request, value));
+        if (added?.user) startSession(response, added.user, request.body.isRemembered === true);
+        if (added) return response.set('Cache-Control', 'no-store').json({ ...added, user: added.user?.toPublic() ?? null });
         throw new ApiError(401, messages.wrongLogin, { password: messages.wrongLogin });
     }
 
@@ -159,14 +160,40 @@ export async function getDashboard(request, response) {
 
 /* The admin adds teachers and students in EduEx too. They have no account here, so EduEx checks the password.
    Never for who has one: an old password that EduEx still has would work again.
-   Gives the address that signs them in there, or null when the password is wrong there too */
+   A student gets an account here now: without one nobody can buy a course.
+   Gives { user }, or { address } that signs them in there, or null when the password is wrong there too */
 async function signInToDashboard(request, address) {
     const password = request.body?.password;
     if (!hasDashboard || typeof password !== 'string' || !password || password.length > 255) return null;
 
     const answer = await askDashboard('/api/site/sign-in', { email: address, password });
     if (answer.status === 'active') sendSignedIn(request, answer.user);
-    return answer.address ?? null;
+    const user = answer.status === 'active' && answer.user.role === 'student' && (await addStudent(answer.user, address, password));
+    if (user) return { user };
+    return answer.address ? { address: answer.address } : null;
+}
+
+/* The account here belongs to the user that EduEx has already. From now on the password is only here.
+   Gives null when it did not work: the student still gets into the dashboard */
+async function addStudent({ name, phone: number }, address, password) {
+    const { value: mobile } = phone(String(number ?? ''));
+    const isFree = mobile && !(await User.exists({ phone: mobile }));
+    let user;
+    try {
+        user = await User.create({
+            name,
+            email: address,
+            ...(isFree && { phone: mobile }), // the admin does not have to give one
+            isInDashboard: true,
+            passwordHash: await hashPassword(password),
+        });
+        const answer = await askDashboard('/api/site/sign-in', { email: address, password, account: user.id });
+        if (answer.status === 'active') return user;
+    } catch (error) {
+        console.error('The student got no account on the website:', error.message);
+    }
+    await user?.deleteOne();
+    return null;
 }
 
 /* The admin sees the new student, or the application of the teacher, in EduEx. When EduEx does not answer, the

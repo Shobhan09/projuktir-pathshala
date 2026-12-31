@@ -38,7 +38,11 @@ const eduexServer = createServer(async (request, response) => {
     if (kind) return answer(200, eduex.emails.push({ kind, ...body }) && {});
     if (request.url === '/api/site/sign-in') {
         const { password, answer: found } = eduex.added[body.email] ?? {};
-        return answer(200, password && password === body.password ? found : { status: 'wrong' });
+        if (!password || password !== body.password) return answer(200, { status: 'wrong' });
+        if (!body.account) return answer(200, found);
+        if (found.isTaken) return answer(200, { status: 'wrong' });
+        eduex.accounts[body.account] = { status: 'active', reason: '' };
+        return answer(200, { status: 'active' });
     }
     if (request.url === '/api/site/orders') return answer(200, eduex.orders.push(body) && {});
     if (request.url === '/api/site/messages') return answer(200, eduex.messages.push(body) && {});
@@ -398,6 +402,39 @@ test('the office gets the message of the contact page', async () => {
     assert.equal((await visitor('POST', '/messages', { ...message, subject: 'Again' })).status, 201);
     eduex.isWorking = true;
     assert.equal(await mongoose.models.Message.countDocuments({ subject: 'Again' }), 1);
+});
+
+test('a student the admin added in the dashboard gets an account here and can buy', async () => {
+    const add = (email, more, extra) => {
+        const user = { role: 'student', name: 'Added', email, phone: null, ...more };
+        eduex.added[email] = { password: 'secret-1', answer: { status: 'active', address: 'https://dashboard.test/door', user, ...extra } };
+    };
+    const signIn = async (browser, login) => (await browser('POST', '/account/sign-in', { login, password: 'secret-1' })).data;
+
+    const emails = ['added.one@gmail.com', 'added.two@gmail.com'];
+    for (const email of emails) add(email); // two without a mobile number
+    for (const email of emails) {
+        const browser = openBrowser();
+        const { user, address } = await signIn(browser, email);
+        assert.equal(address, undefined);
+        assert.deepEqual([user.email, user.role, user.phone], [email, 'student', '']);
+        assert.equal((await browser('GET', '/account')).data.user.id, user.id);
+        assert.equal((await browser('GET', '/orders/methods')).status, 200);
+        assert.equal((await browser('POST', '/account/dashboard')).data.address, `https://dashboard.test/${user.id}`);
+        assert.equal(eduex.asked.at(-1).isNew, false);
+        assert.equal((await signIn(openBrowser(), email)).user.id, user.id); // no second account
+    }
+
+    // The number of somebody else is left out
+    const other = account('student', 'has.number@gmail.com');
+    await openBrowser()('POST', '/account/sign-up', other);
+    add('same.number@gmail.com', { phone: other.phone });
+    assert.equal((await signIn(openBrowser(), 'same.number@gmail.com')).user.phone, '');
+
+    // EduEx says no: only the dashboard, as before
+    add('taken.there@gmail.com', {}, { isTaken: true });
+    assert.deepEqual(await signIn(openBrowser(), 'taken.there@gmail.com'), { user: null, address: 'https://dashboard.test/door' });
+    assert.equal(await mongoose.models.User.exists({ email: 'taken.there@gmail.com' }), null);
 });
 
 test('who the admin added in the dashboard signs in here too', async () => {
