@@ -6,6 +6,7 @@
     const progress = form.querySelector('.progress');
     const problem = form.querySelector('[data-problem]');
     const video = document.getElementById('file_video');
+    const videoLink = document.getElementById('video_link'); // in place of the file
     const MB = 1024 * 1024;
     const MOST_SECONDS = 40; // "30 seconds", but nobody stops exactly there
     let sentVideo = null; // the file the server already has
@@ -112,8 +113,14 @@
 
     video?.addEventListener('change', async () => {
         const file = video.files[0];
+        if (file) videoLink.value = '';
         const text = file ? await videoProblem(file) : '';
         if (file === video.files[0]) setError('video', text);
+    });
+    videoLink?.addEventListener('input', () => {
+        if (!videoLink.value.trim()) return;
+        video.value = '';
+        setError('video');
     });
     form.addEventListener('change', (event) => {
         arrange();

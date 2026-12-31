@@ -31,7 +31,7 @@ class TeacherForm extends Model
     ];
 
     /* What is written besides the name and the number. All of it is encrypted */
-    public const DETAILS = ['phone', 'whatsapp', 'bank_from', 'bank_to', 'tin', 'address_type', 'address_date', 'previous', 'note'];
+    public const DETAILS = ['phone', 'whatsapp', 'bank_from', 'bank_to', 'tin', 'address_type', 'address_date', 'previous', 'note', 'video_link'];
 
     public const CHOICES = ['required' => ['Required', 'লাগবেই'], 'optional' => ['Optional', 'না দিলেও চলবে'], 'off' => ['Do not ask', 'চাইব না']];
 

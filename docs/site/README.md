@@ -127,6 +127,8 @@ website needs its new version first); the number in the menu is how many are not
 - **Planned answers need a timer.** cPanel > Cron Jobs, every minute (`* * * * *`):
   `cd ~/path-of-the-dashboard && /usr/local/bin/php artisan site:send-replies >/dev/null 2>&1`. Without it they wait, and
   the page says so. Who runs `artisan schedule:run` every minute has it already.
+- The same timer sends the teachers the updates of their batches (`app/Site/BatchUpdates.php`: which ones, and how many days
+  before). Without it none are sent.
 - "Delete" of a blog comment takes it off the website too.
 
 ## Batches and roll numbers

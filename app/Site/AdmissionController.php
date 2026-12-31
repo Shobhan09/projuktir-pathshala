@@ -77,7 +77,11 @@ class AdmissionController
         }
         $course = $courses->has($request->integer('course')) ? $request->integer('course') : $courses->keys()->first();
 
-        return $this->form(new Admission(['course_id' => $course, 'number' => Admission::nextNumber($course)]), $courses);
+        // "Next batch": the same days, times and seats. Only the dates are new
+        $before = Batch::where('course_id', $course)->find($request->integer('after'));
+        $same = $before ? $before->only(['mode', 'days', 'time_from', 'time_to', 'support', 'seats']) : [];
+
+        return $this->form(new Admission($same + ['course_id' => $course, 'number' => Admission::nextNumber($course)]), $courses);
     }
 
     public function store(Request $request): RedirectResponse

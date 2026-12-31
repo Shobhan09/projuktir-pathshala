@@ -155,17 +155,17 @@ class AdmissionTest extends TestCase
             'title' => 'Figma Design', 'description' => 'About', 'visibility' => 'public', 'difficulty' => 'beginner', 'pricing_model' => 'paid', 'regular_price' => 100,
             'course_category_id' => \App\Models\CourseCategory::value('id'), 'course_language_id' => \App\Models\CourseLanguage::value('id'),
         ];
-        $wrong = ['batch' => ['send' => '1', 'seats' => ''] + self::FORM, 'status' => 'published'] + $form;
+        $wrong = ['batch' => ['online' => ['send' => '1', 'seats' => ''] + self::FORM], 'status' => 'published'] + $form;
         $before = Course::count();
-        $this->postJson('/instructor/courses', $wrong)->assertStatus(422)->assertJsonValidationErrors('seats');
+        $this->postJson('/instructor/courses', $wrong)->assertStatus(422)->assertJsonValidationErrors(['batch.online.seats' => 'Online batch: ']);
         $this->assertSame($before, Course::count());
 
         // A draft can be half full, and the admin does not see it
         $id = $this->postJson('/instructor/courses', ['status' => 'draft'] + $wrong)->assertSuccessful()->json('course.id');
         $this->assertSame(['draft', null], [Admission::sole()->status, Admission::sole()->seats]);
-        $this->get("/instructor/courses/$id/edit")->assertOk()->assertSee('name="batch[number]" value="21"', false);
+        $this->get("/instructor/courses/$id/edit")->assertOk()->assertSee('name="batch[online][number]" value="21"', false);
 
-        $right = ['batch' => ['send' => '1'] + self::FORM, 'status' => 'published'] + $form;
+        $right = ['batch' => ['online' => ['send' => '1'] + self::FORM], 'status' => 'published'] + $form;
         $this->putJson("/instructor/courses/$id", $right)->assertSuccessful();
         $this->assertSame(['waiting', 2], [Admission::sole()->status, Admission::sole()->seats]);
 
@@ -174,14 +174,32 @@ class AdmissionTest extends TestCase
         $this->assertNull($this->onWebsite(Course::find($id)));
         Course::find($id)->update(['status' => 'published']);
         $this->assertSame('open', $this->onWebsite(Course::find($id))['batches'][0]['status']);
-        $this->actingAs($this->teacher)->get("/instructor/courses/$id/edit")->assertOk()->assertSee("instructor/admissions/create?course=$id", false)->assertDontSee('batch[number]');
+        $this->actingAs($this->teacher)->get("/instructor/courses/$id/edit")->assertOk()->assertSee("instructor/admissions/create?course=$id", false)->assertDontSee('batch[online]');
 
         // Without a batch, and switched off again
-        $id = $this->postJson('/instructor/courses', ['status' => 'draft', 'batch' => ['send' => '0']] + $form)->assertSuccessful()->json('course.id');
+        $id = $this->postJson('/instructor/courses', ['status' => 'draft', 'batch' => ['online' => ['send' => '0'], 'offline' => ['send' => '0']]] + $form)->assertSuccessful()->json('course.id');
         $this->putJson("/instructor/courses/$id", ['status' => 'draft'] + $right)->assertSuccessful();
         $this->assertSame(1, Admission::where('course_id', $id)->count());
-        $this->putJson("/instructor/courses/$id", ['status' => 'draft', 'batch' => ['send' => '0']] + $form)->assertSuccessful();
+        $this->putJson("/instructor/courses/$id", ['status' => 'draft', 'batch' => ['online' => ['send' => '0']]] + $form)->assertSuccessful();
         $this->assertSame(0, Admission::where('course_id', $id)->count());
+
+        // Online and offline together, each with its own first class
+        $offline = ['send' => '1', 'number' => '22', 'mode' => 'online', 'starts_on' => '2027-02-05'] + self::FORM; // "mode" does not count
+        $both = fn (array $changes = []) => ['batch' => ['online' => $right['batch']['online'], 'offline' => $changes + $offline]] + $right;
+        $this->putJson("/instructor/courses/$id", $both(['number' => '21']))->assertStatus(422)->assertJsonValidationErrors('batch.offline.number');
+        $this->putJson("/instructor/courses/$id", $both(['starts_on' => '']))->assertStatus(422)->assertJsonValidationErrors(['batch.offline.starts_on' => 'Offline batch: ']);
+        $this->assertSame(0, Admission::where('course_id', $id)->count());
+        $this->putJson("/instructor/courses/$id", $both())->assertSuccessful();
+        $this->putJson("/instructor/courses/$id", $both())->assertSuccessful(); // the same two again
+        $this->assertSame(['online', 'offline'], Admission::where('course_id', $id)->orderBy('id')->pluck('mode')->all());
+        foreach (Admission::where('course_id', $id)->pluck('id') as $admission) {
+            $this->actingAs($this->admin)->put("/admin/website/admissions/$admission")->assertSessionHasNoErrors();
+        }
+        Course::find($id)->update(['status' => 'published']);
+        $this->assertSame(
+            [['online', '29 January 2027', 'open'], ['offline', '5 February 2027', 'open']],
+            array_map(fn ($batch) => [$batch['mode'], $batch['startDate']['en'], $batch['status']], $this->onWebsite(Course::find($id))['batches'])
+        );
     }
 
     private function ask(Course $course, array $changes = [])

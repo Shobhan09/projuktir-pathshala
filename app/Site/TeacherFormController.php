@@ -116,6 +116,11 @@ class TeacherFormController
         $video = $request->session()->get(self::VIDEO);
         $video = ($video['user'] ?? null) === $user->id && Storage::disk(TeacherForm::DISK)->exists($video['path']) ? $video : null;
         [$form, $wanted] = $this->read($request, $settings, $kept, $old->details ?? [], $video !== null);
+        if (! empty($form['video_link'])) {
+            $this->forgetVideo($request); // the link is in place of the file
+            $video = null;
+            unset($kept['video'], $wanted['video']);
+        }
 
         [$files, $new] = $this->store($form['files'] ?? [], $wanted, $kept, $video);
         try {
@@ -218,6 +223,7 @@ class TeacherFormController
             'whatsapp' => $rule('whatsapp', 'max:200', 'regex:~^https://(wa\.me|(api\.|www\.|chat\.)?whatsapp\.com)/[^\s"<>]+$~iD'),
             'previous' => $rule('previous', 'string', 'max:300', 'url:http,https'),
             'note' => 'nullable|string|max:1000',
+            'video_link' => $items['video'] === 'off' ? 'exclude' : AddCourseFields::LINK_RULES,
             'agree' => 'accepted',
         ];
         $messages = [
@@ -228,6 +234,7 @@ class TeacherFormController
             'agree.accepted' => 'Please read both pages and tick this box.',
             'whatsapp.regex' => 'A number like 01711223344, or a link like https://wa.me/8801711223344.',
             'previous.url' => 'Please check this link.',
+            'video_link.url' => 'Please check this link. It starts with https://',
         ];
 
         // Who has a TIN sends the number and the certificate
@@ -258,9 +265,9 @@ class TeacherFormController
             $wanted[$key] = $file['title'];
             $isRequired = ($file['isRequired'] || $key === 'tin') && ! isset($kept[$key]);
             if ($key === 'video') {
-                if ($isRequired && ! $hasVideo) {
+                if ($isRequired && ! $hasVideo && ! $request->filled('video_link')) {
                     $rules['video'] = 'required';
-                    $messages['video.required'] = 'Please choose this file.';
+                    $messages['video.required'] = 'Please choose a file or paste a link.';
                 }
                 continue;
             }
@@ -270,7 +277,7 @@ class TeacherFormController
         }
         $form = $request->validate($rules, $messages, [
             'full_name' => 'full name', 'nid' => $isPassport ? 'passport number' : 'NID number', 'tin' => 'TIN',
-            'phone' => 'phone number', 'address_type' => 'kind of proof', 'bank_from' => 'first date', 'bank_to' => 'last date', 'address_date' => 'date', 'whatsapp' => 'WhatsApp', 'previous' => 'video link',
+            'phone' => 'phone number', 'address_type' => 'kind of proof', 'bank_from' => 'first date', 'bank_to' => 'last date', 'address_date' => 'date', 'whatsapp' => 'WhatsApp', 'previous' => 'video link', 'video_link' => 'video link',
         ]);
 
         return [$form + $dates, $wanted];

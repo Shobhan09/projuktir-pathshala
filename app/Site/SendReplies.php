@@ -4,7 +4,7 @@ namespace App\Site;
 
 use Illuminate\Console\Command;
 
-/* A cron job starts this every minute: docs/site/README.md */
+/* Also the updates of the batches to the teachers (BatchUpdates.php). A cron job starts this every minute: docs/site/README.md */
 class SendReplies extends Command
 {
     protected $signature = 'site:send-replies';
@@ -16,6 +16,11 @@ class SendReplies extends Command
         $sent = Reply::sendDue();
         if ($sent > 0) {
             $this->info("$sent sent");
+        }
+
+        $updates = BatchUpdates::sendDue();
+        if ($updates > 0) {
+            $this->info("$updates updates of batches");
         }
 
         return self::SUCCESS;

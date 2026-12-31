@@ -88,6 +88,7 @@ class Admission extends Model
         return [
             'Course' => $this->course->title,
             'Batch' => (string) $this->number,
+            'Classes' => Batch::MODES[$this->mode][1],
             'Admission until' => $date($this->admission_ends_on),
             'Classes start' => $date($this->starts_on),
             'Time' => $this->time()['en'] ?? '',

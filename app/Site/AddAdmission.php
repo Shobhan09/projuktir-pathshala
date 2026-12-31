@@ -7,9 +7,11 @@ use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
-/* "Batch & Admission" in the course form of the teachers: the batch goes to the admin together with the course.
+/* "Batch & Admission" in the course form of the teachers: an online batch, an offline one or both, each with its own
+   dates. They go to the admin together with the course.
    Added to the finished page, as in AddMenuItem.php. What it does there: public/assets/site/course-batch.js */
 class AddAdmission
 {
@@ -41,30 +43,57 @@ class AddAdmission
         if ($request->user()?->role !== 'instructor' || ($id && ! $course)) {
             return $next($request); // it says no
         }
-        $form = $request->input('batch');
-        $own = self::openOne($course?->id);
-        $isWanted = filter_var($form['send'] ?? false, FILTER_VALIDATE_BOOLEAN) && $request->input('pricing_model') !== 'free';
         $isDraft = $request->input('status') !== 'published';
-        $values = $isWanted ? Admission::read($form, $course?->id, $own, $isDraft) : null;
+        [$own, $values] = [[], []];
+        foreach (array_keys(Batch::MODES) as $mode) {
+            $form = $request->input("batch.$mode");
+            $own[$mode] = self::openOne($course?->id, $mode);
+            if (is_array($form) && filter_var($form['send'] ?? false, FILTER_VALIDATE_BOOLEAN) && $request->input('pricing_model') !== 'free') {
+                $values[$mode] = self::read($mode, $form, $course?->id, $own[$mode], $isDraft);
+            }
+        }
+        $numbers = array_filter(array_column($values, 'number'));
+        if (count($numbers) === 2 && (int) $numbers[0] === (int) $numbers[1]) {
+            throw ValidationException::withMessages(['batch.offline.number' => 'The online and the offline batch need different numbers']);
+        }
 
         $response = $next($request);
         $saved = $response instanceof JsonResponse && $response->isSuccessful() ? $response->getData(true)['course']['id'] ?? null : null;
-        if ($saved && $values) {
-            ($own ?? new Admission(['course_id' => $saved]))->send($values, $isDraft);
-        } elseif ($saved) {
-            $own?->delete(); // switched off again
+        foreach ($saved ? $own : [] as $mode => $admission) {
+            if (isset($values[$mode])) {
+                ($admission ?? new Admission(['course_id' => $saved]))->send($values[$mode], $isDraft);
+            } else {
+                $admission?->delete(); // switched off again
+            }
         }
 
         return $response;
+    }
+
+    /* The messages say which of the two batches is wrong */
+    private static function read(string $mode, array $form, ?int $course, ?Admission $own, bool $isDraft): array
+    {
+        try {
+            return Admission::read(['mode' => $mode] + $form, $course, $own, $isDraft);
+        } catch (ValidationException $error) {
+            $title = Batch::MODES[$mode][1];
+            throw ValidationException::withMessages(collect($error->errors())
+                ->mapWithKeys(fn ($texts, $field) => ["batch.$mode.$field" => array_map(fn ($text) => "$title batch: $text", $texts)])->all());
+        }
     }
 
     private function addCard(Request $request, Response $response): Response
     {
         $id = $request->route('id') ? (int) $request->route('id') : null;
         $course = $id ? Course::find($id) : null;
+        $number = Admission::nextNumber($id);
+        $admissions = [];
+        foreach (array_keys(Batch::MODES) as $mode) {
+            $admissions[$mode] = self::openOne($id, $mode) ?? new Admission(['mode' => $mode, 'number' => $number++]);
+        }
         $card = view('site.course-batch', [
             'course' => $course,
-            'admission' => self::openOne($id) ?? new Admission(['number' => Admission::nextNumber($id)]),
+            'admissions' => $admissions,
             'batches' => $id ? Batch::where('course_id', $id)->where('status', '!=', 'draft')->orderByDesc('number')->limit(3)->get() : collect(),
         ])->render();
         $script = view('site.course-batch-script')->render();
@@ -82,9 +111,9 @@ class AddAdmission
         return $response;
     }
 
-    /* The request of a course that is not decided yet */
-    private static function openOne(?int $course): ?Admission
+    /* The online or offline request of a course that is not decided yet */
+    private static function openOne(?int $course, string $mode): ?Admission
     {
-        return $course ? Admission::where('course_id', $course)->where('status', '!=', 'approved')->latest('id')->first() : null;
+        return $course ? Admission::where(['course_id' => $course, 'mode' => $mode])->where('status', '!=', 'approved')->latest('id')->first() : null;
     }
 }

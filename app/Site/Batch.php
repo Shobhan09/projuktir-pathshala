@@ -43,7 +43,7 @@ class Batch extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['admission_ends_on' => 'date', 'support' => 'array', 'starts_on' => 'date', 'ends_on' => 'date', 'days' => 'array', 'has_next' => 'boolean', 'seats' => 'integer'];
+    protected $casts = ['admission_ends_on' => 'date', 'support' => 'array', 'starts_on' => 'date', 'ends_on' => 'date', 'days' => 'array', 'has_next' => 'boolean', 'seats' => 'integer', 'paused_at' => 'datetime', 'finished_at' => 'datetime'];
 
     public function course(): BelongsTo
     {
@@ -74,11 +74,43 @@ class Batch extends Model
 
         return match (true) {
             $this->status === 'draft' => 'draft',
+            $this->finished_at !== null => 'finished',
             $this->ends_on !== null && $this->ends_on->toDateString() < $today => 'finished',
             $this->starts_on !== null && $this->starts_on->toDateString() <= $today => 'running',
+            $this->status === 'open' && $this->paused_at !== null => 'closed',
             $this->status === 'open' && $this->admission_ends_on !== null && $this->admission_ends_on->toDateString() < $today => 'closed',
             default => $this->status,
         };
+    }
+
+    /* What the teacher can do now: [action => its text]. Everything else is a question for the admin */
+    public function actions(): array
+    {
+        $state = $this->state();
+
+        return array_filter([
+            'pause' => $this->isOpen() ? 'Close admission' : null,
+            'open' => $state === 'closed' && $this->paused_at !== null ? 'Open admission again' : null,
+            'finish' => $state === 'running' ? 'Finish batch' : null,
+            'resume' => $this->finished_at !== null && ($this->ends_on === null || $this->ends_on->toDateString() >= self::today()) ? 'Undo finish' : null,
+        ]);
+    }
+
+    /* false: it is not possible any more, for example in a second tab */
+    public function act(string $action): bool
+    {
+        if (! isset($this->actions()[$action])) {
+            return false;
+        }
+        $this->update(match ($action) {
+            'pause' => ['paused_at' => now()],
+            'open' => ['paused_at' => null],
+            'finish' => ['finished_at' => now()],
+            'resume' => ['finished_at' => null],
+        });
+        self::prepareNext($this->course_id);
+
+        return true;
     }
 
     /* null: no limit */
@@ -402,6 +434,9 @@ class Batch extends Model
             ->when($course, fn ($query) => $query->where('course_id', $course));
 
         foreach ($ready(self::query())->get() as $batch) {
+            if ($batch->state() === 'closed' && $batch->paused_at !== null && ! $batch->isFull()) {
+                continue; // it may open again
+            }
             if (! $batch->isFull() && ! in_array($batch->state(), ['closed', 'running', 'finished'], true)) {
                 continue;
             }

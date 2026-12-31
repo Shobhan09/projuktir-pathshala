@@ -111,7 +111,10 @@ class SiteServiceProvider extends ServiceProvider
         Route::pushMiddlewareToGroup('web', AddBatches::class);
         Route::pushMiddlewareToGroup('web', AddAdmission::class);
         Route::pushMiddlewareToGroup('web', CourseFiles::class);
+        Route::pushMiddlewareToGroup('web', AddCourseFields::class);
         Route::pushMiddlewareToGroup('web', AddTeacherForm::class);
+        Route::pushMiddlewareToGroup('web', SwitchedOff::class);
+        SwitchedOff::listen();
         Route::pushMiddlewareToGroup('web', AddPendingOrders::class);
         Route::pushMiddlewareToGroup('web', HideUnused::class); // before the next one: it ends later
         Route::pushMiddlewareToGroup('web', AddGatewayForms::class);
@@ -194,6 +197,8 @@ class SiteServiceProvider extends ServiceProvider
         Route::middleware(['web', 'auth', 'role:instructor', 'license'])
             ->group(function () {
                 Route::get('/instructor/batches', [BatchController::class, 'teacher'])->name('instructor.batches');
+                Route::put('/instructor/batches/{batch}/{action}', [BatchController::class, 'act'])->whereNumber('batch')->whereIn('action', ['pause', 'open', 'finish', 'resume'])->name('instructor.batches.act');
+                Route::put('/instructor/{kind}/{id}/switch', [SwitchedOff::class, 'change'])->whereIn('kind', array_keys(SwitchedOff::KINDS))->whereNumber('id')->name('instructor.switch');
                 Route::controller(AdmissionController::class)->prefix('instructor/admissions')->name('instructor.admissions.')->whereNumber('admission')->group(function () {
                     Route::get('/create', 'create')->name('create');
                     Route::post('/', 'store')->name('store');
@@ -256,6 +261,7 @@ class SiteServiceProvider extends ServiceProvider
             Route::get('/{batch}', 'show')->name('batches.show');
             Route::get('/{batch}/edit', 'edit')->name('batches.edit');
             Route::put('/{batch}', 'update')->name('batches.update');
+            Route::put('/{batch}/{action}', 'takeBack')->whereIn('action', ['open', 'resume'])->name('batches.take-back');
             Route::delete('/{batch}', 'destroy')->name('batches.destroy');
         });
     }

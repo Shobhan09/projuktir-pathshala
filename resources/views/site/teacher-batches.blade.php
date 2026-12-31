@@ -45,34 +45,86 @@
         </div>
     @endif
 
-    @if ($batches->isNotEmpty())
+    <details class="card border-0 shadow-sm rounded-4 bg-white p-4 mb-4" @if ($all === 0) open @endif>
+        <summary class="fw-bold text-dark" style="cursor: pointer;">How batches work</summary>
+        <ul class="text-muted small mb-0 mt-3">
+            <li><strong>Start an admission:</strong> press "New batch", fill in the dates and send it. It opens when the admin approves it.</li>
+            <li><strong>The admission closes by itself</strong> after its last day, or when all seats are taken. "Close admission" closes it earlier.</li>
+            <li><strong>Next batch while one is running:</strong> press "Next batch" on the running one. Days, times and seats are filled in, only the dates are new.</li>
+            <li><strong>Finish a batch:</strong> it finishes by itself after its last class. "Finish batch" does it earlier. The students keep their course.</li>
+            <li><strong>Updates here and by email:</strong> {{ implode(', ', array_reverse(App\Site\BatchUpdates::ADMISSION_DAYS)) }} days before the admission ends, when {{ App\Site\BatchUpdates::FEW_SEATS }} seats are left or all are taken, {{ implode(' and ', array_reverse(App\Site\BatchUpdates::START_DAYS)) }} days before the first class, and {{ App\Site\BatchUpdates::END_DAYS[0] }} days before the last one.</li>
+        </ul>
+    </details>
+
+    @if ($all > 0)
+        <form method="GET" action="{{ route('instructor.batches') }}" class="d-flex flex-wrap gap-2 mb-3">
+            <input type="search" name="find" value="{{ $find }}" class="form-control eduex-form-input" style="max-width: 300px; border-radius: 10px;"
+                placeholder="Batch or course" aria-label="Find a batch">
+            <select name="state" class="form-control eduex-form-input form-select no-nice-select" style="max-width: 230px; height: auto; padding-top: 8px; padding-bottom: 8px; line-height: 1.5; border-radius: 10px;" aria-label="State" onchange="this.form.submit()">
+                <option value="">All batches ({{ $all }})</option>
+                @foreach ($counts as $name => $count)
+                    <option value="{{ $name }}" @selected($state === $name)>{{ App\Site\Batch::STATES[$name][1] }} ({{ $count }})</option>
+                @endforeach
+            </select>
+            <button type="submit" class="eduex-filter-btn" style="border-radius: 10px;">Find batch</button>
+            @if ($find !== '' || $state)
+                <a href="{{ route('instructor.batches') }}" class="btn btn-light border" style="border-radius: 10px;">Show all</a>
+            @endif
+        </form>
         <div class="row g-3 mb-4">
-            @foreach ($batches as $one)
+            @forelse ($batches as $one)
+                @php($now = $one->isFull() && $one->state() === 'open' ? 'full' : $one->state())
                 <div class="col-md-6 col-xl-4">
-                    <a href="{{ route('instructor.batches', $batch?->id === $one->id ? [] : ['batch' => $one->id]) }}"
-                        class="card border-0 shadow-sm rounded-4 bg-white p-3 h-100 text-decoration-none"
-                        @if ($batch?->id === $one->id) aria-current="true" style="outline: 2px solid var(--eduex-primary, #635bff);" @endif>
+                    <div class="card border-0 shadow-sm rounded-4 bg-white p-3 h-100" data-batch="{{ $one->name }}"
+                        @if ($batch?->id === $one->id) style="outline: 2px solid var(--eduex-primary, #635bff);" @endif>
                         <div class="d-flex justify-content-between align-items-start gap-2">
                             <strong class="text-dark">{{ $one->name }}</strong>
-                            <span class="badge rounded-pill bg-light text-secondary border">{{ App\Site\Batch::STATES[$one->state()][1] }}</span>
+                            <span class="badge rounded-pill {{ ['open' => 'bg-success', 'running' => 'bg-primary'][$now] ?? 'bg-light text-secondary border' }}">{{ $now === 'full' ? 'All seats taken' : App\Site\Batch::STATES[$now][1] }}</span>
                         </div>
                         <span class="text-dark small">{{ $one->course->title }}</span>
                         <span class="text-muted small">{{ App\Site\Batch::MODES[$one->mode][1] }}{{ $one->starts_on ? ' · '.$one->starts_on->format('j M Y') : '' }}{{ $one->ends_on ? ' – '.$one->ends_on->format('j M Y') : '' }}</span>
                         @if ($one->admission_ends_on)
-                            <span class="text-muted small">Admission until {{ $one->admission_ends_on->format('j M Y') }}</span>
+                            <span class="text-muted small">Admission until {{ $one->admission_ends_on->format('j M Y') }}{{ $one->daysLeft() !== null ? ' ('.($one->daysLeft() === 0 ? 'last day' : $one->daysLeft().' '.Str::plural('day', $one->daysLeft()).' left').')' : '' }}</span>
                         @endif
                         <span class="text-muted small">{{ $one->time()['en'] ?? '' }}</span>
                         @foreach (App\Site\Batch::supportTexts($one->support) as $text)
                             <span class="text-muted small">Support: {{ $text['en'] }}</span>
                         @endforeach
-                        <span class="text-muted small">{{ $one->taken }}{{ $one->seats ? ' of '.$one->seats : '' }} {{ Str::plural('student', $one->seats ?? $one->taken) }}</span>
-                    </a>
+                        <span class="text-dark small fw-bold">{{ $one->taken }}{{ $one->seats ? ' of '.$one->seats : '' }} {{ Str::plural('student', $one->seats ?? $one->taken) }}{{ $one->seats && in_array($now, ['open', 'closed'], true) ? ' · '.$one->seatsLeft().' seats left' : '' }}</span>
+                        <p class="small text-secondary bg-light rounded-3 px-2 py-1 mt-2 mb-3">{{ [
+                            'open' => 'Students can enrol now. It closes by itself after the last day or when the seats are full.',
+                            'full' => 'Nobody else can enrol. You can open the next batch now.',
+                            'closed' => $one->paused_at ? 'You closed the admission. You can open it again until the first class.' : 'The last day is over. The classes start soon.',
+                            'upcoming' => 'The website shows it, but nobody can enrol yet.',
+                            'running' => 'The classes are running. You can already open the admission of the next batch.',
+                            'finished' => 'This batch is over. The students keep their course.',
+                        ][$now] }}</p>
+                        <div class="d-flex flex-wrap gap-2 mt-auto">
+                            <a href="{{ route('instructor.batches', ['batch' => $one->id]) }}#students" class="btn btn-light border btn-sm">Students</a>
+                            @if ($now !== 'open' && $now !== 'upcoming' && $canAsk)
+                                <a href="{{ route('instructor.admissions.create', ['course' => $one->course_id, 'after' => $one->id]) }}" class="btn btn-primary btn-sm">Next batch</a>
+                            @endif
+                            @foreach ($one->actions() as $action => $text)
+                                <form method="POST" action="{{ route('instructor.batches.act', [$one, $action]) }}"
+                                    @if ($action === 'finish') onsubmit="return confirm('Finish {{ $one->name }} now?')" @elseif ($action === 'pause') onsubmit="return confirm('Close the admission of {{ $one->name }} now?')" @endif>
+                                    @csrf
+                                    @method('PUT')
+                                    <button type="submit" class="btn btn-light border btn-sm {{ in_array($action, ['finish', 'pause'], true) ? 'text-danger' : '' }}">{{ $text }}</button>
+                                </form>
+                            @endforeach
+                        </div>
+                    </div>
                 </div>
-            @endforeach
+            @empty
+                <p class="text-muted mb-0">No batch like this.</p>
+            @endforelse
         </div>
     @endif
 
-    <div class="card border-0 shadow-sm rounded-4 bg-white p-4">
+    <div class="card border-0 shadow-sm rounded-4 bg-white p-4" id="students">
+        <h4 class="mb-3" style="font-size: 17px;">Students{{ $batch ? " of $batch->name" : '' }}
+            @if ($batch)<a href="{{ route('instructor.batches') }}#students" class="btn btn-light border btn-sm ms-2">All students</a>@endif
+        </h4>
         <form method="GET" action="{{ route('instructor.batches') }}" class="d-flex gap-2 mb-3">
             @if ($batch)
                 <input type="hidden" name="batch" value="{{ $batch->id }}">

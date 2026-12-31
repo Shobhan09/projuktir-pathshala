@@ -4,6 +4,7 @@ namespace App\Site;
 
 use App\Models\Enrollment;
 use App\Models\User;
+use App\Notifications\GeneralNotification;
 use Devrabiul\ToastMagic\Facades\ToastMagic;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\RedirectResponse;
@@ -15,7 +16,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /* "Batches": the batches of the online and offline courses, and their students with the roll numbers. The teachers see
-   the ones of their own courses, and can not change them */
+   the ones of their own courses. They can close the admission and finish a batch, the rest is for the admin */
 class BatchController
 {
     public function index(Request $request, string $state = 'all'): View
@@ -156,16 +157,54 @@ class BatchController
             ->whereHas('course', fn ($query) => $query->where('instructor_id', $request->user()->id))->orderByDesc('id')->get();
         $batch = $batches->firstWhere('id', $request->integer('batch'));
         $search = self::search($request);
+        $find = self::search($request, 'find');
+        $counts = $batches->countBy(fn ($one) => $one->state());
+        $state = $counts->has($request->query('state')) ? $request->query('state') : null;
+        $order = array_flip(['open', 'closed', 'upcoming', 'running', 'finished']);
         $query = self::students()->where('c.instructor_id', $request->user()->id)->when($batch, fn ($query) => $query->where('b.id', $batch->id));
 
         return view('site.teacher-batches', [
-            'batches' => $batches,
+            'batches' => $batches->filter(fn ($one) => ($state === null || $one->state() === $state)
+                && ($find === '' || Str::contains("$one->name Batch $one->number {$one->course->title} ".Batch::MODES[$one->mode][1], $find, true)))
+                ->sortBy(fn ($one) => $order[$one->state()])->values(),
+            'all' => $batches->count(),
+            'counts' => $counts->sortBy(fn ($count, $name) => $order[$name]),
+            'state' => $state,
+            'find' => $find,
             'batch' => $batch,
             'search' => $search,
             'admissions' => Admission::with('course:id,title,status', 'batch')->ofTeacher($request->user()->id)->latest('id')->limit(30)->get(),
             'canAsk' => Admission::coursesOf($request->user()->id)->isNotEmpty(),
             'students' => self::find($query, $search, ['r.roll', 'u.name', 'b.name', 'c.title']), // the emails and phones are hidden from them
         ]);
+    }
+
+    /* PUT /instructor/batches/{batch}/{action} */
+    public function act(Request $request, Batch $batch, string $action): RedirectResponse
+    {
+        abort_unless($batch->course->instructor_id === $request->user()->id && $batch->status !== 'draft', 404);
+        if (! $batch->act($action)) {
+            return back()->with('error', 'This is not possible any more. Here is the batch as it is now.');
+        }
+        $did = ['pause' => 'closed the admission of', 'open' => 'opened the admission again of', 'finish' => 'finished', 'resume' => 'took back the end of'][$action];
+        foreach (User::where('role', 'admin')->get() as $admin) {
+            $admin->notify(new GeneralNotification('Batch changed', "{$request->user()->name} $did $batch->name, '{$batch->course->title}'.", 'course_update', null, route('admin.website.batches')));
+        }
+
+        return back()->with('success', [
+            'pause' => "The admission of $batch->name is closed. You can open it again until the first class.",
+            'open' => "The admission of $batch->name is open again.",
+            'finish' => "$batch->name is finished. Its students keep their course.",
+            'resume' => "$batch->name is running again.",
+        ][$action]);
+    }
+
+    /* PUT /batches/{batch}/{action}: the admin takes back what a teacher did */
+    public function takeBack(Batch $batch, string $action): RedirectResponse
+    {
+        $batch->act($action) ? self::saved() : ToastMagic::error(AdminLanguage::pick('এটি এখন আর করা যায় না', 'This is not possible any more'));
+
+        return back();
     }
 
     private function list(Request $request, $query, array $details): View
@@ -260,9 +299,9 @@ class BatchController
             ->paginate(20)->withQueryString();
     }
 
-    private static function search(Request $request): string
+    private static function search(Request $request, string $name = 'search'): string
     {
-        $search = $request->query('search');
+        $search = $request->query($name);
 
         return is_string($search) ? mb_substr(trim($search), 0, 100) : '';
     }

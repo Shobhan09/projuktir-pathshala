@@ -66,6 +66,14 @@ class PersonNotice
         ]);
     }
 
+    /* $rows: BatchUpdates.php */
+    public static function batchUpdates(User $teacher, array $rows): void
+    {
+        OfficeNotice::mail($teacher->email, 'teacher-batch-updates', [
+            'name' => $teacher->name, 'email' => $teacher->email, 'language' => 'en', 'link' => config('website.url').'/instructor/batches', 'rows' => $rows,
+        ]);
+    }
+
     /* After every change of a user */
     public static function reviewed(User $user): void
     {

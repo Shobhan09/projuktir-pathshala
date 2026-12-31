@@ -193,7 +193,7 @@
             <h4 class="text-dark mb-3" style="font-size: 17px;">You sent this on {{ $form->sent_at->timezone(config('website.timezone'))->format('j M Y, g:i A') }}</h4>
             <p class="mb-2"><strong>Full name:</strong> {{ $form->full_name }}</p>
             <p class="mb-2"><strong>{{ $form->idName() }}:</strong> {{ Str::mask($form->nid, '•', 0, -4) }}</p>
-            @foreach (['phone' => 'Phone', 'whatsapp' => 'WhatsApp', 'tin' => 'TIN', 'previous' => 'Previous mentorship video', 'note' => 'Note'] as $key => $title)
+            @foreach (['phone' => 'Phone', 'whatsapp' => 'WhatsApp', 'tin' => 'TIN', 'video_link' => 'Own 30 second video', 'previous' => 'Previous mentorship video', 'note' => 'Note'] as $key => $title)
                 @if (! empty($form->details[$key]))
                     <p class="mb-2 text-break"><strong>{{ $title }}:</strong> {{ $key === 'tin' ? Str::mask($form->details[$key], '•', 0, -4) : $form->details[$key] }}</p>
                 @endif

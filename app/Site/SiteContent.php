@@ -136,8 +136,9 @@ class SiteContent
             ->withAvg('reviews', 'rating')
             ->orderBy('id')
             ->get();
+        $addresses = CourseAddress::of($courses, $details);
 
-        return $this->inOrder($courses, $details)->map(fn ($course) => $this->course(
+        return $this->inOrder($courses, $details)->map(fn ($course) => $addresses[$course->id] + $this->course(
             $course,
             $details[$course->id] ?? [],
             $mentorDetails[$course->instructor_id] ?? [],
@@ -191,7 +192,12 @@ class SiteContent
             'video' => $this->links($more['video'] ?? null)[0] ?? $this->introVideo($course),
             'freeVideos' => $this->links($more['free_videos'] ?? null),
             'freeLessons' => $this->freeLessons($course),
+            'summary' => $this->both(
+                CourseText::short($more['summary'] ?? $this->plain($course->description)),
+                CourseText::short($more['summary_en'] ?? (isset($more['summary']) ? null : $more['description_en'] ?? null))
+            ),
             'details' => $this->filled([
+                'about' => $this->about($course->description, $more['description_en'] ?? null),
                 'description' => $this->both($this->plain($course->description), $more['description_en'] ?? null),
                 'learn' => $this->pairs($course->objectives, $more['learn_en'] ?? null),
                 'tools' => $this->lines($more['tools'] ?? null),
@@ -317,6 +323,14 @@ class SiteContent
         $rating = ($startRating * $startReviews + $course->reviews_avg_rating * $course->reviews_count) / $count;
 
         return round(min(5, max(1, $rating)), 1);
+    }
+
+    /* The whole description in both languages, in pieces */
+    private function about(?string $text, ?string $english): ?array
+    {
+        [$text, $english] = [CourseText::pieces($text), CourseText::pieces($english)];
+
+        return $text || $english ? ['bn' => $text ?: $english, 'en' => $english ?: $text] : null;
     }
 
     /* A text in two languages. Without English the first one is in both, without a text: null */

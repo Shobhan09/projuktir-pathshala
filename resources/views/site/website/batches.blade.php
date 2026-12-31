@@ -71,6 +71,13 @@
                 <a href="{{ route('admin.website.batches.show', $batch) }}" class="site-button small">{{ AdminLanguage::pick('শিক্ষার্থী', 'Students') }}</a>
                 @php($text = AdminLanguage::pick('এডিট', 'Edit').': '.$batch->name)
                 <a href="{{ route('admin.website.batches.edit', $batch) }}" class="site-button small icon edit" title="{{ $text }}" aria-label="{{ $text }}"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
+                @foreach (array_intersect_key(['open' => AdminLanguage::pick('ভর্তি আবার খুলুন', 'Open admission again'), 'resume' => AdminLanguage::pick('আবার চালু করুন', 'Undo finish')], $batch->actions()) as $action => $text)
+                    <form method="POST" action="{{ route('admin.website.batches.take-back', [$batch, $action]) }}" style="display:inline;">
+                        @csrf
+                        @method('PUT')
+                        <button type="submit" class="site-button small">{{ $text }}</button>
+                    </form>
+                @endforeach
                 @if ($batch->canDelete())
                     @php($delText = AdminLanguage::pick('মুছুন', 'Delete').': '.$batch->name)
                     <form method="POST" action="{{ route('admin.website.batches.destroy', $batch) }}" style="display:inline;"

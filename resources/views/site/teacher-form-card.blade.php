@@ -19,7 +19,7 @@
                 @if ($form->fileOf('address'))
                     <p class="mb-2"><strong>Address verification:</strong> {{ ($form->details['address_type'] ?? '') === 'bank' ? 'Bank statement' : 'Utility bill' }}{{ $day('address_date') ? ', '.$day('address_date') : '' }}</p>
                 @endif
-                @foreach (['whatsapp' => 'WhatsApp', 'previous' => 'Previous mentorship video'] as $key => $title)
+                @foreach (['whatsapp' => 'WhatsApp', 'video_link' => 'Own 30 second video', 'previous' => 'Previous mentorship video'] as $key => $title)
                     @if (! empty($form->details[$key]))
                         <p class="mb-2 text-break"><strong>{{ $title }}:</strong> <a href="{{ $form->details[$key] }}" target="_blank" rel="noopener noreferrer">{{ $form->details[$key] }}</a></p>
                     @endif
