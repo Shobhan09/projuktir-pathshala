@@ -48,7 +48,8 @@ export default function Menu({ isOpen, onClose }) {
 
     function getItemClass(item, index) {
         const classes = [];
-        if (isOpenPage(item.link)) classes.push('active');
+        const hasOpenChild = item.submenu?.some((subItem) => subItem.link !== '#' && isOpenPage(subItem.link));
+        if ((item.link !== '#' && isOpenPage(item.link)) || hasOpenChild) classes.push('active');
         if (item.submenu) classes.push('has-submenu');
         if (openSubmenus.includes(index)) classes.push('open');
         return classes.join(' ');

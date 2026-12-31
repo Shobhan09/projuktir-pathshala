@@ -246,7 +246,8 @@ export function useMatch(pattern) {
 }
 
 /* A link to a page of this website. state goes with it (optional).
-   A link to the page that is already open replaces it, like before. */
+   Clicking the page that is already open scrolls smoothly to the top bar if scrolled down,
+   and reloads the page if already at the top bar. */
 export function Link({ to, state, replace, onClick, children, ...rest }) {
     const location = useLocation();
     const navigate = useNavigate();
@@ -262,9 +263,26 @@ export function Link({ to, state, replace, onClick, children, ...rest }) {
 
         event.preventDefault();
         const [target, hash] = splitHash(to);
-        const isOpenPage =
-            normalize(target || location.pathname + location.search) ===
-                normalize(location.pathname + location.search) && hash === location.hash;
+        const targetAddress = normalize(target || location.pathname + location.search);
+        const currentAddress = normalize(location.pathname + location.search);
+        const isSamePage = targetAddress === currentAddress && !hash && !state;
+
+        if (isSamePage) {
+            if (window.scrollY > 10) {
+                if (window.location.hash) {
+                    window.history.replaceState(window.history.state, '', to);
+                }
+                const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+                window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+            } else if (window.location.hash) {
+                window.location.assign(to);
+            } else {
+                window.location.reload();
+            }
+            return;
+        }
+
+        const isOpenPage = targetAddress === currentAddress && hash === location.hash;
         navigate(to, { replace: replace ?? isOpenPage, state });
     }
 
