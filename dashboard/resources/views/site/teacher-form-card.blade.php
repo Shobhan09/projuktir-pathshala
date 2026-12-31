@@ -37,7 +37,7 @@
                     <p class="mb-2">
                         <strong>{{ $file['title'] }}:</strong>
                         <a href="{{ route('admin.instructor-form.file', [$form, $number]) }}" target="_blank" rel="noopener">{{ $file['name'] }}</a>
-                        <small class="text-muted">{{ Number::fileSize($file['size']) }}</small>
+                        <small class="text-muted">{{ number_format(max(1, $file['size'] / 1024)) }} KB</small>
                         @if (($file['key'] ?? '') === 'selfie')
                             <img src="{{ route('admin.instructor-form.file', [$form, $number]) }}" alt="Selfie" loading="lazy" class="d-block rounded mt-2" style="max-width: 100%; max-height: 180px;">
                         @elseif (($file['key'] ?? '') === 'video')

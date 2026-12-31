@@ -399,6 +399,34 @@ test('a course with numbered batches is only sold while one is open', async () =
     assert.deepEqual(places, [{ courseId: 27, mode: 'online', batch: 'WEB-05' }]);
 });
 
+test('an order holds its seat before it is confirmed', async () => {
+    const batch = content.courses[1].batches[1];
+    const send = async (name) => {
+        const student = openBrowser();
+        const buyer = account('student', `${name}.seat@company.com`);
+        assert.equal((await student('POST', '/account/sign-up', buyer)).status, 201);
+        const order = { name: buyer.name, phone: buyer.phone, method: 'cash', items: [{ courseId: 27, mode: 'online' }], total: 800 };
+        return () => student('POST', '/orders', order);
+    };
+    const getBatch = async () => (await openBrowser()('GET', '/content')).data.courses.find(({ id }) => id === 27).batches[1];
+    const { Order } = mongoose.models;
+    const held = (await Order.find({ status: 'pending' })).filter((order) => order.items.some((item) => item.batch === batch.name)).length;
+    batch.seatsLeft = held + 1;
+    await new Promise((resolve) => setTimeout(resolve, 5100)); // the content of EduEx is kept for 5 seconds
+    assert.equal((await getBatch()).seatsLeft, 1);
+
+    // Two students want the last seat at the same moment
+    const [first, second] = await Promise.all((await Promise.all([send('first'), send('second')])).map((order) => order()));
+    assert.deepEqual([first.status, second.status].sort(), [201, 409]);
+    assert.deepEqual([(await getBatch()).status, (await getBatch()).seatsLeft], ['full', 0]);
+
+    const { number } = (first.status === 201 ? first : second).data.order;
+    const order = await Order.findOne({ number });
+    order.status = 'cancelled';
+    await order.save();
+    assert.deepEqual([(await getBatch()).status, (await getBatch()).seatsLeft], ['open', 1]);
+});
+
 test('the office gets the message of the contact page', async () => {
     const visitor = openBrowser();
     const message = { name: 'Rahim', phone: '01733662435', email: '', subject: 'Admission', message: 'When does it\nstart?' };

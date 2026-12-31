@@ -138,6 +138,8 @@ website needs its new version first); the number in the menu is how many are not
 - The admin gives the days, times and seats, and chooses draft, upcoming or open. The dates do the rest: classes
   running from the first day, finished after the last one. The last day comes from the length of the course (the fields
   "Length in months" or "Length in days") and can be changed.
+- On the website an order holds its seat from the moment it is made, also before "Confirm" (`server/src/utils/heldSeats.js`).
+  "Cancel" gives it back, so cancel the orders of students who do not come to pay.
 - When a batch is full or its classes start, the admission closes and a draft of the next batch is made with the same
   times and seats.
 - A student goes into the batch of the order, or the next open one of the same kind. When there is none, the student is
