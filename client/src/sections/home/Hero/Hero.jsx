@@ -9,11 +9,14 @@ import Glow from '../../../components/Glow/Glow';
 import SearchBox from '../../../components/SearchBox/SearchBox';
 import './Hero.css';
 
+const LONG_TITLE = 45; // letters
+
 export default function Hero() {
     const { t } = useLanguage();
     const navigate = useNavigate();
     const typingText = useTypingText(t(hero.typingWords));
     const [query, setQuery] = useState('');
+    const isLong = `${t(hero.title)} ${t(hero.titleHighlight)}`.length > LONG_TITLE;
 
     function showResults() {
         navigate(`/courses?q=${encodeURIComponent(query)}`);
@@ -37,7 +40,7 @@ export default function Hero() {
 
                 {/* Right: title, text and search */}
                 <div className="hero-text">
-                    <h1>
+                    <h1 className={isLong ? 'hero-long-title' : undefined}>
                         {t(hero.title)} <span className="highlight">{t(hero.titleHighlight)}</span>
                     </h1>
 
