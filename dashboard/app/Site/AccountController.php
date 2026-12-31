@@ -125,7 +125,7 @@ class AccountController
         }
 
         if (isset($form['account'])) {
-            return response()->json(['status' => $this->link($user, $form['account']) ? 'active' : 'wrong']);
+            return response()->json(['status' => StudentSession::link($user, $form['account']) ? 'active' : 'wrong']);
         }
 
         return response()->json([
@@ -139,23 +139,6 @@ class AccountController
                 'subject' => $user->specialization,
             ],
         ]);
-    }
-
-    /* Only a student who has no account on the website yet */
-    private function link(User $user, string $account): bool
-    {
-        return DB::transaction(function () use ($user, $account) {
-            User::whereKey($user->id)->lockForUpdate()->first(); // two at the same moment: the second one waits
-            if ($user->role !== 'student' || DB::table('site_accounts')->where('user_id', $user->id)->exists()) {
-                return false;
-            }
-            DB::table('site_accounts')->insert([
-                'website_id' => $account, 'user_id' => $user->id, 'created_at' => now(), 'updated_at' => now(),
-            ]);
-            $user->updateQuietly(['password' => Str::random(40)]); // only one place has the password
-
-            return true;
-        });
     }
 
     /* GET /site-door/{token} */

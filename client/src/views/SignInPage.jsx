@@ -33,7 +33,7 @@ import './SignInPage.css';
    With wishlist: 3 in the state, course 3 is in the wishlist then: hooks/useWishlist.js */
 export default function SignInPage() {
     const { t } = useLanguage();
-    const { user, signIn, signUp, resetPassword, signOut } = useAccount();
+    const { user, findInDashboard, signIn, signUp, resetPassword, signOut } = useAccount();
     const { state } = useLocation();
     const navigate = useNavigate();
     const [address, setAddress] = useSearchParams();
@@ -42,6 +42,10 @@ export default function SignInPage() {
     usePageTitle(signInPage.pageTitle, getDescription('signIn'));
 
     const mode = address.get('mode') || 'login'; // "login", "signup", "forgot", "reset" or "verify"
+
+    useEffect(() => {
+        if (!user && ['login', 'signup'].includes(mode)) findInDashboard();
+    }, []);
 
     useEffect(() => {
         if (mode !== 'out') return;
