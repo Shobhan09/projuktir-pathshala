@@ -31,7 +31,7 @@ export async function getSitemap(request, response) {
         ...PAGES,
         ...sections.legalPages.map(({ id }) => `/legal/${id}`),
         ...seminars.map(({ id }) => `/seminars/${id}`),
-        ...courses.map(({ id }) => `/courses/${id}`),
+        ...courses.map(({ id, slug }) => `/courses/${slug ?? id}`),
         ...posts.map(({ id }) => `/blog/${id}`),
         ...mentors.map(({ id }) => `/mentors/${id}`),
     ];

@@ -79,6 +79,9 @@ export const overview = {
         bn: 'ভর্তির আগে দেখে নিন পুরো কোর্সে কী কী থাকছে',
         en: 'See everything this course covers before you enrol',
     },
+    aboutTitle: { bn: 'কোর্স সম্পর্কে', en: 'About This Course' },
+    more: { bn: 'আরও পড়ুন', en: 'Read More' },
+    less: { bn: 'কম দেখুন', en: 'Show Less' },
     learnTitle: { bn: 'এই কোর্সে যা শিখবেন', en: 'What you will learn' },
     toolsTitle: { bn: 'যেসব টুলস শিখবেন', en: 'Tools you will learn' },
     benefits: [
