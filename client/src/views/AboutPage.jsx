@@ -8,7 +8,7 @@ import Numbers from '../sections/shared/Numbers/Numbers';
 import Mission from '../sections/about/Mission/Mission';
 import WhyUs from '../sections/about/WhyUs/WhyUs';
 import HowWeTeach from '../sections/about/HowWeTeach/HowWeTeach';
-import ApprovalList from '../sections/about/ApprovalList/ApprovalList';
+import Approvals from '../sections/home/Approvals/Approvals';
 import FreeCounselling from '../sections/about/FreeCounselling/FreeCounselling';
 import Partners from '../sections/shared/Partners/Partners';
 import SisterConcerns from '../sections/shared/SisterConcerns/SisterConcerns';
@@ -23,7 +23,7 @@ export default function AboutPage() {
             {isShown('about.numbers') && <Numbers background="white" />}
             {isShown('about.whyUs') && <WhyUs />}
             {isShown('about.howWeTeach') && <HowWeTeach />}
-            {isShown('about.approvalList') && <ApprovalList />}
+            {isShown('about.approvals') && <Approvals />}
             {isShown('about.freeCounselling') && <FreeCounselling />}
             {isShown('about.partners') && <Partners background="light" />}
             {isShown('about.sisterConcerns') && <SisterConcerns background="white" />}

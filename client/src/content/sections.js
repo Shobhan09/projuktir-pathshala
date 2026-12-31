@@ -77,7 +77,7 @@ export let offersPage;
 export let batchesPage;
 
 // About us
-export let aboutPage, mission, whyUs, howWeTeach, approvalList, freeCounselling;
+export let aboutPage, mission, whyUs, howWeTeach, freeCounselling;
 
 // Contact
 export let contactPage, quickContact, contactForm, supportPhoto, officeHours, socialMediaTitle, campusMap;
@@ -193,7 +193,6 @@ export function fillSections(sections) {
     mission = sections.mission;
     whyUs = sections.whyUs;
     howWeTeach = sections.howWeTeach;
-    approvalList = sections.approvalList;
     freeCounselling = sections.freeCounselling;
 
     // Contact
