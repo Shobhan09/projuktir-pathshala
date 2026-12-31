@@ -3,6 +3,7 @@
 import { useSearchParams } from '../router/router';
 import { useLanguage } from '../context/LanguageContext';
 import { reviewsPage } from '../content/sections';
+import { studentReviews } from '../content/siteData';
 import { getDescription } from '../utils/places';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { ALL_COURSES, getReviews, reviewedCourseIds } from '../utils/reviews';
@@ -34,7 +35,11 @@ export default function ReviewsPage() {
                     highlight={t(reviewsPage.titleHighlight)}
                     text={t(reviewsPage.text)}
                 />
-                <ReviewTabs activeCourse={activeCourse} onChange={showCourse} />
+                {studentReviews.length ? (
+                    <ReviewTabs activeCourse={activeCourse} onChange={showCourse} />
+                ) : (
+                    <p className="reviews-empty">{t(reviewsPage.empty)}</p>
+                )}
 
                 {/* The key plays the animation of the cards again when the tab changes */}
                 <div key={activeCourse} className="review-grid">

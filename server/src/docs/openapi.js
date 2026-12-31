@@ -297,7 +297,7 @@ inbox['/admin/messages/{id}'].put = request('Inbox', 'Mark a message as read', {
 
 export const openApi = {
     openapi: '3.1.0',
-    info: { title: 'Projuktir Pathshala API', version: '1.0.0', description: INTRODUCTION },
+    info: { title: 'Projuktir Pathshala Institute API', version: '1.0.0', description: INTRODUCTION },
     servers: [{ url: '/api' }],
     tags: [
         { name: 'Account', description: 'Sign in here first' },

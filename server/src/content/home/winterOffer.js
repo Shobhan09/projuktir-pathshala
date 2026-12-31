@@ -2,8 +2,8 @@
 
 export const winterOffer = {
     label: {
-        bn: 'প্রযুক্তির পাঠশালা প্রেজেন্টস · ডিসেম্বর ২০২৬',
-        en: 'PROJUKTIR PATHSHALA PRESENTS · DECEMBER 2026',
+        bn: 'প্রযুক্তির পাঠশালা ইনস্টিটিউট প্রেজেন্টস · ডিসেম্বর ২০২৬',
+        en: 'PROJUKTIR PATHSHALA INSTITUTE PRESENTS · DECEMBER 2026',
     },
     title: { bn: 'উইন্টার', en: 'Winter' },
     titleHighlight: { bn: 'মেগা অফার!', en: 'Mega Offer!' },

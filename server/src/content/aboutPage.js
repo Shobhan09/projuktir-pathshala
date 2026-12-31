@@ -47,7 +47,7 @@ export const mission = {
 };
 
 export const whyUs = {
-    title: { bn: 'কেন প্রযুক্তির পাঠশালা?', en: 'Why Projuktir Pathshala?' },
+    title: { bn: 'কেন প্রযুক্তির পাঠশালা ইনস্টিটিউট?', en: 'Why Projuktir Pathshala Institute?' },
     text: {
         bn: 'ভর্তি থেকে কাজ পাওয়া পর্যন্ত পুরো পথে আমরা আপনার সাথে থাকি।',
         en: 'We are with you all the way, from enrolment to landing work.',

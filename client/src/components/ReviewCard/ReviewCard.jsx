@@ -13,7 +13,7 @@ export default function ReviewCard({ review }) {
                 <span className="review-quote">
                     <i className="fa-solid fa-quote-left"></i>
                 </span>
-                <Stars rating={5} />
+                <Stars rating={review.rating ?? 5} />
             </div>
 
             <p className="review-text">{t(review.text)}</p>
@@ -26,7 +26,7 @@ export default function ReviewCard({ review }) {
                 )}
                 <div>
                     <b>{name}</b>
-                    <span className="review-result">{t(review.result)}</span>
+                    {review.result && <span className="review-result">{t(review.result)}</span>}
                     <span className="review-course">{findCourse(review.courseId).title}</span>
                 </div>
             </div>

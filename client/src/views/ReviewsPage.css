@@ -8,6 +8,10 @@
     gap: 24px;
 }
 
+.reviews-empty {
+    text-align: center;
+}
+
 .review-grid .review-card {
     animation: review-grid-in 0.45s ease both;
 }

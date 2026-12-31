@@ -102,7 +102,7 @@ export const quickContact = {
 
 export const supportPhoto = {
     image: '/images/contact/support.jpg',
-    imageText: { bn: 'প্রযুক্তির পাঠশালার সাপোর্ট টিম', en: 'Projuktir Pathshala support team' },
+    imageText: { bn: 'প্রযুক্তির পাঠশালা ইনস্টিটিউটের সাপোর্ট টিম', en: 'Projuktir Pathshala Institute support team' },
     title: { bn: 'সাপোর্ট টিম', en: 'Support team' },
     text: { bn: 'সবসময় আপনার পাশে', en: 'Always by your side' },
 };

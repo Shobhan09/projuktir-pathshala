@@ -57,8 +57,8 @@ export const learningApp = {
         {
             image: '/images/app/iphone.webp',
             imageText: {
-                bn: 'আইফোনে প্রযুক্তির পাঠশালার ওয়েবসাইট',
-                en: 'Projuktir Pathshala website on an iPhone',
+                bn: 'আইফোনে প্রযুক্তির পাঠশালা ইনস্টিটিউটের ওয়েবসাইট',
+                en: 'Projuktir Pathshala Institute website on an iPhone',
             },
             width: 300,
             height: 608,
@@ -66,8 +66,8 @@ export const learningApp = {
         {
             image: '/images/app/android.webp',
             imageText: {
-                bn: 'অ্যান্ড্রয়েড ফোনে প্রযুক্তির পাঠশালার ওয়েবসাইট',
-                en: 'Projuktir Pathshala website on an Android phone',
+                bn: 'অ্যান্ড্রয়েড ফোনে প্রযুক্তির পাঠশালা ইনস্টিটিউটের ওয়েবসাইট',
+                en: 'Projuktir Pathshala Institute website on an Android phone',
             },
             width: 286,
             height: 598,

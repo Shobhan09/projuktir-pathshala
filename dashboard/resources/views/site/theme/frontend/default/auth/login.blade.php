@@ -8,7 +8,7 @@
         @csrf
         <span class="form-badge"><i class="fa-solid fa-user-shield"></i></span>
         <h1>{{ AdminLanguage::pick('ড্যাশবোর্ডে লগইন', 'Dashboard login') }}</h1>
-        <p class="account-form-text">{{ AdminLanguage::pick('প্রযুক্তির পাঠশালার টিমের জন্য।', 'For the team of Projuktir Pathshala.') }}</p>
+        <p class="account-form-text">{{ AdminLanguage::pick('প্রযুক্তির পাঠশালা ইনস্টিটিউটের টিমের জন্য।', 'For the team of Projuktir Pathshala Institute.') }}</p>
 
         @include('site.sign-in.field', ['name' => 'email', 'type' => 'email', 'icon' => 'fa-regular fa-envelope', 'label' => $site->text('forgotPasswordForm.email'), 'placeholder' => 'you@example.com', 'autocomplete' => 'username', 'needed' => true, 'focus' => true])
         @include('site.sign-in.field', ['name' => 'password', 'type' => 'password', 'icon' => 'fa-solid fa-lock', 'label' => $site->text('loginForm.password'), 'placeholder' => $site->text('loginForm.passwordPlaceholder'), 'autocomplete' => 'current-password'])

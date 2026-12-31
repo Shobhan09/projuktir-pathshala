@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLanguage } from '../../../context/LanguageContext';
 import { reviews } from '../../../content/sections';
+import { studentReviews } from '../../../content/siteData';
 import { ALL_COURSES, getReviews } from '../../../utils/reviews';
 import Section from '../../../components/Section/Section';
 import Container from '../../../components/Container/Container';
@@ -16,6 +17,9 @@ import './Reviews.css';
 export default function Reviews() {
     const { t } = useLanguage();
     const [activeCourse, setActiveCourse] = useState(ALL_COURSES);
+
+    // The part comes back by itself with the first review
+    if (!studentReviews.length) return null;
 
     const moreLink = activeCourse === ALL_COURSES ? reviews.button.link : `/reviews?course=${activeCourse}`;
 

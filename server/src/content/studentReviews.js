@@ -11,5 +11,9 @@ export const reviewsPage = {
         bn: 'কোর্স বেছে নিন আর পড়ুন, আমাদের শিক্ষার্থীরা সেই কোর্স নিয়ে কী বলছেন।',
         en: 'Pick a course and read what our students say about it.',
     },
+    empty: {
+        bn: 'এখনো কোনো রিভিউ নেই। শিক্ষার্থীরা রিভিউ দিলে এখানে দেখা যাবে।',
+        en: 'There are no reviews yet. They will show here when students write them.',
+    },
     allCourses: { bn: 'সব কোর্স', en: 'All' },
 };

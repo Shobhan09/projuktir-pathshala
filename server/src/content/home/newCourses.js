@@ -7,8 +7,8 @@ export const newCourses = {
         en: 'Keep Your Skills Up to Date with Technology!',
     },
     text: {
-        bn: 'AI ও আধুনিক প্রযুক্তির নতুন সম্ভাবনার সঙ্গে পরিচিত হতে প্রযুক্তির পাঠশালায় সবশেষে যোগ হওয়া কোর্সগুলো দেখে নিন।',
-        en: 'Explore the latest courses added at Projuktir Pathshala to get to know the new possibilities of AI and modern technology.',
+        bn: 'AI ও আধুনিক প্রযুক্তির নতুন সম্ভাবনার সঙ্গে পরিচিত হতে প্রযুক্তির পাঠশালা ইনস্টিটিউটে সবশেষে যোগ হওয়া কোর্সগুলো দেখে নিন।',
+        en: 'Explore the latest courses added at Projuktir Pathshala Institute to get to know the new possibilities of AI and modern technology.',
     },
     coursesInFirstTab: 9,
     tabs: [

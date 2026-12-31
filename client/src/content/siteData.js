@@ -35,7 +35,7 @@ export function fillSiteData(data) {
     replaceAll(courses, data.courses);
     replaceAll(blogPosts, data.posts);
     replaceAll(mentors, data.mentors);
-    replaceAll(studentReviews, data.reviews);
+    replaceAll(studentReviews, [...getWrittenReviews(data.courses), ...data.reviews]);
     replaceAll(studentStories, data.stories);
     replaceAll(seasonalOffers, data.offers);
     replaceAll(seminars, data.seminars);
@@ -49,6 +49,13 @@ export function fillSiteData(data) {
 export function whenFilled(update) {
     updates.push(update);
     if (filledWith) update();
+}
+
+/* The reviews that students wrote in their dashboard, the newest first. All of them are shown, with the stars they gave */
+function getWrittenReviews(courses) {
+    return courses
+        .flatMap(({ id, studentReviews: written = [] }) => written.map((review) => ({ ...review, courseId: id })))
+        .sort((a, b) => b.date.localeCompare(a.date));
 }
 
 function replaceAll(list, items) {

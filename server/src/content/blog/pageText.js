@@ -83,7 +83,7 @@ export const newsletter = {
 };
 
 export const postPage = {
-    siteName: { bn: 'প্রযুক্তির পাঠশালা', en: 'Projuktir Pathshala' },
+    siteName: { bn: 'প্রযুক্তির পাঠশালা ইনস্টিটিউট', en: 'Projuktir Pathshala Institute' },
     contents: { bn: 'এই লেখায় যা আছে', en: 'In this article' },
     keyPoints: { bn: 'মনে রাখার মতো কথা', en: 'Key points to remember' },
     share: { bn: 'শেয়ার করুন', en: 'Share' },
