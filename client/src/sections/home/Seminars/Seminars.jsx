@@ -3,7 +3,7 @@ import { useLanguage } from '../../../context/LanguageContext';
 import { seminars as text } from '../../../content/sections';
 import { seminars } from '../../../content/siteData';
 import { getClock, getDayName, getDayText } from '../../../utils/dates';
-import { isSeminarOver } from '../../../utils/seminars';
+import { isSeminarOver, seminarLink } from '../../../utils/seminars';
 import Section from '../../../components/Section/Section';
 import Container from '../../../components/Container/Container';
 import SectionTitle from '../../../components/SectionTitle/SectionTitle';
@@ -15,6 +15,18 @@ import './Seminars.css';
 
 export default function Seminars() {
     const { t } = useLanguage();
+    const now = useNow();
+
+    const nextLive = [...seminars]
+        .filter((seminar) => seminar.venue === 'online' && !isSeminarOver(seminar, now))
+        .sort((a, b) => new Date(a.date) - new Date(b.date))[0];
+    const allLink = !text.allButton.link || text.allButton.link === '#' ? '/seminars' : text.allButton.link;
+    const liveLink =
+        !text.liveButton.link || text.liveButton.link === '#' || text.liveButton.link === '/seminars'
+            ? nextLive
+                ? seminarLink(nextLive)
+                : '/seminars'
+            : text.liveButton.link;
 
     return (
         <Section background="light" id="seminar">
@@ -39,10 +51,10 @@ export default function Seminars() {
                 </Reveal>
 
                 <ButtonRow>
-                    <Button link={text.allButton.link} color="outline">
+                    <Button link={allLink} color="outline">
                         {t(text.allButton.text)}
                     </Button>
-                    <Button link={text.liveButton.link} color="red">
+                    <Button link={liveLink} color="red">
                         <span className="live-dot"></span>
                         {t(text.liveButton.text)}
                     </Button>

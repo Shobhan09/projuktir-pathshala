@@ -67,7 +67,8 @@
 
 .batch-row-mode,
 .batch-row-number,
-.batch-row-open {
+.batch-row-open,
+.batch-row-upcoming {
     display: inline-block;
     padding: 3px 10px;
     margin-right: 6px;
@@ -90,6 +91,11 @@
 .batch-row-open {
     background: #e6f6ed;
     color: #12733f;
+}
+
+.batch-row-upcoming {
+    background: #e8f2ff;
+    color: var(--blue);
 }
 
 .batch-row h2 {

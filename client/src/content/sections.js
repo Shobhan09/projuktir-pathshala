@@ -68,7 +68,7 @@ export let pageText,
     toolLogos;
 
 // Seminar
-export let seminarPage, seminarForm;
+export let seminarsPage, seminarPage, seminarForm;
 
 // Offers
 export let offersPage;
@@ -178,6 +178,7 @@ export function fillSections(sections) {
     toolLogos = sections.toolLogos;
 
     // Seminar
+    seminarsPage = sections.seminarsPage;
     seminarPage = sections.seminarPage;
     seminarForm = sections.seminarForm;
 
