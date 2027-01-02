@@ -2,6 +2,7 @@
 
 namespace App\Site;
 
+use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\User;
 use App\Notifications\GeneralNotification;
@@ -24,8 +25,10 @@ class BatchController
         Batch::prepareNext();
         $search = self::search($request);
         $courses = Batch::courses();
-        $codes = DB::table('site_course_codes')->pluck('code', 'course_id');
-        $batches = Batch::with('course:id,title')->orderByDesc('id')->get()->filter(fn ($batch) => $search === ''
+        $batches = Batch::with('course:id,title')->orderByDesc('id')->get();
+        // Nobody can enrol in these: the list for the admin
+        $closed = Course::whereIn('id', $courses->keys())->where('status', 'published')->pluck('title', 'id')->diffKeys($batches->filter(fn ($batch) => $batch->isOpen())->keyBy('course_id'));
+        $batches = $batches->filter(fn ($batch) => $search === ''
             || Str::contains($batch->name.' '.$batch->course->title, $search, true));
 
         return view('site.website.batches', [
@@ -34,52 +37,58 @@ class BatchController
             'counts' => $batches->countBy(fn ($batch) => $batch->state()),
             'all' => $batches->count(),
             'batches' => $batches->filter(fn ($batch) => $state === 'all' || $batch->state() === $state),
-            'waiting' => $courses->diffKeys($codes)->map(fn ($title, $id) => ['title' => $title, 'code' => self::suggest($title, $id, $codes->all())]),
+            'closed' => $closed,
+            'series' => BatchSeries::all($courses),
             'canAdd' => $courses->isNotEmpty(),
-            'without' => self::students()->whereIn('e.course_id', $courses->intersectByKeys($codes)->keys())->whereNull('b.id')->count(),
+            'without' => self::students()->whereIn('e.course_id', DB::table('site_course_codes')->pluck('course_id'))->whereNull('b.id')->count(),
         ]);
     }
 
-    /* PUT /batches/codes/{course} */
-    public function code(Request $request, int $course): RedirectResponse
+    /* PUT /batches/codes/{category}: for the next batches of its courses */
+    public function code(Request $request, int $category): RedirectResponse
     {
-        abort_unless(Batch::courses()->has($course), 404);
+        abort_unless(BatchSeries::all(Batch::courses())->has($category), 404);
         $request->merge(['code' => Str::upper(trim((string) $request->input('code')))]);
         $request->validate(
-            ['code' => ['required', 'regex:/^[A-Z][A-Z0-9]{1,7}$/D', Rule::unique('site_course_codes')->ignore($course, 'course_id')]],
-            [
-                'code.unique' => AdminLanguage::pick('এই কোড অন্য কোর্সে আছে', 'Another course has this code'),
-                'code.*' => AdminLanguage::pick('কোড হবে ২ থেকে ৮টি ইংরেজি অক্ষর বা সংখ্যা, যেমন WEB', 'A code has 2 to 8 letters or numbers, for example WEB'),
-            ]
+            ['code' => ['required', 'regex:'.BatchSeries::CODE]],
+            ['code.*' => AdminLanguage::pick('কোড হবে ২ থেকে ৮টি ইংরেজি অক্ষর বা সংখ্যা, যেমন DM', 'A code has 2 to 8 letters or numbers, for example DM')]
         );
-        Batch::setCode($course, $request->input('code'))
-            ? self::saved()
-            : ToastMagic::error(AdminLanguage::pick('এই কোর্সের ব্যাচ চালু হয়েছে, কোড আর বদলানো যায় না', 'This course has a batch already, its code can not change any more'));
+        if (! BatchSeries::setCode($category, $request->input('code'))) {
+            return back()->withErrors(['code' => AdminLanguage::pick('এই কোড অন্য ক্যাটাগরিতে আছে', 'Another category has this code')]);
+        }
+        self::saved();
 
         return back();
     }
 
     public function create(Request $request): View
     {
+        $courses = Batch::courses();
+        $course = $courses->has($request->integer('course')) ? $request->integer('course') : $courses->keys()->first();
+        abort_if($course === null, 404);
+
+        // "Next batch": the same days, times and seats. Only the dates are new
+        if ($before = Batch::where('course_id', $course)->find($request->integer('after'))) {
+            return $this->form(new Batch(['status' => 'open', 'course_id' => $course] + $before->only(['mode', 'days', 'time_from', 'time_to', 'support', 'seats'])), $courses);
+        }
+
         return $this->form(new Batch([
-            'mode' => 'online',
+            'mode' => Admission::modesOf($course)[0],
             'status' => 'open',
             'starts_on' => now(config('website.timezone'))->addDays(7)->startOfDay(),
             'days' => [6, 1, 3],
             'time_from' => '20:00',
             'time_to' => '22:00',
             'seats' => 30,
-            'course_id' => $request->integer('course'),
-        ]), Batch::courses());
+            'course_id' => $course,
+        ]), $courses);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $courses = Batch::courses();
         $course = (int) $request->validate(['course_id' => ['required', 'integer', Rule::in($courses->keys()->all())]])['course_id'];
-        $codes = DB::table('site_course_codes')->pluck('code', 'course_id');
-        Batch::ensureCode($course, self::suggest($courses[$course], $course, $codes->all()));
-        Batch::add($course, $this->read($request, $course));
+        Batch::open($course, $this->read($request, $course));
         self::saved();
 
         return redirect()->route('admin.website.batches');
@@ -137,7 +146,7 @@ class BatchController
         $isDone = DB::transaction(function () use ($id, $user) {
             $batch = Batch::lockForUpdate()->findOrFail($id);
             $isIn = DB::table('site_batch_students')->where(['batch_id' => $batch->id, 'user_id' => $user->id])->exists();
-            if ($isIn || $batch->isFull() || $batch->status === 'draft') {
+            if ($isIn || $batch->isFull() || in_array($batch->state(), ['draft', 'cancelled'], true)) {
                 return $isIn;
             }
             $batch->put($user->id);
@@ -160,7 +169,7 @@ class BatchController
         $find = self::search($request, 'find');
         $counts = $batches->countBy(fn ($one) => $one->state());
         $state = $counts->has($request->query('state')) ? $request->query('state') : null;
-        $order = array_flip(['open', 'closed', 'upcoming', 'running', 'finished']);
+        $order = array_flip(['open', 'closed', 'upcoming', 'running', 'finished', 'cancelled']);
         $query = self::students()->where('c.instructor_id', $request->user()->id)->when($batch, fn ($query) => $query->where('b.id', $batch->id));
 
         return view('site.teacher-batches', [
@@ -216,9 +225,10 @@ class BatchController
             'only' => null,
             'search' => $search,
             'students' => $students,
+            'closed' => Closing::ids('student')->pluck('item_id'),
             'numbers' => OrderController::pageNumbers($students->currentPage(), $students->lastPage()),
             // Where a student can go. [course id => batches]
-            'choices' => Batch::whereIn('course_id', $students->pluck('course_id')->unique())->where('status', '!=', 'draft')
+            'choices' => Batch::whereIn('course_id', $students->pluck('course_id')->unique())->where('status', '!=', 'draft')->whereNull('cancelled_at')
                 ->orderByDesc('number')->get()->groupBy('course_id'),
         ]);
     }
@@ -235,7 +245,7 @@ class BatchController
         // Batch 01 of the students we had: nobody knows the times any more
         $isOld = $batch && in_array($batch->state(), ['running', 'finished'], true);
         $form = $request->validate([
-            'mode' => ['required', Rule::in(array_keys(Batch::MODES))],
+            'mode' => ['required', Rule::in(Admission::modesOf($course, $batch?->mode))],
             'status' => ['required', Rule::in(['draft', 'upcoming', 'open'])],
             'starts_on' => "$needed|date_format:Y-m-d",
             'ends_on' => ['nullable', 'date_format:Y-m-d', ...($request->filled('starts_on') ? ['after_or_equal:starts_on'] : [])],
@@ -247,6 +257,7 @@ class BatchController
             'seats' => [$isOld ? 'nullable' : $needed, 'integer', 'between:1,10000'],
             ...Batch::SUPPORT_RULES,
         ], [
+            'mode.in' => AdminLanguage::pick('এই কোর্সের ধরনের সাথে মেলে না। আগে কোর্সের ধরন বদলান।', 'The type of this course is another one. Change the course type first.'),
             'required' => AdminLanguage::pick('ভর্তি চালু করতে এটি লাগবে', 'Needed to open the admission'),
             'required_with' => AdminLanguage::pick('শুরু ও শেষ দুটি সময়ই দিন', 'Fill in both times'),
             'before' => AdminLanguage::pick('ভর্তির শেষ দিন ক্লাস শুরুর আগে হতে হবে', 'The admission ends before the first day'),
@@ -304,18 +315,6 @@ class BatchController
         $search = $request->query($name);
 
         return is_string($search) ? mb_substr(trim($search), 0, 100) : '';
-    }
-
-    /* "Web Development" gives WEB, the second one WEB2 */
-    private static function suggest(string $title, int $id, array $used): string
-    {
-        preg_match('/[A-Za-z]{2,}/', $title, $word);
-        $code = Str::upper(substr($word[0] ?? "C$id", 0, 3));
-        for ($number = 2, $free = $code; in_array($free, $used, true); $number++) {
-            $free = $code.$number;
-        }
-
-        return $free;
     }
 
     private static function saved(): void

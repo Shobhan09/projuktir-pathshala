@@ -19,6 +19,9 @@
             </div>
             <div class="site-actions">
                 <a href="{{ route('admin.website.batches.edit', $batch) }}" class="site-button small main">{{ AdminLanguage::pick('এডিট', 'Edit') }}</a>
+                @unless (in_array($batch->state(), ['draft', 'finished', 'cancelled'], true))
+                    <a href="{{ route('admin.website.closings.create', ['batch', $batch->id]) }}" class="site-button small">{{ AdminLanguage::pick('ব্যাচ বাতিল', 'Cancel batch') }}</a>
+                @endunless
             </div>
         </article>
     @endif
@@ -54,6 +57,7 @@
                 <b>{{ $student->name }}</b>
                 <small>{{ $student->phone }}</small>
                 <small>{{ $student->email }}</small>
+                <small><a href="{{ route('admin.website.closings.create', ['enrolment', $student->id]) }}">{{ AdminLanguage::pick('কোর্স থেকে বাদ', 'Take out of the course') }}</a> · @if ($closed->contains($student->user_id))<span class="site-order-status cancelled">{{ AdminLanguage::pick('আইডি বন্ধ', 'Id closed') }}</span>@else<a href="{{ route('admin.website.closings.create', ['student', $student->user_id]) }}">{{ AdminLanguage::pick('আইডি বন্ধ', 'Close id') }}</a>@endif</small>
             </div>
             <div>
                 <span>{{ $student->course }}</span>

@@ -2,6 +2,7 @@
 
 namespace App\Site;
 
+use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Payment;
 use App\Models\Review;
@@ -59,6 +60,8 @@ class SiteServiceProvider extends ServiceProvider
         User::updated(fn (User $user) => PersonNotice::reviewed($user));
         User::deleting(fn (User $user) => TeacherForm::where('user_id', $user->id)->first()?->delete());
         Enrollment::saved(fn (Enrollment $enrollment) => Batch::enrolled($enrollment));
+        Enrollment::updated(fn (Enrollment $enrollment) => Closing::enrolled($enrollment));
+        Course::updating(fn (Course $course) => Closing::courseChanging($course));
 
         if (config('website.reply_to') !== '') {
             config(['mail.reply_to' => ['address' => config('website.reply_to'), 'name' => config('mail.from.name')]]);
@@ -89,11 +92,15 @@ class SiteServiceProvider extends ServiceProvider
         Route::middleware('web')->get('/site-door/{token}', [AccountController::class, 'enter'])
             ->whereAlphaNumeric('token')->name('site.door');
 
+        Route::pushMiddlewareToGroup('web', ClosedAccount::class);
+        Route::pushMiddlewareToGroup('api', ClosedAccount::class);
         Route::pushMiddlewareToGroup('api', WebsiteApi::class);
         Route::pushMiddlewareToGroup('web', WebsiteApi::class);
         Route::pushMiddlewareToGroup('api', SafeVideoPath::class);
         Route::pushMiddlewareToGroup('api', EpsReturn::class);
         Route::pushMiddlewareToGroup('web', EpsReturn::class);
+        Route::pushMiddlewareToGroup('api', OpenAdmission::class);
+        Route::pushMiddlewareToGroup('web', OpenAdmission::class);
         Route::pushMiddlewareToGroup('api', RealAccounts::class);
         Route::pushMiddlewareToGroup('web', RealAccounts::class);
         Route::pushMiddlewareToGroup('api', SignInEmail::class);
@@ -237,6 +244,13 @@ class SiteServiceProvider extends ServiceProvider
                 Route::put('/orders/{id}', [OrderController::class, 'update'])->where('id', '[a-f0-9]{24}')->name('orders.update');
 
                 $this->addBatchPages();
+                Route::controller(ClosingController::class)->prefix('closings')->name('closings')->whereNumber('id')->whereIn('kind', array_keys(Closing::KINDS))->group(function () {
+                    Route::get('/', 'index');
+                    Route::get('/create/{kind}/{id}', 'create')->name('.create');
+                    Route::post('/{kind}/{id}', 'store')->name('.store');
+                    Route::put('/{closing}/reopen', 'reopen')->whereNumber('closing')->name('.reopen');
+                });
+                Route::get('/overview/{show?}', TeacherOverview::class)->name('overview')->whereIn('show', array_keys(TeacherOverview::SHOW));
                 Route::controller(AdmissionController::class)->prefix('admissions')->whereNumber('admission')->group(function () {
                     Route::get('/{state?}', 'index')->name('admissions')->whereIn('state', ['waiting', 'approved', 'rejected']);
                     Route::get('/{admission}/edit', 'edit')->name('admissions.edit');
@@ -253,13 +267,13 @@ class SiteServiceProvider extends ServiceProvider
     /* The batches of the courses, and the roll numbers of the students */
     private function addBatchPages(): void
     {
-        Route::controller(BatchController::class)->prefix('batches')->whereNumber(['batch', 'course', 'user'])->group(function () {
+        Route::controller(BatchController::class)->prefix('batches')->whereNumber(['batch', 'course', 'user', 'category'])->group(function () {
             Route::get('/{state?}', 'index')->name('batches')->whereIn('state', ['all', ...array_keys(Batch::STATES)]);
             Route::post('/', 'store')->name('batches.store');
             Route::get('/create', 'create')->name('batches.create');
             Route::get('/students', 'studentList')->name('batches.students');
             Route::put('/students/{user}/{course}', 'move')->name('batches.move');
-            Route::put('/codes/{course}', 'code')->name('batches.code');
+            Route::put('/codes/{category}', 'code')->name('batches.code');
             Route::get('/{batch}', 'show')->name('batches.show');
             Route::get('/{batch}/edit', 'edit')->name('batches.edit');
             Route::put('/{batch}', 'update')->name('batches.update');

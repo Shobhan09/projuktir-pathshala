@@ -1,6 +1,6 @@
 {{-- "Edit website", "Orders", "Admission", "Batches", "Seminars" and "Messages" in the menu of the admin area: app/Site/AddMenuItem.php --}}
 @php($isSeminars = request()->routeIs('admin.website.items*') && request()->route('list') === 'seminars')
-<li class="{{ request()->routeIs('admin.website.*') && ! $isSeminars && ! request()->routeIs('admin.website.orders', 'admin.website.batches*', 'admin.website.admissions*', 'admin.website.messages*') ? 'active' : '' }}">
+<li class="{{ request()->routeIs('admin.website.*') && ! $isSeminars && ! request()->routeIs('admin.website.orders', 'admin.website.batches*', 'admin.website.admissions*', 'admin.website.overview', 'admin.website.closings*', 'admin.website.messages*') ? 'active' : '' }}">
     <a href="{{ route('admin.website.index') }}" class="nav-link">
         <i class="fas fa-edit"></i><span>{{ \App\Site\AdminLanguage::pick('ওয়েবসাইট এডিট', 'Edit website') }}</span>
     </a>
@@ -22,6 +22,16 @@
 <li class="{{ request()->routeIs('admin.website.batches*') ? 'active' : '' }}">
     <a href="{{ route('admin.website.batches') }}" class="nav-link">
         <i class="fas fa-users"></i><span>{{ \App\Site\AdminLanguage::pick('ব্যাচ', 'Batches') }}</span>
+    </a>
+</li>
+<li class="{{ request()->routeIs('admin.website.overview') ? 'active' : '' }}">
+    <a href="{{ route('admin.website.overview') }}" class="nav-link">
+        <i class="fas fa-chart-bar"></i><span>{{ \App\Site\AdminLanguage::pick('ভর্তি ও ক্লাস', 'Admission & classes') }}</span>
+    </a>
+</li>
+<li class="{{ request()->routeIs('admin.website.closings*') ? 'active' : '' }}">
+    <a href="{{ route('admin.website.closings') }}" class="nav-link">
+        <i class="fas fa-ban"></i><span>{{ \App\Site\AdminLanguage::pick('বাতিল ও বন্ধ', 'Cancelled & closed') }}</span>
     </a>
 </li>
 <li class="{{ $isSeminars ? 'active' : '' }}">

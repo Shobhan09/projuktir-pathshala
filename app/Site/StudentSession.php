@@ -40,7 +40,7 @@ class StudentSession
     {
         $form = $request->validate(['account' => ['nullable', 'regex:/^[a-f0-9]{24}$/D']]);
         $user = Auth::guard('web')->user();
-        if ($user?->role !== 'student' || self::isAdmin($request)) {
+        if ($user?->role !== 'student' || self::isAdmin($request) || Closing::isClosedUser($user)) {
             return response()->json(['account' => null, 'user' => null]);
         }
         if (isset($form['account'])) {

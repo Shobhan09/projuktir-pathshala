@@ -19,15 +19,28 @@ class CourseGroups
 
     private const LIST = '~<div class="table-responsive">\s*<table[^>]*id="courses-table"~';
 
-    /* $more: the extra fields for the website, "type" is one of them */
+    /* $more: the extra fields for the website, "type" is one of them. The website has no "both": its batches say it */
     public static function type(Course $course, array $more): string
     {
+        $type = self::choice($course, $more);
+
+        return $course->pricing_model === 'free' ? 'free' : ($type === 'both' ? 'live' : $type);
+    }
+
+    /* What the teacher chose: live, offline, both or video */
+    public static function choice(Course $course, array $more): string
+    {
         $type = $more['type'] ?? ($course->is_live_course ? 'live' : 'video');
-        if ($course->pricing_model === 'free') {
-            return 'free';
-        }
 
         return $type === 'free' ? 'video' : $type;
+    }
+
+    /* The batches a course of this kind can have. A recorded one becomes a course in batches with its first batch */
+    public const MODES = ['live' => ['online'], 'offline' => ['offline'], 'both' => ['online', 'offline'], 'video' => ['online', 'offline']];
+
+    public static function modes(?Course $course, array $more): array
+    {
+        return $course ? self::MODES[self::choice($course, $more)] : self::MODES['both'];
     }
 
     public static function of(Course $course, array $more): string

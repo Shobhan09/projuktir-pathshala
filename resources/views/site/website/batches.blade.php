@@ -30,20 +30,37 @@
         </p>
     @endif
 
-    @if ($waiting->isNotEmpty())
-        <details class="site-batch-codes" @if ($all === 0 && $search === '') open @endif>
-            <summary>{{ AdminLanguage::pick('কোর্সের কোড দিন', 'Courses without a code') }} <small>{{ $waiting->count() }}</small></summary>
+    @if ($closed->isNotEmpty())
+        <details class="site-batch-codes" data-closed @if ($all === 0 && $search === '') open @endif>
+            <summary>{{ AdminLanguage::pick('ভর্তি বন্ধ আছে যে কোর্সে', 'Courses without an open admission') }} <small>{{ $closed->count() }}</small></summary>
             <p class="site-note">{{ AdminLanguage::pick(
-                'কোড থেকে ব্যাচ নম্বর হয়: WEB দিলে WEB-01, WEB-02। কোড একবারই দিতে হয়। আগের শিক্ষার্থীরা প্রথম ব্যাচে যাবে।',
-                'The code starts the batch numbers: WEB gives WEB-01, WEB-02. It is typed once. The students the course has already go into the first batch.',
+                'অনলাইন ও অফলাইন কোর্সে ভর্তি খোলা ব্যাচ না থাকলে ওয়েবসাইটে কেউ ভর্তি হতে পারে না।',
+                'Nobody can enrol in an online or offline course on the website while it has no batch with an open admission.',
             ) }}</p>
-            @foreach ($waiting as $id => $course)
+            @foreach ($closed as $id => $title)
+                <form method="GET" action="{{ route('admin.website.batches.create') }}">
+                    <input type="hidden" name="course" value="{{ $id }}">
+                    <label>{{ $title }}</label>
+                    <button class="site-button small main">{{ AdminLanguage::pick('ভর্তি খুলুন', 'Open admission') }}</button>
+                </form>
+            @endforeach
+        </details>
+    @endif
+
+    @if ($series->isNotEmpty())
+        <details class="site-batch-codes" @if ($errors->has('code')) open @endif>
+            <summary>{{ AdminLanguage::pick('ক্যাটাগরির ব্যাচ কোড', 'Batch codes of the categories') }} <small>{{ $series->count() }}</small></summary>
+            <p class="site-note">{{ AdminLanguage::pick(
+                'এক ক্যাটাগরির সব কোর্সের ব্যাচ একসাথে গোনা হয়, শিক্ষক আলাদা হলেও। তাই একই নম্বর দুইবার হয় না। কোড বদলালে শুধু পরের ব্যাচগুলোর নাম বদলাবে।',
+                'The batches of all courses of a category count together, also of different teachers. So no number is there twice. A new code is only for the next batches.',
+            ) }}</p>
+            @foreach ($series as $id => $one)
                 <form method="POST" action="{{ route('admin.website.batches.code', $id) }}">
                     @csrf
                     @method('PUT')
-                    <label for="code_{{ $id }}">{{ $course['title'] }}</label>
-                    <input id="code_{{ $id }}" name="code" value="{{ $course['code'] }}" maxlength="8" class="form-control" autocomplete="off" required>
-                    <button class="site-button small main">{{ AdminLanguage::pick('সেভ করুন', 'Save') }}</button>
+                    <label for="code_{{ $id }}">{{ $one['title'] }} <small>{{ AdminLanguage::pick('পরের ব্যাচ', 'Next batch') }}: {{ $one['next'] }}</small></label>
+                    <input id="code_{{ $id }}" name="code" value="{{ $one['code'] }}" maxlength="8" class="form-control" autocomplete="off" required>
+                    <button class="site-button small">{{ AdminLanguage::pick('সেভ করুন', 'Save') }}</button>
                 </form>
             @endforeach
         </details>
@@ -69,6 +86,9 @@
             </div>
             <div class="site-actions">
                 <a href="{{ route('admin.website.batches.show', $batch) }}" class="site-button small">{{ AdminLanguage::pick('শিক্ষার্থী', 'Students') }}</a>
+                @unless (in_array($batch->state(), ['draft', 'upcoming'], true))
+                    <a href="{{ route('admin.website.batches.create', ['course' => $batch->course_id, 'after' => $batch->id]) }}" class="site-button small">{{ AdminLanguage::pick('পরের ব্যাচ', 'Next batch') }}</a>
+                @endunless
                 @php($text = AdminLanguage::pick('এডিট', 'Edit').': '.$batch->name)
                 <a href="{{ route('admin.website.batches.edit', $batch) }}" class="site-button small icon edit" title="{{ $text }}" aria-label="{{ $text }}"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
                 @foreach (array_intersect_key(['open' => AdminLanguage::pick('ভর্তি আবার খুলুন', 'Open admission again'), 'resume' => AdminLanguage::pick('আবার চালু করুন', 'Undo finish')], $batch->actions()) as $action => $text)

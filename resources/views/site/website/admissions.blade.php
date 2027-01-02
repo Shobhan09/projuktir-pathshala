@@ -22,7 +22,7 @@
         @php($batch = $admission->batch)
         <article class="site-order site-batch" data-admission="{{ $admission->id }}">
             <div>
-                <span class="site-batch-name">{{ $batch?->name ?? AdminLanguage::pick('ব্যাচ', 'Batch').' '.$admission->number }}</span>
+                <span class="site-batch-name">{{ $batch?->name ?? Batch::nextName($admission->course_id) }}</span>
                 @if ($batch)
                     @include('site.website.batch-state')
                 @endif

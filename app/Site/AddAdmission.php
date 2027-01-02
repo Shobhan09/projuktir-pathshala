@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
-/* "Batch & Admission" in the course form of the teachers: an online batch, an offline one or both, each with its own
-   dates. They go to the admin together with the course.
+/* "Batch & Admission" in the course form of the teachers: the online batch, the offline one or both, as the type of the
+   course says, each with its own dates. They go to the admin together with the course.
    Added to the finished page, as in AddMenuItem.php. What it does there: public/assets/site/course-batch.js */
 class AddAdmission
 {
@@ -48,13 +48,11 @@ class AddAdmission
         foreach (array_keys(Batch::MODES) as $mode) {
             $form = $request->input("batch.$mode");
             $own[$mode] = self::openOne($course?->id, $mode);
-            if (is_array($form) && filter_var($form['send'] ?? false, FILTER_VALIDATE_BOOLEAN) && $request->input('pricing_model') !== 'free') {
+            $type = (string) $request->input('course_type');
+            $fits = $type === '' || ($type !== 'video' && in_array($mode, CourseGroups::MODES[$type] ?? [], true));
+            if (is_array($form) && $fits && filter_var($form['send'] ?? false, FILTER_VALIDATE_BOOLEAN) && $request->input('pricing_model') !== 'free') {
                 $values[$mode] = self::read($mode, $form, $course?->id, $own[$mode], $isDraft);
             }
-        }
-        $numbers = array_filter(array_column($values, 'number'));
-        if (count($numbers) === 2 && (int) $numbers[0] === (int) $numbers[1]) {
-            throw ValidationException::withMessages(['batch.offline.number' => 'The online and the offline batch need different numbers']);
         }
 
         $response = $next($request);
@@ -74,7 +72,7 @@ class AddAdmission
     private static function read(string $mode, array $form, ?int $course, ?Admission $own, bool $isDraft): array
     {
         try {
-            return Admission::read(['mode' => $mode] + $form, $course, $own, $isDraft);
+            return Admission::read(['mode' => $mode] + $form, $course, $own, $isDraft, true);
         } catch (ValidationException $error) {
             $title = Batch::MODES[$mode][1];
             throw ValidationException::withMessages(collect($error->errors())
@@ -86,15 +84,19 @@ class AddAdmission
     {
         $id = $request->route('id') ? (int) $request->route('id') : null;
         $course = $id ? Course::find($id) : null;
-        $number = Admission::nextNumber($id);
+        $batches = $id ? Batch::where('course_id', $id)->where('status', '!=', 'draft')->orderByDesc('number')->get() : collect();
         $admissions = [];
         foreach (array_keys(Batch::MODES) as $mode) {
-            $admissions[$mode] = self::openOne($id, $mode) ?? new Admission(['mode' => $mode, 'number' => $number++]);
+            $has = $batches->contains(fn ($batch) => $batch->mode === $mode && ! in_array($batch->state(), ['finished', 'cancelled'], true)); // approved before the course
+            $admission = self::openOne($id, $mode) ?? ($has ? null : new Admission(['mode' => $mode]));
+            if ($admission) {
+                $admissions[$mode] = $admission;
+            }
         }
         $card = view('site.course-batch', [
             'course' => $course,
             'admissions' => $admissions,
-            'batches' => $id ? Batch::where('course_id', $id)->where('status', '!=', 'draft')->orderByDesc('number')->limit(3)->get() : collect(),
+            'batches' => $batches->take(3),
         ])->render();
         $script = view('site.course-batch-script')->render();
         $html = preg_replace_callback(self::PLACE, fn () => $card, $response->getContent(), 1, $places);

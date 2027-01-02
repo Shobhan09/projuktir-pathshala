@@ -17,22 +17,14 @@
         <div class="card-body">
             <p class="site-note">{{ $admission ? $admission->course->title.' · '.$admission->course->instructor->name : ($batch->exists
                 ? $batch->course->title
-                : AdminLanguage::pick('ব্যাচ নম্বর নিজে নিজেই হবে।', 'The batch gets its number by itself.')) }}</p>
+                : AdminLanguage::pick('ব্যাচ নম্বর নিজে নিজেই হবে: ', 'The batch gets its number by itself: ').Batch::nextName($batch->course_id)) }}</p>
             <div class="row">
-                @if ($admission)
-                    <div class="form-group col-md-6">
-                        <label for="number">{{ AdminLanguage::pick('ব্যাচ নম্বর', 'Batch number') }}</label>
-                        <input id="number" name="number" type="number" min="1" max="9999" value="{{ old('number', $admission->number) }}" class="form-control" required>
-                        @error('number')<small class="site-problem">{{ $message }}</small>@enderror
-                    </div>
-                @endif
                 @unless ($batch->exists || $admission)
                     <div class="form-group col-md-6">
                         <label for="course_id">{{ AdminLanguage::pick('কোর্স', 'Course') }}</label>
-                        <select id="course_id" name="course_id" class="form-control" required>
+                        <select id="course_id" name="course_id" class="form-control" required onchange="location.search = '?course=' + this.value">
                             @foreach ($courses as $id => $title)
-                                @php($code = Batch::code($id))
-                                <option value="{{ $id }}" @selected((int) old('course_id', $batch->course_id) === $id)>{{ $title }}{{ $code ? " ($code)" : '' }}</option>
+                                <option value="{{ $id }}" @selected((int) old('course_id', $batch->course_id) === $id)>{{ $title }}</option>
                             @endforeach
                         </select>
                         @error('course_id')<small class="site-problem">{{ $message }}</small>@enderror
@@ -41,10 +33,11 @@
                 <div class="form-group col-md-6">
                     <label for="mode">{{ AdminLanguage::pick('ক্লাস কোথায়', 'Classes') }}</label>
                     <select id="mode" name="mode" class="form-control">
-                        @foreach (Batch::MODES as $id => $name)
-                            <option value="{{ $id }}" @selected(old('mode', $batch->mode) === $id)>{{ AdminLanguage::pick(...$name) }}</option>
+                        @foreach (App\Site\Admission::modesOf($batch->course_id, $batch->exists || $admission ? $batch->mode : null) as $id)
+                            <option value="{{ $id }}" @selected(old('mode', $batch->mode) === $id)>{{ AdminLanguage::pick(...Batch::MODES[$id]) }}</option>
                         @endforeach
                     </select>
+                    @error('mode')<small class="site-problem">{{ $message }}</small>@enderror
                 </div>
                 @unless ($admission)
                 <div class="form-group col-md-6">

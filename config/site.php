@@ -42,6 +42,7 @@ return [
             'type' => ['label' => ['কোর্সের ধরন', 'Course type'], 'kind' => 'select', 'choices' => [
                 'live' => ['অনলাইন লাইভ', 'Online live'],
                 'offline' => ['অফলাইন', 'Offline'],
+                'both' => ['অনলাইন ও অফলাইন', 'Online and offline'],
                 'video' => ['রেকর্ডেড', 'Recorded'],
                 'free' => ['ফ্রি', 'Free'],
             ]],
