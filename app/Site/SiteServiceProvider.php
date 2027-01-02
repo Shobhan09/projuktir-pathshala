@@ -79,7 +79,7 @@ class SiteServiceProvider extends ServiceProvider
             ->where('account', '[a-f0-9]{24}');
         Route::middleware(WebsiteOnly::class)
             ->post('/api/site/mail/{kind}', [MailController::class, 'send'])
-            ->whereIn('kind', array_filter(array_keys(SiteMail::TEXTS), fn ($kind) => ! preg_match('/^(office-|order-|teacher-|reply$)/', $kind)));
+            ->whereIn('kind', array_filter(array_keys(SiteMail::TEXTS), fn ($kind) => ! preg_match('/^(office-|order-|teacher-|closing-|reply$)/', $kind)));
         Route::middleware(WebsiteOnly::class)->post('/api/site/sign-in', [AccountController::class, 'signIn']);
         EncryptCookies::except(StudentSession::HINT);
         Route::middleware([WebsiteOnly::class, EncryptCookies::class, StartSession::class])
@@ -118,6 +118,7 @@ class SiteServiceProvider extends ServiceProvider
         Route::pushMiddlewareToGroup('web', AddBackButton::class);
         Route::pushMiddlewareToGroup('web', AddWishlist::class);
         Route::pushMiddlewareToGroup('web', AddBatches::class);
+        Route::pushMiddlewareToGroup('web', AddCloseButtons::class);
         Route::pushMiddlewareToGroup('web', AddAdmission::class);
         Route::pushMiddlewareToGroup('web', CourseFiles::class);
         Route::pushMiddlewareToGroup('web', AddCourseFields::class);
@@ -245,8 +246,10 @@ class SiteServiceProvider extends ServiceProvider
 
                 $this->addBatchPages();
                 Route::controller(ClosingController::class)->prefix('closings')->name('closings')->whereNumber('id')->whereIn('kind', array_keys(Closing::KINDS))->group(function () {
-                    Route::get('/', 'index');
+                    Route::get('/{group?}', 'index')->whereIn('group', array_keys(Closing::GROUPS));
                     Route::get('/create/{kind}/{id}', 'create')->name('.create');
+                    Route::post('/code/{kind}/{id}', 'send')->name('.send');
+                    Route::put('/code/{kind}/{id}', 'check')->name('.check');
                     Route::post('/{kind}/{id}', 'store')->name('.store');
                     Route::put('/{closing}/reopen', 'reopen')->whereNumber('closing')->name('.reopen');
                 });

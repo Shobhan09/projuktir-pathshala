@@ -136,6 +136,14 @@ class OfficeNotice
         ]);
     }
 
+    /* Something was cancelled or closed, or opened again: to the office and to the admin who did it. ClosingNotice.php */
+    public static function closing(string $notice, ?User $admin, array $rows): void
+    {
+        foreach (array_unique(array_filter([config('website.office_email'), $admin?->email])) as $office) {
+            self::toOffice($notice, ['name' => '', 'email' => '', 'link' => config('website.url').'/admin/website/closings', 'rows' => $rows], $office);
+        }
+    }
+
     /* $rows: BatchUpdates.php */
     public static function batchUpdates(array $rows): void
     {

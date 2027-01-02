@@ -1904,3 +1904,17 @@ a.site-batch-name:hover {
     background: #fdecec;
     color: #a61b1b;
 }
+
+.site-closing .site-code {
+    max-width: 220px;
+    font-size: 24px;
+    letter-spacing: 8px;
+    text-align: center;
+}
+
+.site-closing .site-problem {
+    display: block;
+    margin: 6px 0 12px;
+    color: #a61b1b;
+    font-size: 14px;
+}

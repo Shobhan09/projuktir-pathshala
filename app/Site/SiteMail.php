@@ -14,6 +14,8 @@ use Illuminate\Mail\Mailable;
    message-received          to who wrote on the contact page: a thank you, with the own message
    order-…                   to the student: ordered, confirmed or cancelled. PersonNotice.php
    teacher-…                 to the teacher, when the admin says yes or no. PersonNotice.php
+   closing-…                 the code for the admin before closing something, and the news to who it is about.
+                             ClosingCode.php, ClosingNotice.php
    reply                     an answer to a message, written in "Messages": Reply.php
    office-…                  to the office: somebody signed up or in, ordered a course, wrote a message, or sent
                              the form of a new teacher. OfficeNotice.php */
@@ -132,6 +134,32 @@ class SiteMail extends Mailable
             'en' => ['subject' => 'Your course is cancelled', 'text' => 'We are sorry: this course does not take place.', 'button' => 'Go on'],
             'bn' => ['subject' => 'আপনার কোর্সটি বাতিল হয়েছে', 'text' => 'দুঃখিত, এই কোর্সটি আর হচ্ছে না। এখন কী হবে, নিচে দেখুন।', 'button' => 'এগিয়ে যান'],
         ],
+        'closing-code' => [
+            'en' => ['subject' => 'Your code', 'text' => 'Type this code in the dashboard to go on with the action below. It works once, for :minutes minutes. It was not you? Then change your password now.', 'button' => 'Back to the page'],
+            'bn' => ['subject' => 'আপনার কোড', 'text' => 'ড্যাশবোর্ডে নিচের কাজটি করার জন্য এই কোডটি লিখুন। কোডটি একবারই কাজ করে, :minutes মিনিট পর্যন্ত। আপনি না চাইলে এখনই পাসওয়ার্ড বদলে ফেলুন।', 'button' => 'পেজে ফিরে যান'],
+        ],
+        'closing-id' => [
+            'en' => ['subject' => 'Your account is closed', 'text' => 'You can not sign in for now. The reason is below. Do you think it is a mistake? Please talk to us.', 'button' => 'Contact us'],
+            'bn' => ['subject' => 'আপনার অ্যাকাউন্ট বন্ধ করা হয়েছে', 'text' => 'আপাতত আপনি সাইন ইন করতে পারবেন না। কারণ নিচে দেওয়া আছে। ভুল মনে হলে আমাদের সাথে কথা বলুন।', 'button' => 'যোগাযোগ করুন'],
+        ],
+        'closing-enrolment' => [
+            'en' => ['subject' => 'You are no longer in this course', 'text' => 'Your place in this course is cancelled. The reason is below. Do you have a question? Please talk to us.', 'button' => 'Contact us'],
+            'bn' => ['subject' => 'কোর্স থেকে আপনার ভর্তি বাতিল হয়েছে', 'text' => 'এই কোর্সে আপনার ভর্তি বাতিল করা হয়েছে। কারণ নিচে দেওয়া আছে। প্রশ্ন থাকলে আমাদের সাথে কথা বলুন।', 'button' => 'যোগাযোগ করুন'],
+        ],
+        'closing-id-open' => [
+            'en' => ['subject' => 'Your account is open again', 'text' => 'You can sign in again. Everything is as it was before.', 'button' => 'Sign in'],
+            'bn' => ['subject' => 'আপনার অ্যাকাউন্ট আবার চালু হয়েছে', 'text' => 'এখন আবার সাইন ইন করতে পারবেন। সবকিছু আগের মতোই আছে।', 'button' => 'সাইন ইন করুন'],
+        ],
+        'closing-course-open' => [
+            'en' => ['subject' => 'Good news about your course', 'text' => 'What we cancelled goes on. You find it in your dashboard.', 'button' => 'My courses'],
+            'bn' => ['subject' => 'আপনার কোর্স আবার চালু হয়েছে', 'text' => 'যা বাতিল করা হয়েছিল, তা আবার চালু হয়েছে। আপনার ড্যাশবোর্ডে দেখুন।', 'button' => 'আমার কোর্স'],
+        ],
+        'office-closing' => [
+            'en' => ['subject' => 'Cancelled or closed', 'text' => 'This was done in the dashboard just now. You can open it again there.', 'button' => 'See the list'],
+        ],
+        'office-closing-open' => [
+            'en' => ['subject' => 'Open again', 'text' => 'This was opened again in the dashboard just now.', 'button' => 'See the list'],
+        ],
         'teacher-approved' => [
             'en' => [
                 'subject' => 'You are approved',
@@ -235,6 +263,7 @@ class SiteMail extends Mailable
         'welcome' => 'welcome', 'welcome-teacher' => 'application', 'verify-email' => 'new-message', 'reset-password' => 'password', 'message-received' => 'new-message',
         'order-pending' => 'new-order', 'order-confirmed' => 'new-order', 'order-cancelled' => 'new-order', 'order-batch-cancelled' => 'new-message', 'order-course-cancelled' => 'new-message', 'teacher-approved' => 'welcome', 'teacher-review' => 'new-message', 'teacher-rejected' => 'application',
         'teacher-batch-approved' => 'welcome', 'teacher-batch-updates' => 'new-message', 'teacher-batch-rejected' => 'application', 'office-admission' => 'new-account', 'office-batch-updates' => 'new-message',
+        'closing-code' => 'password', 'closing-id' => 'new-message', 'closing-enrolment' => 'new-message', 'closing-id-open' => 'welcome', 'closing-course-open' => 'welcome', 'office-closing' => 'new-message', 'office-closing-open' => 'new-message',
         'office-signed-up' => 'new-account', 'office-signed-in' => 'new-login', 'office-teacher-form' => 'new-account', 'office-order' => 'new-order', 'office-message' => 'new-message',
     ];
 
@@ -388,7 +417,7 @@ class SiteMail extends Mailable
         if ($this->kind === 'message-received') {
             return array_filter([self::QUOTE[$language] => $this->details['message'] ?? '']);
         }
-        if (str_starts_with($this->kind, 'order-') || in_array($this->kind, ['teacher-rejected', 'teacher-review', 'teacher-batch-approved', 'teacher-batch-rejected', 'teacher-batch-updates', 'office-batch-updates'], true)) {
+        if (str_starts_with($this->kind, 'order-') || str_starts_with($this->kind, 'closing-') || str_starts_with($this->kind, 'office-closing') || in_array($this->kind, ['teacher-rejected', 'teacher-review', 'teacher-batch-approved', 'teacher-batch-rejected', 'teacher-batch-updates', 'office-batch-updates'], true)) {
             return array_filter($this->details['rows'] ?? []);
         }
         $isOffice = str_starts_with($this->kind, 'office-');
