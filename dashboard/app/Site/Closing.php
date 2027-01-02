@@ -5,7 +5,6 @@ namespace App\Site;
 use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\User;
-use App\Notifications\GeneralNotification;
 use Devrabiul\ToastMagic\Facades\ToastMagic;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
@@ -34,6 +33,21 @@ class Closing extends Model
         'teacher' => ['শিক্ষকের আইডি', 'Teacher id'],
     ];
 
+    /* The pages: students and teachers are never in one list */
+    public const GROUPS = [
+        'students' => ['শিক্ষার্থী', 'Students', ['student', 'enrolment']],
+        'teachers' => ['শিক্ষক', 'Teachers', ['teacher']],
+        'courses' => ['কোর্স ও ব্যাচ', 'Courses & batches', ['course', 'batch']],
+    ];
+
+    public const ACTIONS = [
+        'batch' => ['ব্যাচ বাতিল', 'Cancel batch'],
+        'course' => ['কোর্স বাতিল', 'Cancel course'],
+        'enrolment' => ['কোর্স থেকে বাদ', 'Take out of the course'],
+        'student' => ['শিক্ষার্থীর আইডি বন্ধ', 'Close student id'],
+        'teacher' => ['শিক্ষকের আইডি বন্ধ', 'Close teacher id'],
+    ];
+
     /* What happens to the students */
     public const CHOICES = ['batch' => ['move', 'wait', 'end'], 'course' => ['keep', 'end']];
 
@@ -46,6 +60,17 @@ class Closing extends Model
     protected $guarded = ['id'];
 
     protected $casts = ['data' => 'array', 'reopened_at' => 'datetime'];
+
+    public static function groupOf(string $kind): string
+    {
+        foreach (self::GROUPS as $group => [, , $kinds]) {
+            if (in_array($kind, $kinds, true)) {
+                return $group;
+            }
+        }
+
+        return 'students';
+    }
 
     public static function isClosed(string $kind, ?int $id): bool
     {
@@ -140,7 +165,7 @@ class Closing extends Model
         }
         $closing->update(['data' => ['choice' => $choice] + $data]);
         $done = isset($data['ended']) ? $students->whereIn('id', array_column($data['ended'], 0)) : $students;
-        self::tell($closing, $item, $done, $target);
+        ClosingNotice::closed($closing, $item, $done, $target);
 
         return $closing;
     }
@@ -164,6 +189,7 @@ class Closing extends Model
         });
         if ($isDone) {
             $this->markOpen();
+            ClosingNotice::opened($this, $data);
         }
 
         return $isDone;
@@ -375,37 +401,5 @@ class Closing extends Model
         } finally {
             self::$isWorking = false;
         }
-    }
-
-    /* The teacher sees the reason of a batch or course, the students only what happens now. After the page is sent: many emails take long */
-    private static function tell(self $closing, Batch|Course|Enrollment|User $item, Collection $students, ?Batch $target): void
-    {
-        $choice = $closing->data['choice'];
-        $course = $item instanceof Course ? $item : ($item instanceof Batch ? $item->course : null);
-        if (! $course) {
-            return;
-        }
-        $batch = $item instanceof Batch ? $item : null;
-        $name = $batch?->name ?? $course->title;
-        if ($teacher = $course->instructor) {
-            $text = ($batch ? "'$course->title'. " : '')."Reason: $closing->reason";
-            $teacher->notify(new GeneralNotification("$name is cancelled", $text, 'course_update', null, route($batch ? 'instructor.batches' : 'instructor.courses')));
-            app()->terminating(fn () => PersonNotice::batchUpdates($teacher, ["$name is cancelled" => $text]));
-        }
-        if ($choice === 'keep') {
-            return;
-        }
-        $now = [
-            'move' => 'Your new batch is '.$target?->name.'.', 'wait' => 'You keep your course. We tell you your new batch soon.',
-            'end' => 'Your enrolment is cancelled. Please talk to us about your money.',
-        ][$choice];
-        foreach ($students as $student) {
-            $student->user->notify(new GeneralNotification("$name is cancelled", $now, 'course_update', null, route('student.my-courses')));
-        }
-        app()->terminating(function () use ($students, $course, $batch, $choice, $target) {
-            foreach ($students as $student) {
-                PersonNotice::cancelled($student->user, $course, $batch, $choice, $target);
-            }
-        });
     }
 }

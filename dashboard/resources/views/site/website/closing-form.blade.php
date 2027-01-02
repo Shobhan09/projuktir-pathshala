@@ -1,10 +1,7 @@
 {{-- app/Site/ClosingController.php --}}
 @use('App\Site\AdminLanguage')
 @php
-    $heading = [
-        'batch' => ['ব্যাচ বাতিল', 'Cancel batch'], 'course' => ['কোর্স বাতিল', 'Cancel course'], 'enrolment' => ['কোর্স থেকে বাদ', 'Take out of the course'],
-        'student' => ['শিক্ষার্থীর আইডি বন্ধ', 'Close student id'], 'teacher' => ['শিক্ষকের আইডি বন্ধ', 'Close teacher id'],
-    ][$kind];
+    $heading = App\Site\Closing::ACTIONS[$kind];
     $effect = [
         'batch' => ['ওয়েবসাইটে এই ব্যাচে আর কেউ ভর্তি হতে পারবে না। ব্যাচ নম্বরটি আর ব্যবহার হবে না।', 'Nobody can enrol in this batch any more. Its number is not used again.'],
         'course' => ['কোর্সটি ওয়েবসাইটে আর দেখাবে না, নতুন ভর্তিও হবে না।', 'The course is not on the website any more, and nobody new can enrol.'],
@@ -24,7 +21,7 @@
 @extends('site.website.layout', ['heading' => AdminLanguage::pick(...$heading)])
 
 @section('path')
-    <div class="breadcrumb-item"><a href="{{ route('admin.website.closings') }}">{{ AdminLanguage::pick('বাতিল ও বন্ধ', 'Cancelled & closed') }}</a></div>
+    <div class="breadcrumb-item"><a href="{{ route('admin.website.closings', ['group' => $group]) }}">{{ AdminLanguage::pick('বাতিল ও বন্ধ', 'Cancelled & closed') }}</a></div>
 @endsection
 
 @section('main-content')
@@ -59,12 +56,12 @@
         @endif
 
         <label for="reason"><b>{{ AdminLanguage::pick('কারণ', 'Reason') }}</b>
-            <small>{{ in_array($kind, ['batch', 'course'], true) ? AdminLanguage::pick('শিক্ষক এটি দেখবেন', 'The teacher sees it') : AdminLanguage::pick('শুধু অ্যাডমিন দেখবেন', 'Only admins see it') }}</small></label>
+            <small>{{ in_array($kind, ['batch', 'course'], true) ? AdminLanguage::pick('শিক্ষকের ইমেইলেও যাবে', 'Goes in the email to the teacher too') : AdminLanguage::pick('এই ব্যক্তির ইমেইলেও যাবে', 'Goes in the email to this person too') }}</small></label>
         <textarea id="reason" name="reason" class="form-control" rows="3" maxlength="1000" required>{{ old('reason') }}</textarea>
         @error('reason')<small class="site-problem">{{ $message }}</small>@enderror
         <div class="site-actions">
             <button class="site-button main">{{ AdminLanguage::pick(...$heading) }}</button>
-            <a class="site-button" href="{{ url()->previous() }}">{{ AdminLanguage::pick('ফিরে যান', 'Back') }}</a>
+            <a class="site-button" href="{{ route('admin.website.closings', ['group' => $group]) }}">{{ AdminLanguage::pick('থাক, করব না', 'Cancel') }}</a>
         </div>
     </form>
 @endsection
