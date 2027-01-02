@@ -39,7 +39,7 @@ class BatchUpdates
     {
         $updates = [];
         $students = self::newStudents();
-        $batches = Batch::with('course.instructor')->where('status', '!=', 'draft')->whereNull('finished_at')
+        $batches = Batch::with('course.instructor')->where('status', '!=', 'draft')->whereNull('finished_at')->whereNull('cancelled_at')
             ->where(fn ($query) => $query->whereNull('ends_on')->orWhere('ends_on', '>=', Batch::today()))
             ->whereHas('course', fn ($query) => $query->where('status', 'published'))->orderBy('course_id')->orderBy('number')->get();
         foreach ($batches as $batch) {
@@ -166,7 +166,7 @@ class BatchUpdates
 
     private static function send(?User $teacher, array $list): void
     {
-        if (! $teacher) {
+        if (! $teacher || Closing::isClosed('teacher', $teacher->id)) {
             return;
         }
         $rows = [];

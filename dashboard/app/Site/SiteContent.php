@@ -50,6 +50,7 @@ class SiteContent
         return Course::query()
             ->where('status', 'published')
             ->where('visibility', 'public')
+            ->whereNotIn('instructor_id', Closing::ids('teacher'))
             ->where(fn ($query) => $query
                 ->where('schedule_enabled', false)
                 ->orWhereNull('schedule_date')
@@ -71,6 +72,7 @@ class SiteContent
 
         return User::where('role', 'instructor')
             ->where('is_approved', true)
+            ->whereNotIn('id', Closing::ids('teacher'))
             ->whereNotNull('profile_photo')
             ->orderBy('id')
             ->get()

@@ -24,12 +24,17 @@
         @php($teacher = $list->first()->course->instructor)
         <section class="site-overview" data-teacher="{{ $id }}">
             <h2>{{ $teacher?->name ?? AdminLanguage::pick('শিক্ষক নেই', 'No teacher') }}
-                <small>{{ $list->count() }} {{ AdminLanguage::pick('টি কোর্স', Str::plural('course', $list->count())) }}</small></h2>
+                <small>{{ $list->count() }} {{ AdminLanguage::pick('টি কোর্স', Str::plural('course', $list->count())) }}
+                @if ($closed->contains($id))
+                    · <span class="site-order-status cancelled">{{ AdminLanguage::pick('আইডি বন্ধ', 'Id closed') }}</span>
+                @elseif ($teacher)
+                    · <a href="{{ route('admin.website.closings.create', ['teacher', $teacher->id]) }}">{{ AdminLanguage::pick('আইডি বন্ধ', 'Close id') }}</a>
+                @endif</small></h2>
             @foreach ($list as $one)
                 <article data-course="{{ $one->course->id }}">
                     <div>
                         <b>{{ $one->course->title }}</b>
-                        <small>{{ AdminLanguage::pick(...$one->type) }} · {{ AdminLanguage::pick("মোট {$one->students} জন শিক্ষার্থী", $one->students.' '.Str::plural('student', $one->students).' in all') }}</small>
+                        <small>{{ AdminLanguage::pick(...$one->type) }} · {{ AdminLanguage::pick("মোট {$one->students} জন শিক্ষার্থী", $one->students.' '.Str::plural('student', $one->students).' in all') }} · <a href="{{ route('admin.website.closings.create', ['course', $one->course->id]) }}">{{ AdminLanguage::pick('কোর্স বাতিল', 'Cancel course') }}</a></small>
                     </div>
                     <div>
                         @foreach ($one->coming->concat($one->running) as $batch)

@@ -118,6 +118,9 @@ class AccountController
         if (! $user || ! isset(self::DASHBOARDS[$user->role])) {
             return response()->json(['status' => 'wrong']);
         }
+        if (Closing::isClosedUser($user)) {
+            return response()->json(['status' => 'closed']);
+        }
         // These need one more step, which only the sign-in page here has
         $needsVerifying = settings('authentication.security.email_verification_required', false) && ! $user->hasVerifiedEmail();
         if ($code->enabled() || $needsVerifying) {

@@ -181,6 +181,9 @@ class Admission extends Model
             if ($now?->status !== 'waiting') {
                 throw ValidationException::withMessages(['status' => self::say('এটি আর অপেক্ষায় নেই', 'It is not waiting any more')]);
             }
+            if (Closing::isClosed('teacher', $course->instructor_id) || Closing::isClosed('course', $course->id)) {
+                throw ValidationException::withMessages(['status' => self::say('কোর্স বা শিক্ষকের আইডি বন্ধ আছে', 'The course or the id of the teacher is closed')]);
+            }
             if ($course->pricing_model === 'free') {
                 throw ValidationException::withMessages(['status' => self::say('কোর্সটি এখন ফ্রি, ফ্রি কোর্সে ব্যাচ হয় না', 'The course is free now, a free course has no batches')]);
             }

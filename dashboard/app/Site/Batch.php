@@ -26,6 +26,7 @@ class Batch extends Model
         'closed' => ['ভর্তি শেষ', 'Admission closed'],
         'running' => ['ক্লাস চলছে', 'Classes running'],
         'finished' => ['শেষ', 'Finished'],
+        'cancelled' => ['বাতিল', 'Cancelled'],
     ];
 
     public const MODES = ['online' => ['অনলাইন', 'Online'], 'offline' => ['অফলাইন', 'Offline']];
@@ -42,7 +43,7 @@ class Batch extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['admission_ends_on' => 'date', 'support' => 'array', 'starts_on' => 'date', 'ends_on' => 'date', 'days' => 'array', 'has_next' => 'boolean', 'seats' => 'integer', 'paused_at' => 'datetime', 'finished_at' => 'datetime'];
+    protected $casts = ['admission_ends_on' => 'date', 'support' => 'array', 'starts_on' => 'date', 'ends_on' => 'date', 'days' => 'array', 'has_next' => 'boolean', 'seats' => 'integer', 'paused_at' => 'datetime', 'finished_at' => 'datetime', 'cancelled_at' => 'datetime'];
 
     public function course(): BelongsTo
     {
@@ -72,6 +73,7 @@ class Batch extends Model
         $today = self::today();
 
         return match (true) {
+            $this->cancelled_at !== null => 'cancelled', // Closing.php
             $this->status === 'draft' => 'draft',
             $this->finished_at !== null => 'finished',
             $this->ends_on !== null && $this->ends_on->toDateString() < $today => 'finished',
@@ -91,7 +93,7 @@ class Batch extends Model
             'pause' => $this->isOpen() ? 'Close admission' : null,
             'open' => $state === 'closed' && $this->paused_at !== null ? 'Open admission again' : null,
             'finish' => $state === 'running' ? 'Finish batch' : null,
-            'resume' => $this->finished_at !== null && ($this->ends_on === null || $this->ends_on->toDateString() >= self::today()) ? 'Undo finish' : null,
+            'resume' => $state === 'finished' && $this->finished_at !== null && ($this->ends_on === null || $this->ends_on->toDateString() >= self::today()) ? 'Undo finish' : null,
         ]);
     }
 
@@ -132,6 +134,10 @@ class Batch extends Model
     /* A recorded course is always open, one in batches only with an open batch */
     public static function admits(Course $course): bool
     {
+        if (Closing::isClosed('teacher', $course->instructor_id)) {
+            return false;
+        }
+
         return CourseGroups::of($course, SiteDetail::of('course', $course->id)) !== 'batch'
             || self::where('course_id', $course->id)->get()->contains(fn ($batch) => $batch->isOpen());
     }
@@ -370,8 +376,8 @@ class Batch extends Model
             if ($now && ! $isAgain) {
                 return;
             }
-            $ordered = $batches->first(fn ($batch) => $batch->name === $name && ! $batch->isFull() && ! in_array($batch->state(), ['draft', 'finished'], true));
-            $modes = $batches->filter(fn ($batch) => $batch->state() !== 'finished')->pluck('mode')->unique();
+            $ordered = $batches->first(fn ($batch) => $batch->name === $name && ! $batch->isFull() && ! in_array($batch->state(), ['draft', 'finished', 'cancelled'], true));
+            $modes = $batches->filter(fn ($batch) => ! in_array($batch->state(), ['finished', 'cancelled'], true))->pluck('mode')->unique();
             $mode ??= $modes->count() === 1 ? $modes->first() : null;
             $batch = $ordered ?? $batches->first(fn ($batch) => $batch->isOpen() && $batch->mode === $mode);
             $batch?->put($user);
@@ -383,7 +389,7 @@ class Batch extends Model
        times and seats, and only gives the dates */
     public static function prepareNext(?int $course = null): void
     {
-        $ready = fn (Builder $query) => $query->where('has_next', false)->where('status', '!=', 'draft')
+        $ready = fn (Builder $query) => $query->where('has_next', false)->where('status', '!=', 'draft')->whereNull('cancelled_at')
             ->when($course, fn ($query) => $query->where('course_id', $course));
 
         foreach ($ready(self::query())->get() as $batch) {

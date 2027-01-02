@@ -1866,3 +1866,41 @@ a.site-batch-name:hover {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* "Cancel batch", "Close id" …: why, and what happens to the students */
+.site-closing {
+    max-width: 640px;
+    padding-bottom: 20px;
+}
+
+.site-closing fieldset {
+    margin: 10px 0 16px;
+}
+
+.site-closing legend {
+    margin-bottom: 6px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.site-closing fieldset label {
+    display: block;
+    margin: 0;
+    padding: 6px 0;
+}
+
+.site-closing select {
+    width: calc(100% - 20px);
+    max-width: 380px;
+    margin: 0 0 8px 20px;
+}
+
+.site-closing .site-actions {
+    justify-content: flex-start;
+    margin-top: 16px;
+}
+
+.site-order-status.batch-cancelled {
+    background: #fdecec;
+    color: #a61b1b;
+}

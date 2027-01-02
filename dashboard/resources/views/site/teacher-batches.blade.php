@@ -98,6 +98,7 @@
                             'upcoming' => 'The website shows it, but nobody can enrol yet.',
                             'running' => 'The classes are running. You can already open the admission of the next batch.',
                             'finished' => 'This batch is over. The students keep their course.',
+                            'cancelled' => 'The admin cancelled this batch. The reason is in your notifications.',
                         ][$now] }}</p>
                         <div class="d-flex flex-wrap gap-2 mt-auto">
                             <a href="{{ route('instructor.batches', ['batch' => $one->id]) }}#students" class="btn btn-light border btn-sm">Students</a>

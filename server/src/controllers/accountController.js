@@ -82,6 +82,7 @@ export async function signIn(request, response) {
         if (added) return response.set('Cache-Control', 'no-store').json({ ...added, user: added.user?.toPublic() ?? null });
         throw new ApiError(401, messages.wrongLogin, { password: messages.wrongLogin });
     }
+    checkNotClosed(user);
 
     startSession(response, user, request.body.isRemembered === true);
     if (!user.mustVerifyEmail) sendSignedIn(request, user);
@@ -113,6 +114,7 @@ export async function resetPassword(request, response) {
 export async function verifyEmail(request, response) {
     const user = await confirmEmail(request.body?.secret);
     if (!user) throw new ApiError(410, messages.oldLink);
+    checkNotClosed(user);
 
     startSession(response, user, false);
     sendWelcome(request, user);
@@ -153,7 +155,10 @@ export async function signInFromDashboard(request, response) {
 async function findInDashboard(cookie) {
     const ask = (body) => askDashboard('/api/site/session', body, { Cookie: cookie });
     const { account, user } = await ask({});
-    if (account) return User.findById(account);
+    if (account) {
+        const user = await User.findById(account);
+        return user?.isClosed ? null : user;
+    }
     if (!user || !BCRYPT.test(user.passwordHash)) return null;
     return addStudent(user, user.passwordHash, async ({ id }) => (await ask({ account: id })).account === id);
 }
@@ -189,6 +194,7 @@ async function signInToDashboard(request, address) {
     if (!hasDashboard || typeof password !== 'string' || !password || password.length > 255) return null;
 
     const answer = await askDashboard('/api/site/sign-in', { email: address, password });
+    if (answer.status === 'closed') checkNotClosed({ isClosed: true });
     if (answer.status === 'active') sendSignedIn(request, answer.user);
     const user = answer.status === 'active' && answer.user.role === 'student' && (await linkStudent(answer.user, address, password));
     if (user) return { user };
@@ -235,6 +241,11 @@ async function addToDashboard(user) {
         await user.deleteOne(); // the email is used in EduEx: choose another one
         throw error;
     }
+}
+
+/* Only after the right password or link: nobody else hears that the id is closed */
+function checkNotClosed(user) {
+    if (user.isClosed) throw new ApiError(403, messages.accountClosed, { password: messages.accountClosed });
 }
 
 /* One email and one phone number can have only one account */

@@ -16,6 +16,7 @@ const userSchema = new Schema(
         mustVerifyEmail: { type: Boolean, default: false }, // a new teacher, see utils/emailCheck.js
         verifyHash: { type: String, select: false }, // of the link in that email
         verifyUntil: { type: Date, select: false },
+        isClosed: { type: Boolean, default: false }, // the admin closed the id: no login (app/Site/Closing.php)
         isInDashboard: { type: Boolean, default: false }, // EduEx has an account for this user
         subject: { type: String, default: '' },
         experience: { type: String, default: '' },

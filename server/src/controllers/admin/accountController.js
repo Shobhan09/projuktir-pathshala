@@ -12,7 +12,7 @@ import { toPlain } from '../../utils/toPlain.js';
 
 const RULES = { name: text(2, 60), email, phone };
 
-/* PUT /api/admin/users/:id/account  { name, email, phone, passwordHash }: only what has changed.
+/* PUT /api/admin/users/:id/account  { name, email, phone, passwordHash, isClosed }: only what has changed.
    An empty phone number changes nothing: everybody has one here. Gives { user } */
 export async function changeAccount(request, response) {
     const { body } = request;
@@ -20,6 +20,10 @@ export async function changeAccount(request, response) {
     const names = Object.keys(RULES).filter((name) => body?.[name]);
     Object.assign(user, checkForm(body, Object.fromEntries(names.map((name) => [name, RULES[name]]))));
 
+    if (body?.isClosed !== undefined) {
+        if (typeof body.isClosed !== 'boolean') throw new ApiError(400, messages.wrongFields);
+        user.isClosed = body.isClosed;
+    }
     if (body?.passwordHash !== undefined) {
         if (typeof body.passwordHash !== 'string' || !BCRYPT.test(body.passwordHash)) throw new ApiError(400, messages.wrongFields);
         user.passwordHash = body.passwordHash;

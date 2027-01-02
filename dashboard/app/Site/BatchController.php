@@ -146,7 +146,7 @@ class BatchController
         $isDone = DB::transaction(function () use ($id, $user) {
             $batch = Batch::lockForUpdate()->findOrFail($id);
             $isIn = DB::table('site_batch_students')->where(['batch_id' => $batch->id, 'user_id' => $user->id])->exists();
-            if ($isIn || $batch->isFull() || $batch->status === 'draft') {
+            if ($isIn || $batch->isFull() || in_array($batch->state(), ['draft', 'cancelled'], true)) {
                 return $isIn;
             }
             $batch->put($user->id);
@@ -169,7 +169,7 @@ class BatchController
         $find = self::search($request, 'find');
         $counts = $batches->countBy(fn ($one) => $one->state());
         $state = $counts->has($request->query('state')) ? $request->query('state') : null;
-        $order = array_flip(['open', 'closed', 'upcoming', 'running', 'finished']);
+        $order = array_flip(['open', 'closed', 'upcoming', 'running', 'finished', 'cancelled']);
         $query = self::students()->where('c.instructor_id', $request->user()->id)->when($batch, fn ($query) => $query->where('b.id', $batch->id));
 
         return view('site.teacher-batches', [
@@ -225,9 +225,10 @@ class BatchController
             'only' => null,
             'search' => $search,
             'students' => $students,
+            'closed' => Closing::ids('student')->pluck('item_id'),
             'numbers' => OrderController::pageNumbers($students->currentPage(), $students->lastPage()),
             // Where a student can go. [course id => batches]
-            'choices' => Batch::whereIn('course_id', $students->pluck('course_id')->unique())->where('status', '!=', 'draft')
+            'choices' => Batch::whereIn('course_id', $students->pluck('course_id')->unique())->where('status', '!=', 'draft')->whereNull('cancelled_at')
                 ->orderByDesc('number')->get()->groupBy('course_id'),
         ]);
     }

@@ -19,6 +19,10 @@ export const messages = {
         bn: 'ইমেইল/মোবাইল নম্বর অথবা পাসওয়ার্ড ঠিক নেই',
         en: 'The email/mobile number or the password is not correct',
     },
+    accountClosed: {
+        bn: 'এই অ্যাকাউন্টটি বন্ধ আছে। আমাদের অফিসে যোগাযোগ করুন।',
+        en: 'This account is closed. Please talk to our office.',
+    },
     oldLink: {
         bn: 'লিংকটির মেয়াদ শেষ অথবা আগেই ব্যবহার হয়েছে। নতুন একটি লিংক নিন',
         en: 'This link is too old or already used. Please ask for a new one',

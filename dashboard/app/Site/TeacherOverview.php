@@ -55,6 +55,7 @@ class TeacherOverview
         return view('site.website.overview', [
             'show' => $show,
             'find' => $find,
+            'closed' => Closing::ids('teacher')->pluck('item_id'),
             'counts' => $courses->flatMap(fn ($one) => $one->in)->countBy(),
             'teachers' => $courses->filter(fn ($one) => in_array($show, $one->in, true))
                 ->groupBy(fn ($one) => $one->course->instructor_id)

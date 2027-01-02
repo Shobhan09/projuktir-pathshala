@@ -51,7 +51,7 @@ let count = 0;
 async function openStudent() {
     const send = openBrowser();
     count += 1;
-    const form = { role: 'student', name: 'Test Student', email: `sync.student${count}@gmail.com`, phone: `0173366220${count}`, password: 'first-password' };
+    const form = { role: 'student', name: 'Test Student', email: `sync.student${count}@gmail.com`, phone: `017336622${String(count).padStart(2, '0')}`, password: 'first-password' };
     const { status, data } = await send('POST', '/account/sign-up', form);
     assert.equal(status, 201);
     return { send, form, id: data.user.id };
@@ -189,4 +189,25 @@ test('cash can be switched off', async (context) => {
     context.mock.timers.enable({ apis: ['Date'], now: Date.now() + 6000 });
     assert.deepEqual((await student.send('GET', '/orders/methods')).data, { methods: [], tests: [] });
     assert.equal((await student.send('POST', '/orders', makeOrder(700))).status, 503);
+});
+
+test('an id that the admin closes can not sign in, until it is open again', async () => {
+    const student = await openStudent();
+    const signIn = (password = student.form.password) => openBrowser()('POST', '/account/sign-in', { login: student.form.email, password });
+    const close = (isClosed) => dashboard('PUT', `/users/${student.id}/account`, { isClosed });
+    assert.equal((await close('yes')).status, 400);
+    assert.equal((await close(true)).status, 200);
+
+    assert.equal((await student.send('GET', '/account')).data.user, null); // signed in before
+    assert.equal((await student.send('GET', '/orders')).status, 401);
+    const refused = await signIn();
+    assert.deepEqual([refused.status, refused.data.message.en], [403, 'This account is closed. Please talk to our office.']);
+    assert.equal((await signIn('wrong-password')).status, 401); // nobody else hears it
+    assert.equal((await openBrowser()('POST', '/account/sign-up', { ...student.form, phone: '01733662999' })).status, 409);
+
+    await openBrowser()('POST', '/account/forgot-password', { email: student.form.email });
+    assert.ok(!(await User.findById(student.id).select('+resetHash')).resetHash);
+
+    assert.equal((await close(false)).status, 200);
+    assert.equal((await signIn()).status, 200);
 });

@@ -101,7 +101,7 @@ class AddCourseFields
         }
 
         return Batch::where('course_id', $course)->where('status', '!=', 'draft')->whereNotIn('mode', $modes)->get()
-            ->first(fn ($batch) => $batch->state() !== 'finished');
+            ->first(fn ($batch) => ! in_array($batch->state(), ['finished', 'cancelled'], true));
     }
 
     private function addFields(Request $request, Response $response): Response

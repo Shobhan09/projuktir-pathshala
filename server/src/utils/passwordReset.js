@@ -13,10 +13,12 @@ import { hashPassword } from './password.js';
 
 export const LINK_MINUTES = 60;
 
+const isClosed = mongoose.trusted({ $ne: true }); // not for an id that the admin closed
+
 export async function sendResetLink(email, language) {
     const secret = makeSecret();
     const user = await User.findOneAndUpdate(
-        { email },
+        { email, isClosed },
         { resetHash: makeHash(secret), resetUntil: new Date(Date.now() + LINK_MINUTES * 60 * 1000) }
     );
     if (!user) return;
@@ -36,7 +38,7 @@ export async function changePassword(secret, password) {
     if (typeof secret !== 'string' || !/^[\w-]{43}$/.test(secret)) return null;
 
     return User.findOneAndUpdate(
-        { resetHash: makeHash(secret), resetUntil: mongoose.trusted({ $gt: new Date() }) },
+        { isClosed, resetHash: makeHash(secret), resetUntil: mongoose.trusted({ $gt: new Date() }) },
         {
             // The link came by email, so the address is real
             $set: { passwordHash: await hashPassword(password), passwordChangedAt: new Date(), mustVerifyEmail: false },

@@ -124,6 +124,14 @@ class SiteMail extends Mailable
                 'button' => 'যোগাযোগ করুন',
             ],
         ],
+        'order-batch-cancelled' => [
+            'en' => ['subject' => 'Your batch is cancelled', 'text' => 'We are sorry: this batch does not take place.', 'button' => 'Go on'],
+            'bn' => ['subject' => 'আপনার ব্যাচটি বাতিল হয়েছে', 'text' => 'দুঃখিত, এই ব্যাচটি আর হচ্ছে না। এখন কী হবে, নিচে দেখুন।', 'button' => 'এগিয়ে যান'],
+        ],
+        'order-course-cancelled' => [
+            'en' => ['subject' => 'Your course is cancelled', 'text' => 'We are sorry: this course does not take place.', 'button' => 'Go on'],
+            'bn' => ['subject' => 'আপনার কোর্সটি বাতিল হয়েছে', 'text' => 'দুঃখিত, এই কোর্সটি আর হচ্ছে না। এখন কী হবে, নিচে দেখুন।', 'button' => 'এগিয়ে যান'],
+        ],
         'teacher-approved' => [
             'en' => [
                 'subject' => 'You are approved',
@@ -225,7 +233,7 @@ class SiteMail extends Mailable
     /* The picture at the top: client/public/images/email of the website */
     private const PICTURES = [
         'welcome' => 'welcome', 'welcome-teacher' => 'application', 'verify-email' => 'new-message', 'reset-password' => 'password', 'message-received' => 'new-message',
-        'order-pending' => 'new-order', 'order-confirmed' => 'new-order', 'order-cancelled' => 'new-order', 'teacher-approved' => 'welcome', 'teacher-review' => 'new-message', 'teacher-rejected' => 'application',
+        'order-pending' => 'new-order', 'order-confirmed' => 'new-order', 'order-cancelled' => 'new-order', 'order-batch-cancelled' => 'new-message', 'order-course-cancelled' => 'new-message', 'teacher-approved' => 'welcome', 'teacher-review' => 'new-message', 'teacher-rejected' => 'application',
         'teacher-batch-approved' => 'welcome', 'teacher-batch-updates' => 'new-message', 'teacher-batch-rejected' => 'application', 'office-admission' => 'new-account', 'office-batch-updates' => 'new-message',
         'office-signed-up' => 'new-account', 'office-signed-in' => 'new-login', 'office-teacher-form' => 'new-account', 'office-order' => 'new-order', 'office-message' => 'new-message',
     ];

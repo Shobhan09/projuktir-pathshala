@@ -87,7 +87,7 @@ class AddAdmission
         $batches = $id ? Batch::where('course_id', $id)->where('status', '!=', 'draft')->orderByDesc('number')->get() : collect();
         $admissions = [];
         foreach (array_keys(Batch::MODES) as $mode) {
-            $has = $batches->contains(fn ($batch) => $batch->mode === $mode && $batch->state() !== 'finished'); // approved before the course
+            $has = $batches->contains(fn ($batch) => $batch->mode === $mode && ! in_array($batch->state(), ['finished', 'cancelled'], true)); // approved before the course
             $admission = self::openOne($id, $mode) ?? ($has ? null : new Admission(['mode' => $mode]));
             if ($admission) {
                 $admissions[$mode] = $admission;

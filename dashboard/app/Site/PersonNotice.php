@@ -2,6 +2,7 @@
 
 namespace App\Site;
 
+use App\Models\Course;
 use App\Models\User;
 
 /* The emails to a person about something that happened: to a student about an order, to a teacher about the application */
@@ -63,6 +64,24 @@ class PersonNotice
         OfficeNotice::mail($teacher->email, "teacher-batch-$answer", [
             'name' => $teacher->name, 'email' => $teacher->email, 'language' => 'en', 'link' => config('website.url').'/instructor/batches',
             'rows' => ['Reason' => (string) $admission->reason] + $admission->describe(),
+        ]);
+    }
+
+    /* A batch or a course was cancelled: Closing.php. $choice: move, wait or end */
+    public static function cancelled(User $student, Course $course, ?Batch $batch, string $choice, ?Batch $target): void
+    {
+        $start = $target?->starts_on ? ' ('.Batch::dateText($target->starts_on)['bn'].')' : '';
+        OfficeNotice::mail($student->email, $batch ? 'order-batch-cancelled' : 'order-course-cancelled', [
+            'name' => $student->name, 'email' => $student->email, 'language' => 'bn',
+            'link' => config('website.url').($choice === 'end' ? '/contact' : '/dashboard?page=my-courses'),
+            'rows' => array_filter([
+                'কোর্স' => $course->title,
+                'বাতিল ব্যাচ' => $batch?->name,
+                'এখন কী হবে' => [
+                    'move' => "আপনার নতুন ব্যাচ {$target?->name}$start", 'wait' => 'আপনার কোর্স থাকছে। নতুন ব্যাচ ঠিক হলে জানাব।',
+                    'end' => 'আপনার ভর্তি বাতিল হয়েছে। টাকার বিষয়ে আমাদের সাথে কথা বলুন।',
+                ][$choice],
+            ]),
         ]);
     }
 
