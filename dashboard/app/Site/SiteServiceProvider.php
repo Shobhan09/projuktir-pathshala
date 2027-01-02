@@ -239,6 +239,7 @@ class SiteServiceProvider extends ServiceProvider
                 Route::put('/orders/{id}', [OrderController::class, 'update'])->where('id', '[a-f0-9]{24}')->name('orders.update');
 
                 $this->addBatchPages();
+                Route::get('/overview/{show?}', TeacherOverview::class)->name('overview')->whereIn('show', array_keys(TeacherOverview::SHOW));
                 Route::controller(AdmissionController::class)->prefix('admissions')->whereNumber('admission')->group(function () {
                     Route::get('/{state?}', 'index')->name('admissions')->whereIn('state', ['waiting', 'approved', 'rejected']);
                     Route::get('/{admission}/edit', 'edit')->name('admissions.edit');

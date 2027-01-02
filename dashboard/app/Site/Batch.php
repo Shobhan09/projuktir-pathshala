@@ -285,6 +285,7 @@ class Batch extends Model
                 'days' => [],
             ]);
             $students->each(fn ($one) => $batch->put($one->user_id));
+            BatchUpdates::know($batch, $students->pluck('user_id'));
             self::prepareNext($course);
         });
     }

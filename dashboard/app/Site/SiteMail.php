@@ -182,6 +182,9 @@ class SiteMail extends Mailable
         'office-admission' => [
             'en' => ['subject' => 'New batch from :name', 'text' => 'A teacher wants to open the admission of a batch. Please check it.', 'button' => 'Review the batch'],
         ],
+        'office-batch-updates' => [
+            'en' => ['subject' => 'News about the batches', 'text' => 'This is how the admission, the seats and the classes of the batches are doing.', 'button' => 'See all batches'],
+        ],
         'office-message' => [
             'en' => ['subject' => 'New message from :name', 'text' => 'Somebody wrote to you on the contact page and waits for a call.', 'button' => 'Call :name'],
         ],
@@ -223,7 +226,7 @@ class SiteMail extends Mailable
     private const PICTURES = [
         'welcome' => 'welcome', 'welcome-teacher' => 'application', 'verify-email' => 'new-message', 'reset-password' => 'password', 'message-received' => 'new-message',
         'order-pending' => 'new-order', 'order-confirmed' => 'new-order', 'order-cancelled' => 'new-order', 'teacher-approved' => 'welcome', 'teacher-review' => 'new-message', 'teacher-rejected' => 'application',
-        'teacher-batch-approved' => 'welcome', 'teacher-batch-updates' => 'new-message', 'teacher-batch-rejected' => 'application', 'office-admission' => 'new-account',
+        'teacher-batch-approved' => 'welcome', 'teacher-batch-updates' => 'new-message', 'teacher-batch-rejected' => 'application', 'office-admission' => 'new-account', 'office-batch-updates' => 'new-message',
         'office-signed-up' => 'new-account', 'office-signed-in' => 'new-login', 'office-teacher-form' => 'new-account', 'office-order' => 'new-order', 'office-message' => 'new-message',
     ];
 
@@ -331,7 +334,7 @@ class SiteMail extends Mailable
     /* Two in a row. With an odd number the first is alone, and a message always */
     private function pairUp(array $rows): array
     {
-        if ($this->kind === 'teacher-batch-updates') {
+        if (str_ends_with($this->kind, '-batch-updates')) {
             return array_chunk($rows, 1, true); // sentences
         }
         $alone = $this->kind === 'office-message' ? 1 : count($rows) % 2;
@@ -377,7 +380,7 @@ class SiteMail extends Mailable
         if ($this->kind === 'message-received') {
             return array_filter([self::QUOTE[$language] => $this->details['message'] ?? '']);
         }
-        if (str_starts_with($this->kind, 'order-') || in_array($this->kind, ['teacher-rejected', 'teacher-review', 'teacher-batch-approved', 'teacher-batch-rejected', 'teacher-batch-updates'], true)) {
+        if (str_starts_with($this->kind, 'order-') || in_array($this->kind, ['teacher-rejected', 'teacher-review', 'teacher-batch-approved', 'teacher-batch-rejected', 'teacher-batch-updates', 'office-batch-updates'], true)) {
             return array_filter($this->details['rows'] ?? []);
         }
         $isOffice = str_starts_with($this->kind, 'office-');

@@ -136,6 +136,12 @@ class OfficeNotice
         ]);
     }
 
+    /* $rows: BatchUpdates.php */
+    public static function batchUpdates(array $rows): void
+    {
+        self::toOffice('office-batch-updates', ['name' => '', 'email' => '', 'link' => config('website.url').'/admin/website/overview', 'rows' => $rows]);
+    }
+
     /* $office is WEBSITE_OFFICE_EMAIL when nothing else is said */
     private static function toOffice(string $notice, array $details, ?string $office = null): void
     {
