@@ -167,7 +167,6 @@ export const batches = {
         start: { bn: 'ব্যাচ শুরু', en: 'Batch starts' },
         seats: { bn: 'সিট বাকি', en: 'Seats left' },
         seatsCount: { bn: '{count} টি', en: '{count}' },
-        batch: { bn: '{number} ব্যাচ', en: '{number} batch' },
         daysLeft: { bn: '{count} দিন বাকি', en: '{count} days left' },
         oneDayLeft: { bn: '১ দিন বাকি', en: '1 day left' },
         lastDay: { bn: 'আজই ভর্তির শেষ দিন', en: 'Last day to enrol' },
@@ -177,6 +176,7 @@ export const batches = {
             bn: 'এই কোর্সে এখন ভর্তি বন্ধ। পরের ব্যাচ কবে শুরু, জানতে যোগাযোগ করুন।',
             en: 'The admission of this course is closed right now. Contact us to hear about the next batch.',
         },
+        short: { bn: 'এখন ভর্তি বন্ধ', en: 'Admission is closed now' },
         button: { bn: 'পরের ব্যাচের খবর নিন', en: 'Ask About The Next Batch' },
     },
     list: [

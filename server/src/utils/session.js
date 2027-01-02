@@ -25,6 +25,7 @@ export async function findSignedInUser(request) {
     try {
         const { userId, iat } = jwt.verify(request.cookies[COOKIE], config.jwtSecret, { algorithms: ['HS256'] });
         const user = await User.findById(userId);
+        if (user?.isClosed) return null;
         const changedAt = Math.floor((user?.passwordChangedAt?.getTime() ?? 0) / 1000);
         return iat >= changedAt ? user : null; // signed in with the old password
     } catch (error) {
