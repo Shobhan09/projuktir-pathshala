@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../../context/LanguageContext';
-import { enrollCard, pageText } from '../../../content/sections';
+import { batches, enrollCard, pageText } from '../../../content/sections';
 import { getDiscount, isSelfPaced } from '../../../utils/courses';
 import { useWishlist } from '../../../hooks/useWishlist';
 import Button from '../../../components/Button/Button';
@@ -89,6 +89,12 @@ export default function EnrollCard({ course, prices, mode, onModeChange, onEnrol
                         <p className="enroll-label">{t(enrollCard.chooseMode)}</p>
                         <ModeChoice course={course} mode={mode} onChange={onModeChange} />
                     </>
+                )}
+
+                {closedText && (
+                    <p className="enroll-closed" role="status">
+                        <i className="fa-solid fa-lock"></i> {t(batches.closed.short)}
+                    </p>
                 )}
 
                 <div className="enroll-buttons">

@@ -3,7 +3,6 @@
 namespace App\Site;
 
 use App\Models\Course;
-use App\Models\Enrollment;
 use App\Models\User;
 use App\Notifications\GeneralNotification;
 use Illuminate\Database\Eloquent\Builder;
@@ -87,23 +86,13 @@ class Admission extends Model
 
         return [
             'Course' => $this->course->title,
-            'Batch' => (string) $this->number,
+            'Batch' => $this->batch?->name ?? '',
             'Classes' => Batch::MODES[$this->mode][1],
             'Admission until' => $date($this->admission_ends_on),
             'Classes start' => $date($this->starts_on),
             'Time' => $this->time()['en'] ?? '',
             'Seats' => (string) $this->seats,
         ];
-    }
-
-    /* The next number of a course, for the empty form */
-    public static function nextNumber(?int $course): int
-    {
-        return $course === null ? 1 : 1 + max(
-            (int) Batch::where('course_id', $course)->where('status', '!=', 'draft')->max('number'),
-            (int) self::where('course_id', $course)->where('status', 'waiting')->max('number'),
-            Batch::code($course) === null && self::hasStudents($course) ? 1 : 0, // they become batch 01
-        );
     }
 
     /* As a new batch shows it: for the form of the admin */
@@ -113,20 +102,21 @@ class Admission extends Model
     }
 
     /* The fields of the form, checked. A draft can be without everything
-       $own  the row that is changed, its number is not taken */
-    public static function read(array $form, ?int $course, ?self $own = null, bool $isDraft = false): array
+       $own     the row that is changed
+       $inForm  it comes with the course, which says itself if it is online or offline */
+    public static function read(array $form, ?int $course, ?self $own = null, bool $isDraft = false, bool $inForm = false): array
     {
         $needed = $isDraft ? 'nullable' : 'required';
+        $modes = $inForm ? array_keys(Batch::MODES) : self::modesOf($course, $own?->mode);
         $isDate = fn (string $name) => is_string($form[$name] ?? null) && strtotime($form[$name]) !== false;
         $form = Validator::make($form, [
-            'number' => [$needed, 'integer', 'between:1,9999', function ($name, $value, $fail) use ($course, $own) {
-                if ($course !== null && self::isTaken($course, (int) $value, $own)) {
-                    $fail(self::say("এই কোর্সে $value নম্বর ব্যাচ আগে থেকেই আছে, অন্য নম্বর দিন", "This course already has a batch $value, please choose another number"));
+            'mode' => ['required', Rule::in($modes)],
+            'admission_ends_on' => [$needed, 'date_format:Y-m-d', ...($isDraft ? [] : ['after_or_equal:'.Batch::today()]), ...($isDate('starts_on') ? ['before:starts_on'] : [])],
+            'starts_on' => [$needed, 'date_format:Y-m-d', function ($name, $value, $fail) use ($course, $own, $form) {
+                if ($course !== null && self::isSent($course, (string) $value, (string) ($form['mode'] ?? ''), $own)) {
+                    $fail(self::say('এই তারিখের একটি ব্যাচ আগেই পাঠানো হয়েছে', 'A batch with this first class was sent already'));
                 }
             }],
-            'mode' => ['required', Rule::in(array_keys(Batch::MODES))],
-            'admission_ends_on' => [$needed, 'date_format:Y-m-d', ...($isDraft ? [] : ['after_or_equal:'.Batch::today()]), ...($isDate('starts_on') ? ['before:starts_on'] : [])],
-            'starts_on' => [$needed, 'date_format:Y-m-d'],
             'ends_on' => [$needed, 'date_format:Y-m-d', ...($isDate('starts_on') ? ['after_or_equal:starts_on'] : [])],
             'days' => [$needed, 'array'],
             'days.*' => 'integer|between:0,6',
@@ -136,11 +126,11 @@ class Admission extends Model
             ...Batch::SUPPORT_RULES,
         ], [
             'required' => self::say('ব্যাচের জন্য এটি লাগবে: :attribute', 'The batch needs this: :attribute'),
+            'mode.in' => self::say('এই কোর্সের ধরনের সাথে মেলে না। আগে কোর্সের ধরন বদলান।', 'The type of this course is another one. Change the course type first.'),
             'admission_ends_on.after_or_equal' => self::say('ভর্তির শেষ তারিখ পার হয়ে গেছে', 'The last day of admission is over already'),
             'admission_ends_on.before' => self::say('ভর্তির শেষ দিন ক্লাস শুরুর আগে হতে হবে', 'The admission has to end before the first class'),
             'ends_on.after_or_equal' => self::say('শেষ ক্লাস প্রথম ক্লাসের আগে হতে পারে না', 'The last class can not be before the first class'),
         ], [
-            'number' => self::say('ব্যাচ নম্বর', 'batch number'),
             'admission_ends_on' => self::say('ভর্তির শেষ তারিখ', 'last day of admission'),
             'starts_on' => self::say('প্রথম ক্লাস', 'first class'),
             'ends_on' => self::say('শেষ ক্লাস', 'last class'),
@@ -151,7 +141,6 @@ class Admission extends Model
         ])->validate();
 
         return [
-            'number' => $form['number'] ?? null,
             'mode' => $form['mode'],
             'admission_ends_on' => $form['admission_ends_on'] ?? null,
             'starts_on' => $form['starts_on'] ?? null,
@@ -170,7 +159,7 @@ class Admission extends Model
         $date = fn (string $name) => $this->$name?->toDateString();
 
         return ['admission_ends_on' => $date('admission_ends_on'), 'starts_on' => $date('starts_on'), 'ends_on' => $date('ends_on')]
-            + $this->only(['number', 'mode', 'days', 'time_from', 'time_to', 'support', 'seats']);
+            + $this->only(['mode', 'days', 'time_from', 'time_to', 'support', 'seats']);
     }
 
     /* The teacher keeps it as a draft, or sends it to the admin */
@@ -196,12 +185,8 @@ class Admission extends Model
                 throw ValidationException::withMessages(['status' => self::say('কোর্সটি এখন ফ্রি, ফ্রি কোর্সে ব্যাচ হয় না', 'The course is free now, a free course has no batches')]);
             }
             $this->fillDetails($course, $values);
-            Batch::ensureCode($course->id, Batch::suggestCode($course->title, $course->id));
-            $batch = Batch::open($course->id, (int) $values['number'], array_intersect_key($values, array_flip(self::FIELDS)));
-            if (! $batch) {
-                throw ValidationException::withMessages(['number' => self::say('এই নম্বরের ব্যাচ আগে থেকেই আছে', 'There is a batch with this number already')]);
-            }
-            $this->update($values + ['status' => 'approved', 'reason' => null, 'batch_id' => $batch->id]);
+            $batch = Batch::open($course->id, array_intersect_key($values, array_flip(self::FIELDS)));
+            $this->update($values + ['status' => 'approved', 'reason' => null, 'batch_id' => $batch->id, 'number' => $batch->number]);
 
             return $batch;
         });
@@ -216,7 +201,7 @@ class Admission extends Model
         $isDone = self::where(['id' => $this->id, 'status' => 'waiting'])->update(['status' => 'rejected', 'reason' => $reason]) === 1;
         if ($isDone) {
             $this->refresh();
-            $this->tellTeacher('rejected', "Batch $this->number of '{$this->course->title}' needs a change: $reason");
+            $this->tellTeacher('rejected', "The new batch of '{$this->course->title}' needs a change: $reason");
         }
 
         return $isDone;
@@ -228,6 +213,8 @@ class Admission extends Model
         $old = $more = SiteDetail::of('course', $course->id);
         if (CourseGroups::of($course, $more) !== 'batch') {
             $more['type'] = $values['mode'] === 'offline' ? 'offline' : 'live';
+        } elseif (! in_array($values['mode'], CourseGroups::modes($course, $more), true)) {
+            $more['type'] = 'both'; // it was a recorded one, and has the other batch already
         }
         if (empty($more['months']) && empty($more['days'])) {
             $days = (int) Carbon::parse($values['starts_on'])->diffInDays(Carbon::parse($values['ends_on'])) + 1;
@@ -238,25 +225,28 @@ class Admission extends Model
         }
     }
 
-    private static function isTaken(int $course, int $number, ?self $own): bool
+    /* Sent twice by mistake */
+    private static function isSent(int $course, string $start, string $mode, ?self $own): bool
     {
-        $batch = Batch::where(['course_id' => $course, 'number' => $number])->first();
-
-        return ($batch && ($batch->status !== 'draft' || $batch->taken > 0))
-            || ($number === 1 && Batch::code($course) === null && self::hasStudents($course)) // they become batch 01
-            || self::where(['course_id' => $course, 'number' => $number, 'status' => 'waiting'])->when($own, fn ($query) => $query->whereKeyNot($own->id))->exists();
+        return self::where(['course_id' => $course, 'mode' => $mode, 'status' => 'waiting'])->whereDate('starts_on', $start)
+            ->when($own?->exists, fn ($query) => $query->whereKeyNot($own->id))->exists();
     }
 
-    private static function hasStudents(int $course): bool
+    /* Online, offline or both, as the course. $now: what the batch is already stays possible */
+    public static function modesOf(?int $course, ?string $now = null): array
     {
-        return Enrollment::where('course_id', $course)->whereIn('status', [Enrollment::STATUS_APPROVED, Enrollment::STATUS_COMPLETED])
-            ->whereHas('user', fn ($query) => $query->where('role', 'student'))->exists();
+        $modes = CourseGroups::modes($course ? Course::find($course) : null, SiteDetail::of('course', $course));
+        if ($course) { // a course from before the choice "both" can have the other batch already
+            $modes = [...$modes, ...Batch::where('course_id', $course)->where('status', '!=', 'draft')->distinct()->pluck('mode')->all()];
+        }
+
+        return array_values(array_filter(array_keys(Batch::MODES), fn ($mode) => $mode === $now || in_array($mode, $modes, true)));
     }
 
     private function tellOffice(): void
     {
         $teacher = $this->course->instructor;
-        $text = "$teacher->name asks to open batch $this->number of '{$this->course->title}'.";
+        $text = "$teacher->name asks to open a batch of '{$this->course->title}'.";
         foreach (User::where('role', 'admin')->get() as $admin) {
             $admin->notify(new GeneralNotification('New admission request', $text, 'course_update', null, route('admin.website.admissions')));
         }

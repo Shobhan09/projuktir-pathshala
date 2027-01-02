@@ -39,7 +39,7 @@ class AdmissionController
     {
         abort_if($admission->status === 'draft', 404);
         try {
-            $values = Admission::read($request->has('number') ? $request->all() : $admission->toForm(), $admission->course_id, $admission);
+            $values = Admission::read($request->has('mode') ? $request->all() : $admission->toForm(), $admission->course_id, $admission);
             $batch = $admission->approve($values);
         } catch (ValidationException $error) {
             ToastMagic::error($error->validator->errors()->first());
@@ -81,7 +81,7 @@ class AdmissionController
         $before = Batch::where('course_id', $course)->find($request->integer('after'));
         $same = $before ? $before->only(['mode', 'days', 'time_from', 'time_to', 'support', 'seats']) : [];
 
-        return $this->form(new Admission($same + ['course_id' => $course, 'number' => Admission::nextNumber($course)]), $courses);
+        return $this->form(new Admission($same + ['course_id' => $course, 'mode' => Admission::modesOf($course)[0]]), $courses);
     }
 
     public function store(Request $request): RedirectResponse

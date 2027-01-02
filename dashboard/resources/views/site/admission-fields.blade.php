@@ -10,6 +10,7 @@
 @endphp
 @once
 <style>
+    form select.no-nice-select { height: auto; min-height: 40px; padding-top: 8px; padding-bottom: 8px; }
     .batch-days { display: flex; flex-wrap: wrap; gap: 8px; }
     .batch-days label { margin: 0; cursor: pointer; }
     .batch-days input { position: absolute; opacity: 0; }
@@ -21,7 +22,6 @@
 @endonce
 <div class="row g-3 batch-fields">
     @foreach ([
-        ['number', 'Batch number', 'number', 'For example 21. Students see "21st batch"', ['min' => 1, 'max' => 9999]],
         ['seats', 'Seats', 'number', 'The admission closes when all are taken', ['min' => 1, 'max' => 10000]],
         ['admission_ends_on', 'Last day of admission', 'date', 'After this day nobody can enrol', []],
         ['starts_on', 'First class', 'date', null, []],
@@ -39,10 +39,11 @@
     <div class="col-md-6">
         <label class="form-label" for="batch-mode">Classes</label>
         <select id="batch-mode" name="{{ $name('mode') }}" class="{{ $input }} form-select no-nice-select">
-            @foreach (Batch::MODES as $mode => $title)
-                <option value="{{ $mode }}" @selected($value('mode') === $mode)>{{ $title[1] }}</option>
+            @foreach (App\Site\Admission::modesOf($admission->course_id, $admission->exists ? $admission->mode : null) as $mode)
+                <option value="{{ $mode }}" @selected($value('mode') === $mode)>{{ Batch::MODES[$mode][1] }}</option>
             @endforeach
         </select>
+        @if ($problem('mode'))<small class="text-danger d-block">{{ $problem('mode') }}</small>@endif
     </div>
     @endunless
 

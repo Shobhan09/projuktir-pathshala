@@ -143,8 +143,8 @@ class SiteContent
             $details[$course->id] ?? [],
             $mentorDetails[$course->instructor_id] ?? [],
             $categories
-        ) + (CourseGroups::of($course, $details[$course->id] ?? []) === 'batch' && isset($batches[$course->id])
-            ? ['batches' => $batches[$course->id]] : []));
+        ) + (CourseGroups::of($course, $details[$course->id] ?? []) === 'batch'
+            ? ['batches' => $batches[$course->id] ?? []] : [])); // without a batch nobody can enrol
     }
 
     private function course(Course $course, array $more, array $mentor, Collection $categories): array

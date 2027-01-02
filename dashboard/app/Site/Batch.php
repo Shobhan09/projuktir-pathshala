@@ -10,7 +10,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /* A batch of an online or offline course: WEB-05. Every course counts its own batches, online and offline together, and
@@ -128,6 +127,13 @@ class Batch extends Model
     public function isOpen(): bool
     {
         return $this->state() === 'open' && ! $this->isFull();
+    }
+
+    /* A recorded course is always open, one in batches only with an open batch */
+    public static function admits(Course $course): bool
+    {
+        return CourseGroups::of($course, SiteDetail::of('course', $course->id)) !== 'batch'
+            || self::where('course_id', $course->id)->get()->contains(fn ($batch) => $batch->isOpen());
     }
 
     /* Any batch that has not started yet and has no students can be deleted in one click */
@@ -258,134 +264,80 @@ class Batch extends Model
             ->pluck('title', 'id');
     }
 
-    /* The first code of a course makes its first batch. Who is in the course already is in it, as "Batch 01".
-       A mistake in the code can be changed as long as nobody saw it: all batches are drafts */
-    public static function setCode(int $course, string $code): bool
+    /* Before the first batch of a course. Who is in the course already is in a batch of its own */
+    public static function ensure(int $course): void
     {
-        return DB::transaction(function () use ($course, $code) {
-            $old = DB::table('site_course_codes')->where('course_id', $course)->lockForUpdate()->first();
-            if ($old) {
-                $batches = self::where('course_id', $course)->get();
-                if ($batches->contains(fn ($batch) => $batch->status !== 'draft' || $batch->taken > 0)) {
-                    return false;
-                }
-                DB::table('site_course_codes')->where('course_id', $course)->update(['code' => $code, 'updated_at' => now()]);
-                $batches->each(fn ($batch) => $batch->update(['name' => self::makeName($code, $batch->number)]));
-
-                return true;
+        DB::transaction(function () use ($course) {
+            if (! DB::table('site_course_codes')->insertOrIgnore(['course_id' => $course, 'created_at' => now(), 'updated_at' => now()])) {
+                return;
             }
-            DB::table('site_course_codes')->insert(['course_id' => $course, 'code' => $code, 'created_at' => now(), 'updated_at' => now()]);
-
             $students = Enrollment::where('course_id', $course)->whereIn('status', [Enrollment::STATUS_APPROVED, Enrollment::STATUS_COMPLETED])
                 ->whereHas('user', fn ($query) => $query->where('role', 'student'))->get();
-            $model = Course::find($course);
-            $mode = CourseGroups::type($model, SiteDetail::of('course', $course)) === 'offline' ? 'offline' : 'online';
-            $start = $students->min(fn ($one) => $one->enrolled_at ?? $one->created_at);
-            $start = $start ? Carbon::parse($start)->startOfDay() : null;
+            if ($students->isEmpty()) {
+                return;
+            }
+            $start = Carbon::parse($students->min(fn ($one) => $one->enrolled_at ?? $one->created_at))->startOfDay();
             $batch = self::add($course, [
-                'mode' => $mode,
-                'status' => $start ? 'open' : 'draft',
+                'mode' => CourseGroups::modes(Course::find($course), SiteDetail::of('course', $course))[0],
+                'status' => 'open',
                 'starts_on' => $start,
-                'ends_on' => $start ? self::lastDay($course, $start) : null,
+                'ends_on' => self::lastDay($course, $start),
                 'days' => [],
             ]);
             $students->each(fn ($one) => $batch->put($one->user_id));
             self::prepareNext($course);
-
-            return true;
         });
     }
 
-    /* Ensures a course has a batch code before adding a batch, without creating an extra empty draft */
-    public static function ensureCode(int $course, string $suggested): void
-    {
-        if (self::code($course) !== null) {
-            return;
-        }
-        $hasStudents = Enrollment::where('course_id', $course)
-            ->whereIn('status', [Enrollment::STATUS_APPROVED, Enrollment::STATUS_COMPLETED])
-            ->whereHas('user', fn ($query) => $query->where('role', 'student'))
-            ->exists();
-        if ($hasStudents) {
-            self::setCode($course, $suggested);
-
-            return;
-        }
-        DB::table('site_course_codes')->insertOrIgnore([
-            'course_id' => $course,
-            'code' => $suggested,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-
-    public static function code(int $course): ?string
-    {
-        return DB::table('site_course_codes')->where('course_id', $course)->value('code');
-    }
-
-    /* The row of the code is locked, so two new batches never get the same number */
+    /* After ensure(). Two new batches never get the same number: BatchSeries.php */
     public static function add(int $course, array $values): self
     {
         return DB::transaction(function () use ($course, $values) {
-            $code = DB::table('site_course_codes')->where('course_id', $course)->lockForUpdate()->first();
-            $number = $code->last_number + 1;
-            DB::table('site_course_codes')->where('course_id', $course)->update(['last_number' => $number]);
+            DB::table('site_course_codes')->where('course_id', $course)->lockForUpdate()->first();
+            [$name, $number] = BatchSeries::take($course);
 
-            return self::create(['course_id' => $course, 'number' => $number, 'name' => self::makeName($code->code, $number)] + $values);
+            return self::create(['course_id' => $course, 'number' => $number, 'name' => $name] + $values);
         });
     }
 
-    /* The batch of a teacher has the number the teacher gave it. The draft of prepareNext() makes room for it.
-       false: another batch has this number */
-    public static function open(int $course, int $number, array $values): self|false
+    /* A batch with its dates: the draft of prepareNext() gets them, or it is a new one */
+    public static function open(int $course, array $values): self
     {
-        return DB::transaction(function () use ($course, $number, $values) {
-            $code = DB::table('site_course_codes')->where('course_id', $course)->lockForUpdate()->first();
-            $batch = self::where(['course_id' => $course, 'number' => $number])->first();
-            if ($batch && ($batch->status !== 'draft' || $batch->taken > 0)) {
-                return false;
-            }
-            $values = ['status' => 'open'] + $values;
-            $batch
-                ? $batch->update($values)
-                : $batch = self::create(['course_id' => $course, 'number' => $number, 'name' => self::makeName($code->code, $number)] + $values);
-            DB::table('site_course_codes')->where('course_id', $course)->update(['last_number' => max($code->last_number, $number)]);
+        return DB::transaction(function () use ($course, $values) {
+            self::ensure($course);
+            DB::table('site_course_codes')->where('course_id', $course)->lockForUpdate()->first();
+            $values += ['status' => 'open'];
+            $draft = self::emptyDrafts($course)->sortBy(fn ($batch) => $batch->mode === $values['mode'] ? 0 : 1)->first();
+            $draft?->update($values);
 
-            return $batch;
+            return $draft ?? self::add($course, $values);
         });
     }
 
-    /* A free code for a course: "Web Design" gives WEB */
-    public static function suggestCode(string $title, int $id): string
+    /* The name that open() will give */
+    public static function nextName(int $course): string
     {
-        $used = DB::table('site_course_codes')->pluck('code')->all();
-        preg_match('/[A-Za-z]{2,}/', $title, $word);
-        $code = Str::upper(substr($word[0] ?? "C$id", 0, 3));
-        for ($number = 2, $free = $code; in_array($free, $used, true); $number++) {
-            $free = $code.$number;
-        }
-
-        return $free;
+        return self::emptyDrafts($course)->first()->name ?? BatchSeries::peek($course);
     }
 
-    private static function makeName(string $code, int $number): string
+    private static function emptyDrafts(int $course): Collection
     {
-        return sprintf('%s-%02d', $code, $number);
+        return self::where(['course_id' => $course, 'status' => 'draft'])->whereNull('starts_on')->orderBy('number')->get()
+            ->filter(fn ($batch) => (int) $batch->taken === 0)->values();
     }
 
-    /* Any batch that has not started yet and has no students can be removed. When it was the last one, its number is free again */
+    /* Any batch that has not started yet and has no students can be removed */
     public function remove(): bool
     {
         return DB::transaction(function () {
-            $code = DB::table('site_course_codes')->where('course_id', $this->course_id)->lockForUpdate()->first();
+            DB::table('site_course_codes')->where('course_id', $this->course_id)->lockForUpdate()->first();
             if (! in_array($this->state(), ['draft', 'upcoming', 'open', 'closed'], true)
                 || DB::table('site_batch_students')->where('batch_id', $this->id)->exists()) {
                 return false;
             }
             $this->delete();
-            if ($code && $code->last_number === $this->number) {
-                DB::table('site_course_codes')->where('course_id', $this->course_id)->update(['last_number' => max(0, $this->number - 1)]);
+            if ($this->status === 'draft') {
+                BatchSeries::giveBack($this);
             }
 
             return true;
@@ -454,14 +406,12 @@ class Batch extends Model
         }
     }
 
-    /* What the website shows: [course id => the batches that are open or come next]. Empty: no admission right now.
-       A course without a code is not here, and has the dates that are the same for all courses */
+    /* What the website shows: [course id => the batches that are open or come next]. Empty or not here: no admission now */
     public static function forWebsite(): Collection
     {
         self::prepareNext();
-        $batches = self::orderBy('number')->get()->groupBy('course_id');
 
-        return DB::table('site_course_codes')->pluck('course_id')->mapWithKeys(fn ($course) => [$course => ($batches[$course] ?? collect())
+        return self::orderBy('number')->get()->groupBy('course_id')->map(fn ($batches) => $batches
             ->filter(fn ($batch) => in_array($batch->state(), ['open', 'upcoming', 'closed'], true))
             ->map(fn ($batch) => array_filter([
                 'name' => $batch->name,
@@ -477,7 +427,7 @@ class Batch extends Model
                 'support' => self::supportTexts($batch->support) ?: null,
                 'seats' => $batch->seats,
                 'seatsLeft' => $batch->seatsLeft(),
-            ], fn ($value) => $value !== null))->values()->all()]);
+            ], fn ($value) => $value !== null))->values()->all());
     }
 
     /* After every change of an enrolment, also the ones the dashboard makes itself */

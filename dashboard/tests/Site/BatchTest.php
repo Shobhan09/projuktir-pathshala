@@ -2,7 +2,9 @@
 
 namespace Tests\Site;
 
+use App\Models\Bundle;
 use App\Models\Course;
+use App\Models\CourseCategory;
 use App\Models\Enrollment;
 use App\Models\User;
 use App\Site\Batch;
@@ -81,45 +83,92 @@ class BatchTest extends TestCase
         $this->assertSame(['PPI-10260026', 'PPI-11260027'], [Roll::of($early->id), Roll::of($late->id)]);
     }
 
-    public function test_the_code_of_a_course_makes_the_first_batch(): void
+    public function test_the_courses_of_a_category_count_their_batches_together(): void
+    {
+        $marketing = CourseCategory::firstOrCreate(['slug' => 'marketing'], ['name' => 'Digital Marketing', 'is_active' => true]);
+        $other = User::factory()->create(['role' => 'instructor', 'is_approved' => true]);
+        [$ads, $seo, $same] = [$this->makeCourse('Digital Marketing'), $this->makeCourse('SEO'), $this->makeCourse('Digital Marketing')];
+        foreach ([$ads, $seo, $same] as $course) {
+            $course->update(['course_category_id' => $marketing->id]);
+        }
+        $same->update(['instructor_id' => $other->id]);
+        $names = array_map(fn ($course) => $this->open($course, 'online', 5)->name, [$ads, $seo, $same, $ads]);
+        $this->assertSame(['DM-01', 'DM-02', 'DM-03', 'DM-04'], $names);
+        $this->assertSame('DM-05', Batch::nextName($seo->id));
+        $this->assertSame('WEB-01', $this->open($this->makeCourse('Web'), 'online', 5)->name);
+
+        // A new code is for the next batches, and the numbers go on
+        $page = $this->actingAs($this->admin)->get('/admin/website/batches')->assertOk();
+        $page->assertSee("codes/$marketing->id", false)->assertSee('DM-05');
+        $this->put("/admin/website/batches/codes/$marketing->id", ['code' => 'a b'])->assertSessionHasErrors('code');
+        $this->put("/admin/website/batches/codes/$marketing->id", ['code' => 'WEB'])->assertSessionHasErrors('code');
+        $this->put('/admin/website/batches/codes/999999', ['code' => 'XX'])->assertNotFound();
+        $this->put("/admin/website/batches/codes/$marketing->id", ['code' => 'mkt'])->assertSessionHasNoErrors();
+        $this->assertSame(['DM-01', 'MKT-05'], [$ads->fresh() ? Batch::where('course_id', $ads->id)->orderBy('number')->value('name') : null, $this->open($seo, 'online', 5)->name]);
+    }
+
+    public function test_the_numbers_from_before_stay_and_are_not_used_again(): void
+    {
+        $web = $this->makeCourse('WordPress');
+        DB::table('site_course_codes')->insert(['course_id' => $web->id, 'code' => 'WP', 'last_number' => 2]);
+        Batch::create(['course_id' => $web->id, 'number' => 1, 'name' => 'WP-01', 'mode' => 'online', 'status' => 'open', 'days' => [], 'starts_on' => '2026-12-20', 'has_next' => true]);
+        Batch::create(['course_id' => $web->id, 'number' => 2, 'name' => 'WP-02', 'mode' => 'online', 'status' => 'draft', 'days' => []]);
+        $this->assertSame('WP-02', Batch::nextName($web->id)); // the empty draft is used first
+        $values = ['mode' => 'online', 'days' => [6], 'starts_on' => '2027-01-16', 'ends_on' => '2027-02-15', 'seats' => 5];
+        $this->assertSame(['WP-02', 'WEB-03'], [Batch::open($web->id, $values)->name, Batch::open($web->id, $values)->name]);
+    }
+
+    public function test_the_students_a_course_has_are_in_a_batch_of_their_own(): void
     {
         SiteDetail::store('course', ($web = $this->makeCourse('Web Design'))->id, ['type' => 'live', 'months' => 3]);
         $student = $this->makeStudent('Old');
         $this->enrol($student, $web, '2026-12-01');
         $empty = $this->makeCourse('Logo Design', 'offline');
-        $video = $this->makeCourse('SEO Videos', 'video');
+        $this->makeCourse('SEO Videos', 'video');
+        $this->actingAs($this->admin)->get('/admin/website/batches')->assertOk()->assertSee('Web Design')->assertSee("name=\"course\" value=\"$empty->id\"", false)->assertDontSee('SEO Videos');
 
-        $page = $this->actingAs($this->admin)->get('/admin/website/batches')->assertOk()->assertSee('Web Design')->assertSee('Logo Design');
-        $page->assertDontSee('SEO Videos');
-        $this->put("/admin/website/batches/codes/{$web->id}", ['code' => 'a b'])->assertSessionHasErrors('code');
-        $this->put("/admin/website/batches/codes/{$video->id}", ['code' => 'SEO'])->assertNotFound();
-        $this->put("/admin/website/batches/codes/{$web->id}", ['code' => 'web'])->assertSessionHasNoErrors();
-        $this->put("/admin/website/batches/codes/{$empty->id}", ['code' => 'WEB'])->assertSessionHasErrors('code');
-        $this->put("/admin/website/batches/codes/{$empty->id}", ['code' => 'LOG'])->assertSessionHasNoErrors();
-
+        $new = Batch::open($web->id, ['mode' => 'online', 'days' => [6], 'starts_on' => '2027-01-16', 'ends_on' => '2027-02-15', 'seats' => 5]);
         $first = Batch::firstWhere('name', 'WEB-01');
         $this->assertSame(['running', '2026-12-01', '2027-02-28', 1], [$first->state(), $first->starts_on->toDateString(), $first->ends_on->toDateString(), $first->taken]);
-        $this->assertSame('draft', Batch::firstWhere('name', 'WEB-02')->state()); // the next one
-        $this->assertSame('offline', Batch::firstWhere('name', 'LOG-01')->mode);
-        $this->get('/admin/website/batches')->assertOk()->assertSee('WEB-01');
+        $this->assertSame(['WEB-02', 2], [$new->name, Batch::count()]);
+        $this->assertSame('WEB-01', $this->batchOf($student, $web));
+    }
 
-        // A code that was used stays, a mistake in the first minutes does not
-        $this->assertFalse(Batch::setCode($web->id, 'WWW'));
-        $this->assertTrue(Batch::setCode($empty->id, 'LOGO'));
-        $this->assertSame('LOGO-01', Batch::where('course_id', $empty->id)->value('name'));
+    public function test_the_own_addresses_of_the_dashboard_follow_the_admission_too(): void
+    {
+        [$web, $video] = [$this->makeCourse('Web Design'), $this->makeCourse('SEO Videos', 'video')];
+        $student = $this->makeStudent('Rahim');
+        $ask = fn (Course $course, array $more = []) => $this->actingAs($student, 'sanctum')->postJson("/api/courses/$course->id/enroll", $more);
+        $ask($web)->assertStatus(409);
+        $this->actingAs($student)->postJson("/courses/$web->id/checkout")->assertStatus(409);
+        $this->actingAs($student, 'sanctum')->postJson("/api/subscriptions/enroll-course/$web->id")->assertStatus(409);
+        $this->assertNotSame(409, $ask($video)->status());
+        $bundle = Bundle::forceCreate(['title' => 'All', 'price' => 10, 'vendor_id' => $web->instructor_id, 'status' => 'active', 'approval_status' => 'approved']);
+        $bundle->courses()->attach([$web->id, $video->id]);
+        $this->postJson("/api/bundles/$bundle->id/checkout")->assertStatus(409);
+        $this->postJson("/api/courses/$bundle->id/enroll", ['type' => 'bundle'])->assertStatus(409);
+        $this->assertSame(0, Enrollment::where('course_id', $web->id)->count());
+
+        $batch = $this->open($web, 'online', 5);
+        $this->assertNotSame(409, $ask($web)->status());
+        $batch->update(['admission_ends_on' => '2026-01-01']);
+        $ask($web)->assertStatus(409);
     }
 
     public function test_online_and_offline_count_together_and_the_dates_make_the_state(): void
     {
         $web = $this->makeCourse('Web');
-        SiteDetail::store('course', $web->id, ['type' => 'live', 'days' => 7]);
-        Batch::setCode($web->id, 'WEB');
+        SiteDetail::store('course', $web->id, ['type' => 'both', 'days' => 7]);
+        Batch::ensure($web->id);
+        Batch::add($web->id, ['mode' => 'online', 'status' => 'draft', 'days' => []]);
         $this->actingAs($this->admin);
 
         $form = ['course_id' => $web->id, 'mode' => 'offline', 'status' => 'open', 'starts_on' => '2027-01-16', 'days' => ['6', '1'], 'time_from' => '20:30', 'time_to' => '22:00', 'seats' => 2];
         $this->post('/admin/website/batches', ['seats' => ''] + $form)->assertSessionHasErrors('seats');
         $this->post('/admin/website/batches', ['time_to' => ''] + $form)->assertSessionHasErrors('time_to');
         $this->post('/admin/website/batches', ['ends_on' => '2027-01-01'] + $form)->assertSessionHasErrors('ends_on');
+        $this->assertSame('WEB-01', Batch::nextName($web->id));
+        Batch::query()->update(['starts_on' => '2027-03-01']); // a draft with a date is not taken
         $this->post('/admin/website/batches', $form)->assertSessionHasNoErrors();
 
         $batch = Batch::firstWhere('name', 'WEB-02');
@@ -150,7 +199,6 @@ class BatchTest extends TestCase
     public function test_a_student_gets_the_ordered_batch_or_the_next_open_one(): void
     {
         $web = $this->makeCourse('Web');
-        Batch::setCode($web->id, 'WEB');
         $online = $this->open($web, 'online', 1);
         $offline = $this->open($web, 'offline', 5);
         $students = array_map(fn ($i) => $this->makeStudent("Student $i"), range(0, 5));
@@ -184,7 +232,6 @@ class BatchTest extends TestCase
         $move($students[4], $offline)->assertRedirect();
         $this->assertSame($offline->name, $this->batchOf($students[4], $web));
         $other = $this->makeCourse('Other');
-        Batch::setCode($other->id, 'OTH');
         $move($students[4], $this->open($other, 'online', 5))->assertSessionHasErrors('batch_id');
         $roll = Roll::of($students[4]->id);
         $this->get("/admin/website/batches/students?search=$roll")->assertOk()->assertSee('Student 4')->assertDontSee('Student 3');
@@ -194,8 +241,8 @@ class BatchTest extends TestCase
     public function test_everybody_sees_the_roll_and_batch_on_the_own_pages(): void
     {
         $web = $this->makeCourse('Web');
-        Batch::setCode($web->id, 'WEB');
         $batch = $this->open($web, 'online', 5);
+        $draft = Batch::add($web->id, ['mode' => 'online', 'status' => 'draft', 'days' => []]);
         $student = $this->makeStudent('Rahim');
         $this->enrol($student, $web);
         $roll = Roll::of($student->id);
@@ -208,7 +255,7 @@ class BatchTest extends TestCase
         $this->get('/instructor/batches')->assertForbidden();
 
         $this->actingAs($this->teacher)->get('/instructor/dashboard')->assertOk()->assertSee('/instructor/batches', false);
-        $this->get('/instructor/batches')->assertOk()->assertSee($roll)->assertSee($batch->name)->assertDontSee('WEB-01'); // a draft
+        $this->get('/instructor/batches')->assertOk()->assertSee($roll)->assertSee($batch->name)->assertDontSee($draft->name);
         $this->get('/instructor/batches?search='.urlencode($student->email))->assertOk()->assertDontSee($roll);
         $other = User::factory()->create(['role' => 'instructor', 'is_approved' => true]);
         $this->actingAs($other)->get("/instructor/batches?batch={$batch->id}")->assertOk()->assertDontSee($roll)->assertDontSee($batch->name);
@@ -227,10 +274,11 @@ class BatchTest extends TestCase
         DB::table('site_accounts')->insert(['website_id' => str_repeat('b', 24), 'user_id' => $student->id]);
         $courses = fn () => collect($this->getJson('/api/site-content')->assertOk()->json('courses'))->keyBy('title');
 
-        Batch::setCode($web->id, 'WEB');
+        Batch::ensure($web->id);
+        Batch::add($web->id, ['mode' => 'online', 'status' => 'draft', 'days' => []]);
         $this->assertSame([], $courses()['Web']['batches']); // only a draft: no admission
         $this->assertSame(7, $courses()['Web']['days']);
-        $this->assertArrayNotHasKey('batches', $courses()['No Code']);
+        $this->assertSame([], $courses()['No Code']['batches']); // nobody can enrol without a batch
         $batch = $this->open($web, 'online', 1);
         $sent = $courses()['Web']['batches'];
         $this->assertSame([['WEB-02', 'online', 'open', 1, 1]], array_map(fn ($one) => [$one['name'], $one['mode'], $one['status'], $one['seats'], $one['seatsLeft']], $sent));
@@ -250,15 +298,15 @@ class BatchTest extends TestCase
         $this->assertSame('full', $courses()['Web']['batches'][0]['status']);
     }
 
-    public function test_new_batch_auto_codes_course_and_empty_upcoming_or_open_batch_can_be_deleted(): void
+    public function test_a_new_batch_has_a_number_and_an_empty_upcoming_or_open_batch_can_be_deleted(): void
     {
         $figma = $this->makeCourse('Figma UI Design');
         $this->actingAs($this->admin);
 
-        // Creating a batch without pre-setting a code auto-assigns one without creating an extra draft
+        // No extra draft
         $this->post('/admin/website/batches', [
             'course_id' => $figma->id,
-            'mode' => 'offline',
+            'mode' => 'online',
             'status' => 'upcoming',
             'starts_on' => '2027-01-10',
             'days' => ['6', '1'],
@@ -270,7 +318,7 @@ class BatchTest extends TestCase
         $batch = Batch::where('course_id', $figma->id)->first();
         $this->assertNotNull($batch);
         $this->assertSame(1, Batch::where('course_id', $figma->id)->count());
-        $this->assertSame('FIG-01', $batch->name);
+        $this->assertSame('WEB-01', $batch->name);
         $this->assertSame('upcoming', $batch->state());
         $this->assertTrue($batch->canDelete());
 
@@ -278,16 +326,25 @@ class BatchTest extends TestCase
         $this->delete("/admin/website/batches/{$batch->id}")->assertRedirect('/admin/website/batches');
         $this->assertSame(0, Batch::where('course_id', $figma->id)->count());
 
-        // An open batch with 0 students can also be deleted, and reuses number 01
+        // An open batch with 0 students can also be deleted. Somebody may have seen the numbers: they are not used again
         $open = $this->open($figma, 'online', 20);
-        $this->assertSame('FIG-01', $open->name);
+        $this->assertSame('WEB-02', $open->name);
         $this->assertTrue($open->canDelete());
         $this->delete("/admin/website/batches/{$open->id}")->assertRedirect('/admin/website/batches');
         $this->assertSame(0, Batch::where('course_id', $figma->id)->count());
+        $this->assertSame('WEB-03', $this->open($figma, 'online', 20)->name);
+
+        // An online course has no offline batch
+        $this->post('/admin/website/batches', ['course_id' => $figma->id, 'mode' => 'offline', 'status' => 'draft'])->assertSessionHasErrors('mode');
+        $this->get("/admin/website/batches/create?course=$figma->id")->assertOk()->assertDontSee('<option value="offline"', false)->assertSee('WEB-04');
+        $after = Batch::firstWhere('name', 'WEB-03')->id;
+        $this->get("/admin/website/batches/create?course=$figma->id&after=$after")->assertOk()->assertSee('value="20"', false)->assertSee('name="starts_on" type="date" value=""', false);
     }
 
     private function open(Course $course, string $mode, int $seats): Batch
     {
+        Batch::ensure($course->id);
+
         return Batch::add($course->id, ['mode' => $mode, 'status' => 'open', 'days' => [6], 'starts_on' => '2027-01-16', 'ends_on' => '2027-02-15', 'seats' => $seats])->fresh();
     }
 
@@ -308,7 +365,8 @@ class BatchTest extends TestCase
 
     private function makeCourse(string $title, string $type = 'live', string $pricing = 'paid'): Course
     {
-        $course = Course::create(['instructor_id' => $this->teacher->id, 'title' => $title, 'pricing_model' => $pricing, 'status' => 'published', 'visibility' => 'public']);
+        $course = Course::create(['instructor_id' => $this->teacher->id, 'title' => $title, 'pricing_model' => $pricing, 'status' => 'published', 'visibility' => 'public',
+            'course_category_id' => CourseCategory::firstOrCreate(['slug' => 'web'], ['name' => 'Web', 'is_active' => true])->id]);
         SiteDetail::store('course', $course->id, ['type' => $type]);
 
         return $course;

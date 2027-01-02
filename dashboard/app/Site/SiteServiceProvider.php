@@ -94,6 +94,8 @@ class SiteServiceProvider extends ServiceProvider
         Route::pushMiddlewareToGroup('api', SafeVideoPath::class);
         Route::pushMiddlewareToGroup('api', EpsReturn::class);
         Route::pushMiddlewareToGroup('web', EpsReturn::class);
+        Route::pushMiddlewareToGroup('api', OpenAdmission::class);
+        Route::pushMiddlewareToGroup('web', OpenAdmission::class);
         Route::pushMiddlewareToGroup('api', RealAccounts::class);
         Route::pushMiddlewareToGroup('web', RealAccounts::class);
         Route::pushMiddlewareToGroup('api', SignInEmail::class);
@@ -253,13 +255,13 @@ class SiteServiceProvider extends ServiceProvider
     /* The batches of the courses, and the roll numbers of the students */
     private function addBatchPages(): void
     {
-        Route::controller(BatchController::class)->prefix('batches')->whereNumber(['batch', 'course', 'user'])->group(function () {
+        Route::controller(BatchController::class)->prefix('batches')->whereNumber(['batch', 'course', 'user', 'category'])->group(function () {
             Route::get('/{state?}', 'index')->name('batches')->whereIn('state', ['all', ...array_keys(Batch::STATES)]);
             Route::post('/', 'store')->name('batches.store');
             Route::get('/create', 'create')->name('batches.create');
             Route::get('/students', 'studentList')->name('batches.students');
             Route::put('/students/{user}/{course}', 'move')->name('batches.move');
-            Route::put('/codes/{course}', 'code')->name('batches.code');
+            Route::put('/codes/{category}', 'code')->name('batches.code');
             Route::get('/{batch}', 'show')->name('batches.show');
             Route::get('/{batch}/edit', 'edit')->name('batches.edit');
             Route::put('/{batch}', 'update')->name('batches.update');

@@ -1,13 +1,12 @@
 import { useLanguage } from '../../../context/LanguageContext';
 import { batches } from '../../../content/sections';
 import { getBatches, isSelfPaced } from '../../../utils/courses';
-import { getOrdinal } from '../../../utils/ordinals';
 import './AdmissionBox.css';
 
 /* The top of the page: when the online and the offline batch start, and of the chosen one the times, the free seats and
    how long the admission goes on. A course without batches of its own has no box */
 export default function AdmissionBox({ course, mode }) {
-    const { t, toDigits, formatNumber } = useLanguage();
+    const { t, formatNumber } = useLanguage();
     const { box } = batches;
     const list = isSelfPaced(course) || !course.batches ? [] : getBatches(course);
     const findBatch = (id) => {
@@ -61,11 +60,7 @@ export default function AdmissionBox({ course, mode }) {
                 title={t(batches[`${batch.status}Text`])}
                 className={isOpen ? 'open' : 'closed'}
             >
-                <b className={batch.place ? 'admission-big' : ''}>
-                    {batch.place
-                        ? toDigits(t(box.batch).replace('{number}', t(getOrdinal(batch.place))))
-                        : t(batch.name)}
-                </b>
+                <b className={batch.number ? 'admission-big' : ''}>{batch.number ?? t(batch.name)}</b>
             </Item>
 
             {batch.admissionEnds && (

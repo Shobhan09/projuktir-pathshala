@@ -89,13 +89,12 @@ export function showsBatches(course) {
     return isSelfPaced(course) || Boolean(course.batches);
 }
 
-/* { ...the texts of online or offline, number, place, startDay, startDate, endDate, time, support, seats, seatsLeft,
+/* { ...the texts of online or offline, number, startDay, startDate, endDate, time, support, seats, seatsLeft,
      admissionEnds, daysLeft, status }
    status  "open", "upcoming", "full" or "closed"
-   place   5 of WEB-05
-   number  WEB-05
+   number  DM-05
 
-   A course without batches of its own can be bought, online and offline, but it has no dates, times and seats
+   Only without the dashboard a course has no "batches": then it can be bought, online and offline, without dates
 
    Two open batches of the same kind come one after the other. The server takes the same one (utils/prices.js) */
 export function getBatches(course) {
@@ -109,9 +108,9 @@ export function getBatches(course) {
 
     return course.batches
         .filter((batch) => batch.status !== 'open' || batch === firstOpen(batch.mode))
-        .map(({ name: number, number: place, mode, ...batch }) => {
+        .map(({ name: number, mode, ...batch }) => {
             const { id, type, name, title, extraPrice } = batches.list.find((item) => item.id === mode);
-            return { ...batch, id, type, name, title, extraPrice, number, place };
+            return { ...batch, id, type, name, title, extraPrice, number };
         });
 }
 

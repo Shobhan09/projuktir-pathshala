@@ -24,7 +24,7 @@
             @foreach ($admissions->where('status', '!=', 'approved') as $one)
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 {{ $loop->last ? '' : 'border-bottom pb-3 mb-3' }}">
                     <div>
-                        <strong class="text-dark">Batch {{ $one->number ?? '–' }}</strong>
+                        <strong class="text-dark">New {{ strtolower(App\Site\Batch::MODES[$one->mode][1]) }} batch</strong>
                         <span class="badge rounded-pill {{ ['waiting' => 'bg-warning text-dark', 'rejected' => 'bg-danger'][$one->status] ?? 'bg-light text-secondary border' }}">{{ App\Site\Admission::STATES[$one->status][1] }}</span>
                         <div class="text-dark small">{{ $one->course->title }}</div>
                         <div class="text-muted small">{{ $one->admission_ends_on ? 'Admission until '.$one->admission_ends_on->format('j M Y') : '' }}{{ $one->starts_on ? ' · Classes start '.$one->starts_on->format('j M Y') : '' }}</div>
@@ -48,9 +48,9 @@
     <details class="card border-0 shadow-sm rounded-4 bg-white p-4 mb-4" @if ($all === 0) open @endif>
         <summary class="fw-bold text-dark" style="cursor: pointer;">How batches work</summary>
         <ul class="text-muted small mb-0 mt-3">
-            <li><strong>Start an admission:</strong> press "New batch", fill in the dates and send it. It opens when the admin approves it.</li>
+            <li><strong>Start an admission:</strong> press "New batch", fill in the dates and send it. It opens when the admin approves it, and gets its number by itself.</li>
             <li><strong>The admission closes by itself</strong> after its last day, or when all seats are taken. "Close admission" closes it earlier.</li>
-            <li><strong>Next batch while one is running:</strong> press "Next batch" on the running one. Days, times and seats are filled in, only the dates are new.</li>
+            <li><strong>Next batch while one is running:</strong> press "Next batch" on the one before. Days, times and seats are filled in, only the dates are new.</li>
             <li><strong>Finish a batch:</strong> it finishes by itself after its last class. "Finish batch" does it earlier. The students keep their course.</li>
             <li><strong>Updates here and by email:</strong> {{ implode(', ', array_reverse(App\Site\BatchUpdates::ADMISSION_DAYS)) }} days before the admission ends, when {{ App\Site\BatchUpdates::FEW_SEATS }} seats are left or all are taken, {{ implode(' and ', array_reverse(App\Site\BatchUpdates::START_DAYS)) }} days before the first class, and {{ App\Site\BatchUpdates::END_DAYS[0] }} days before the last one.</li>
         </ul>
@@ -101,8 +101,8 @@
                         ][$now] }}</p>
                         <div class="d-flex flex-wrap gap-2 mt-auto">
                             <a href="{{ route('instructor.batches', ['batch' => $one->id]) }}#students" class="btn btn-light border btn-sm">Students</a>
-                            @if ($now !== 'open' && $now !== 'upcoming' && $canAsk)
-                                <a href="{{ route('instructor.admissions.create', ['course' => $one->course_id, 'after' => $one->id]) }}" class="btn btn-primary btn-sm">Next batch</a>
+                            @if ($now !== 'upcoming' && $canAsk)
+                                <a href="{{ route('instructor.admissions.create', ['course' => $one->course_id, 'after' => $one->id]) }}" class="btn {{ $now === 'open' ? 'btn-light border' : 'btn-primary' }} btn-sm">Next batch</a>
                             @endif
                             @foreach ($one->actions() as $action => $text)
                                 <form method="POST" action="{{ route('instructor.batches.act', [$one, $action]) }}"

@@ -6,6 +6,7 @@
     <div class="mb-4">
         <h3 class="eduex-greeting-title mb-1" style="font-size: 22px;">{{ $admission->exists ? 'Change the batch' : 'New batch' }}</h3>
         <p class="text-muted mb-0 small">The admin checks it. After the approval the admission is open, until its last day or until all seats are taken. A batch of the same course can be running at the same time.</p>
+        <p class="mb-0 mt-2 small">Batch number: <strong>{{ App\Site\Batch::nextName($admission->course_id) }}</strong> <span class="text-muted">It comes by itself with the approval. All courses of a category count together, so another batch can be faster.</span></p>
     </div>
     @if ($admission->status === 'rejected')
         <div class="alert alert-warning rounded-4"><strong>Please change:</strong> {{ $admission->reason }}</div>

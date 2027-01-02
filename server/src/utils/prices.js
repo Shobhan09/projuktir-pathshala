@@ -12,8 +12,9 @@ import { getCourses } from './lists.js';
 
 export const MAX_ITEMS = 20;
 
-/* The batch a student gets now, online or offline: the first one that is open. EduEx decides which ones are. A course
-   without "batches" has no numbered ones, and is always open (the same in client/src/utils/courses.js) */
+/* The batch a student gets now, online or offline: the first one that is open. EduEx decides which ones are. Nobody
+   can order an online or offline course without an open one. Only without the dashboard courses have no "batches"
+   (the same in client/src/utils/courses.js) */
 function findBatch(course, mode) {
     return course.batches?.find((batch) => batch.mode === mode && batch.status === 'open');
 }
